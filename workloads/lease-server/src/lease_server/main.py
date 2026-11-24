@@ -3,8 +3,8 @@ from placeframe_common.logging_config import configure_logging
 from litestar.openapi.config import OpenAPIConfig
 from litestar.openapi.spec import Server
 
+from .routers.leases import queue_state_router
 from .routers.leases import router as leases_router
-from .routers.queue_state import router as queue_state_router
 
 configure_logging("lease-server")
 
