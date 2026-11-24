@@ -2426,7 +2426,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "boto3-stubs", extra = ["batch"] },
+    { name = "boto3-stubs", extra = ["s3"] },
     { name = "debugpy" },
     { name = "scipy-stubs" },
 ]
@@ -2459,7 +2459,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "boto3-stubs", extras = ["batch"], specifier = ">=1.40.18" },
+    { name = "boto3-stubs", extras = ["s3"], specifier = ">=1.40.18" },
     { name = "debugpy", specifier = ">=1.8.16" },
     { name = "scipy-stubs", specifier = ">=1.15.3" },
 ]

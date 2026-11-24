@@ -19,7 +19,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "boto3-stubs[batch]>=1.40.18",
+    "boto3-stubs[s3]>=1.40.18",
     "debugpy>=1.8.16",
     "scipy-stubs>=1.15.3",
 ]
