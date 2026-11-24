@@ -19,4 +19,4 @@ build-backend = "hatchling.build"
 packages = ["src/nebius_gpu_autoscaler"]
 
 [project.scripts]
-nebius-gpu-autoscaler = "nebius_gpu_autoscaler.main:main"
+nebius-gpu-autoscaler = "nebius_gpu_autoscaler.main:run"
