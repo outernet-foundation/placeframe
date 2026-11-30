@@ -24,8 +24,10 @@ from placeframe_lease_server_client import (
 )
 
 from placeframe_lease_server_client.models.reconstruction_metrics import ReconstructionMetrics
+from .feature_extraction import load_extraction_models
+from .matching import load_matching_models
 from .progress_publisher import AsyncProgressFlusher, LeaseLostError, ReconstructionPublisher
-from .run_reconstruction import load_models, run_reconstruction
+from .run_reconstruction import run_reconstruction
 from .settings import get_settings
 from .uploader import ArtifactUploader, compute_options_hash, delete_shard_prefix
 
@@ -204,7 +206,8 @@ async def _lease_heartbeat(publisher: ReconstructionPublisher) -> None:
 
 
 def main() -> None:
-    load_models()
+    load_extraction_models()
+    load_matching_models()
 
     try:
         # This is the single place where the event loop is started

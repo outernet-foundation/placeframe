@@ -20,8 +20,8 @@ from pycolmap._core import geometric_verification, incremental_mapping  # noqa: 
 
 from reconstructor.pairs import Pair, PairSource
 from reconstructor.progress_publisher import LeaseLostError, ReconstructionPublisher, RefusalCallback
-from reconstructor.colmap import IncrementalMappingProgress
-from reconstructor.colmap import open_colmap_database, write_match_rows
+from reconstructor.sfm import IncrementalMappingProgress
+from reconstructor.verification import open_colmap_database, write_match_rows
 
 FOCAL_LENGTH = 320.0
 PRINCIPAL_POINT_X = 320.0
