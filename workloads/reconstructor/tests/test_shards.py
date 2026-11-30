@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from asyncio import new_event_loop
 from collections.abc import Iterator
-from hashlib import sha256
 from json import dumps
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -9,13 +9,19 @@ from uuid import UUID, uuid4
 from numpy import allclose, array_equal, float32
 from numpy.random import default_rng
 
-from placeframe_core.h5 import read_descriptors, read_keypoints, write_descriptors, write_keypoints
 
+from placeframe_core.h5 import read_descriptors, read_keypoints, write_descriptors, write_keypoints
+from placeframe_core.reconstruction_metrics import ReconstructionMetrics
+from placeframe_core.reconstruction_options import ReconstructionOptions
+
+from reconstructor.job_context import JobContext
+from reconstructor.progress_publisher import PublisherState
 from reconstructor.shards import (
-    fetch_valid_shard_indexes,
+    ShardScan,
     first_unmarked_index,
-    load_stage_artifact,
+    scan_shard_markers,
 )
+from reconstructor.uploader import UploaderState
 
 
 class StubBody:
@@ -52,6 +58,11 @@ class StubS3Client:
         return {"Contents": [{"Key": key} for key in keys]}
 
 
+class InertApi:
+    async def update_progress(self, reconstruction_id: UUID, update: object) -> None:
+        return None
+
+
 def _marker(options_hash: str, pipeline_version: str, files: dict[str, str]) -> bytes:
     return dumps(
         {"options_hash": options_hash, "pipeline_version": pipeline_version, "files": files}, sort_keys=True
@@ -70,11 +81,35 @@ def test_marker_hash_and_version_mismatch_means_overwrite() -> None:
         _feature_marker_key(reconstruction_id, 2): _marker("matching-hash", "other-sha", {}),
     }
 
-    valid = fetch_valid_shard_indexes(
+    scan = scan_shard_markers(
         StubS3Client(objects), "reconstructions", reconstruction_id, "shards/features", "matching-hash", "matching-sha"
     )
 
-    assert valid == {0}
+    assert scan == ShardScan(valid_indexes={0}, marker_mismatch=True)
+
+
+def test_marker_parse_failure_sets_the_mismatch_bit() -> None:
+    reconstruction_id = uuid4()
+    objects = {
+        _feature_marker_key(reconstruction_id, 0): b"not-a-marker",
+        _feature_marker_key(reconstruction_id, 1): _marker("matching-hash", "matching-sha", {}),
+    }
+
+    scan = scan_shard_markers(
+        StubS3Client(objects), "reconstructions", reconstruction_id, "shards/features", "matching-hash", "matching-sha"
+    )
+
+    assert scan == ShardScan(valid_indexes={1}, marker_mismatch=True)
+
+
+def test_empty_prefix_sets_neither_the_valid_set_nor_the_mismatch_bit() -> None:
+    reconstruction_id = uuid4()
+
+    scan = scan_shard_markers(
+        StubS3Client({}), "reconstructions", reconstruction_id, "shards/features", "matching-hash", "matching-sha"
+    )
+
+    assert scan == ShardScan(valid_indexes=set(), marker_mismatch=False)
 
 
 def test_marker_files_and_non_marker_keys_are_ignored() -> None:
@@ -86,11 +121,11 @@ def test_marker_files_and_non_marker_keys_are_ignored() -> None:
         f"{prefix}/stray.txt": b"stray",
     }
 
-    valid = fetch_valid_shard_indexes(
+    scan = scan_shard_markers(
         StubS3Client(objects), "reconstructions", reconstruction_id, "shards/features", "hash", "sha"
     )
 
-    assert valid == {0}
+    assert scan == ShardScan(valid_indexes={0}, marker_mismatch=False)
 
 
 def test_first_unmarked_index_selection() -> None:
@@ -100,88 +135,48 @@ def test_first_unmarked_index_selection() -> None:
     assert first_unmarked_index(5, {0, 2, 4}) == 1
 
 
-def test_stage_marker_match_reuses_artifact() -> None:
-    reconstruction_id = uuid4()
-    artifact = b"opq-matrix-bytes"
-    objects = {
-        f"{reconstruction_id}/shards/training/opq.marker.json": _marker(
-            "hash", "sha", {"opq_matrix.tf": sha256(artifact).hexdigest()}
-        ),
-        f"{reconstruction_id}/opq_matrix.tf": artifact,
-    }
-
-    loaded = load_stage_artifact(
-        StubS3Client(objects),
-        "reconstructions",
-        reconstruction_id,
-        "shards/training/opq.marker.json",
-        "opq_matrix.tf",
-        "hash",
-        "sha",
-    )
-
-    assert loaded == artifact
-
-
-def test_stage_marker_mismatch_returns_none() -> None:
-    reconstruction_id = uuid4()
-    artifact = b"opq-matrix-bytes"
-    objects = {
-        f"{reconstruction_id}/shards/training/opq.marker.json": _marker(
-            "other-hash", "sha", {"opq_matrix.tf": sha256(artifact).hexdigest()}
-        ),
-        f"{reconstruction_id}/opq_matrix.tf": artifact,
-    }
-
-    loaded = load_stage_artifact(
-        StubS3Client(objects),
-        "reconstructions",
-        reconstruction_id,
-        "shards/training/opq.marker.json",
-        "opq_matrix.tf",
-        "hash",
-        "sha",
-    )
-
-    assert loaded is None
-
-
-def test_stage_artifact_checksum_mismatch_returns_none() -> None:
+def test_scan_shards_reads_the_prefix_against_the_context_lease(tmp_path: Path) -> None:
     reconstruction_id = uuid4()
     objects = {
-        f"{reconstruction_id}/shards/training/opq.marker.json": _marker(
-            "hash", "sha", {"opq_matrix.tf": sha256(b"other-bytes").hexdigest()}
-        ),
-        f"{reconstruction_id}/opq_matrix.tf": b"opq-matrix-bytes",
+        _feature_marker_key(reconstruction_id, 0): _marker("hash", "sha", {}),
+        _feature_marker_key(reconstruction_id, 1): _marker("other-hash", "sha", {}),
     }
+    context = _build_context(objects, tmp_path, reconstruction_id)
 
-    loaded = load_stage_artifact(
-        StubS3Client(objects),
-        "reconstructions",
-        reconstruction_id,
-        "shards/training/opq.marker.json",
-        "opq_matrix.tf",
-        "hash",
-        "sha",
+    outcome = context.scan_shards("shards/features", 2)
+
+    assert outcome.first_shard == 0
+    assert outcome.rehydratable_indexes == frozenset()
+    assert outcome.silent is False
+
+
+def _build_context(objects: dict[str, bytes], tmp_path: Path, reconstruction_id: UUID) -> JobContext:
+    stub = StubS3Client(objects)
+    return JobContext(
+        reconstruction_id=reconstruction_id,
+        capture_session_id=uuid4(),
+        options=ReconstructionOptions(),
+        options_hash="hash",
+        pipeline_version="sha",
+        s3_client=stub,
+        captures_bucket="captures",
+        reconstructions_bucket="reconstructions",
+        work_dir=tmp_path,
+        publisher=PublisherState(
+            api=InertApi(),
+            loop=new_event_loop(),
+            reconstruction_id=reconstruction_id,
+            lease_attempt=1,
+        ),
+        uploader=UploaderState(
+            s3_client=stub,
+            bucket="reconstructions",
+            reconstruction_id=reconstruction_id,
+            pipeline_version="sha",
+            options_hash="hash",
+        ),
+        metrics=ReconstructionMetrics(),
     )
-
-    assert loaded is None
-
-
-def test_stage_marker_absent_returns_none() -> None:
-    reconstruction_id = uuid4()
-
-    loaded = load_stage_artifact(
-        StubS3Client({}),
-        "reconstructions",
-        reconstruction_id,
-        "shards/training/opq.marker.json",
-        "opq_matrix.tf",
-        "hash",
-        "sha",
-    )
-
-    assert loaded is None
 
 
 def test_descriptor_float16_round_trip(tmp_path: Path) -> None:

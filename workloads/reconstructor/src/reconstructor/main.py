@@ -21,12 +21,15 @@ from placeframe_lease_server_client import (
     ErrorRequest,
     FailLeaseRequest,
     Lease,
+    ReconstructionPhase,
 )
 from placeframe_lease_server_client.models.reconstruction_metrics import ReconstructionMetrics
 
-from reconstructor.progress_publisher import LeaseLostError, PublisherState, flush, raise_if_lease_lost
-from reconstructor.run_reconstruction import load_models, run_reconstruction
+from reconstructor.progress_publisher import LeaseLostError, PublisherState, declare, flush, raise_if_lease_lost
+from reconstructor.sequencer import run_reconstruction
 from reconstructor.settings import get_settings
+from reconstructor.stages.extract_features import load_extraction_models
+from reconstructor.stages.match_features import load_matching_models
 from reconstructor.uploader import UploaderState, compute_options_hash, delete_shard_prefix, drain_loop
 
 configure_logging("reconstructor")
@@ -102,10 +105,11 @@ async def _run_worker() -> None:
                 loop=loop,
                 reconstruction_id=lease.reconstruction_id,
                 lease_attempt=lease.lease_attempt,
-                phase=lease.phase,
-                progress_current=lease.progress_current,
-                progress_total=lease.progress_total,
             )
+            # A remembered phase means a resume: declare the resuming window over the
+            # remembered numbers; a fresh job declares nothing until its first stage
+            if lease.phase is not None:
+                declare(publisher, ReconstructionPhase.RESUMING, lease.progress_total, lease.progress_current)
             heartbeat_task = loop.create_task(_lease_heartbeat(publisher))
 
             # Run the reconstruction on a worker thread as the in-flight job

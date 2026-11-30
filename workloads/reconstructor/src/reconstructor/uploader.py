@@ -55,12 +55,6 @@ def put_shard(state: UploaderState, prefix: str, files: dict[str, bytes], marker
     state.queue.put(_ShardUpload(prefix=prefix, files=dict(files), marker_body=marker_body))
 
 
-def put_stage_marker(state: UploaderState, marker_key: str, files: dict[str, bytes]) -> None:
-    # Build the marker and enqueue it at the marker key
-    marker_body = _build_marker_body(state.options_hash, state.pipeline_version, files, {})
-    state.queue.put(_Upload(key=marker_key, body=marker_body))
-
-
 def drain(state: UploaderState, timeout_seconds: float | None = None) -> bool:
     # Block until the queue empties when no timeout is given
     if timeout_seconds is None:

@@ -12,7 +12,7 @@ import pytest
 from numpy import arange, float32, float64, intp, stack
 from numpy.random import default_rng
 from numpy.typing import NDArray  # noqa: TID251 — tracked in PLE-233
-from placeframe_lease_server_client import ApiException, ProgressUpdate, ReconstructionStatus
+from placeframe_lease_server_client import ApiException, ProgressUpdate, ReconstructionPhase
 from pycolmap import (
     GeometricVerifierOptions,
     IncrementalPipelineOptions,
@@ -20,13 +20,14 @@ from pycolmap import (
     TwoViewGeometryOptions,
 )
 from pycolmap import Camera as ColmapCamera
-from pycolmap import Image as pycolmapImage
+from pycolmap import Image as ColmapImage
 from pycolmap._core import geometric_verification, incremental_mapping  # noqa: PLC2701 — no public API
 
-from reconstructor.pairs import Pair, PairSource
-from reconstructor.progress_publisher import LeaseLostError, PublisherState, flush, set_phase, set_total
-from reconstructor.colmap import IncrementalMappingProgress, on_initial_image_pair, on_next_image
-from reconstructor.colmap import open_colmap_database, write_match_rows
+from reconstructor.colmap_database import open_colmap_database
+from reconstructor.stages.generate_pairs import Pair, PairSource
+from reconstructor.progress_publisher import LeaseLostError, PublisherState, declare, flush
+from reconstructor.stages.reconstruct import IncrementalMappingProgress, on_initial_image_pair, on_next_image
+from reconstructor.stages.verify_geometry import write_match_rows
 
 FOCAL_LENGTH = 320.0
 PRINCIPAL_POINT_X = 320.0
@@ -79,7 +80,7 @@ def _build_mapping_database(database_path: Path, keypoints_by_name: dict[str, ND
     )
     camera_id = database.write_camera(camera)
     image_ids = {
-        image_name: database.write_image(pycolmapImage(name=image_name, camera_id=camera_id))
+        image_name: database.write_image(ColmapImage(name=image_name, camera_id=camera_id))
         for image_name in keypoints_by_name
     }
     for image_name, image_keypoints in keypoints_by_name.items():
@@ -96,7 +97,7 @@ def test_callbacks_raise_lease_lost_after_a_refused_progress_write() -> None:
         reconstruction_id=uuid4(),
         lease_attempt=1,
     )
-    set_phase(publisher, ReconstructionStatus.RECONSTRUCTING)
+    declare(publisher, ReconstructionPhase.RECONSTRUCTING, POINT_COUNT, 0)
     loop.run_until_complete(sleep(0.05))
     progress = IncrementalMappingProgress(publisher)
 
@@ -111,8 +112,7 @@ def test_callbacks_publish_progress_while_the_lease_holds() -> None:
     flusher = AcceptingApi()
     loop = new_event_loop()
     publisher = PublisherState(api=flusher, loop=loop, reconstruction_id=uuid4(), lease_attempt=1)
-    set_phase(publisher, ReconstructionStatus.RECONSTRUCTING)
-    set_total(publisher, POINT_COUNT)
+    declare(publisher, ReconstructionPhase.RECONSTRUCTING, POINT_COUNT, 0)
     progress = IncrementalMappingProgress(publisher)
 
     on_initial_image_pair(progress)
@@ -158,7 +158,7 @@ def test_lease_lost_raises_from_inside_incremental_mapping(tmp_path: Path) -> No
         reconstruction_id=uuid4(),
         lease_attempt=1,
     )
-    set_phase(publisher, ReconstructionStatus.RECONSTRUCTING)
+    declare(publisher, ReconstructionPhase.RECONSTRUCTING, POINT_COUNT, 0)
     loop.run_until_complete(sleep(0.05))
     progress = IncrementalMappingProgress(publisher)
     output_path = tmp_path / "sfm_model"

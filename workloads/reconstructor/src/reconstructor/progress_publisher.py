@@ -34,7 +34,7 @@ class PublisherState:
     lease_lost_reason: str | None = None
 
 
-def set_phase(state: PublisherState, phase: ReconstructionPhase) -> None:
+def declare(state: PublisherState, phase: ReconstructionPhase, total: int | None, current: int | None) -> None:
     # Raise when the lease is lost
     raise_if_lease_lost(state)
 
@@ -43,37 +43,23 @@ def set_phase(state: PublisherState, phase: ReconstructionPhase) -> None:
     close_active_phase(state, now)
     state.phase_start = now
 
-    # Clear the remembered progress numbers only when the phase label changes
-    if state.phase != phase:
-        state.progress_total = None
-        state.progress_current = None
-        state.progress_attempt = None
-
-    # Record the phase and flush the change past the throttle
+    # Record the phase, the total, the starting count, and a fresh progress attempt
     state.phase = phase
-    flush(state)
-
-    # Reset the throttle clock and echo the phase to the console
-    state.last_emit = now
-    print(f"[{phase.value}]")
-
-
-def set_total(state: PublisherState, total: int, initial: int = 0) -> None:
-    # Raise when the lease is lost
-    raise_if_lease_lost(state)
-
-    # Record the total, the resume offset as the starting count, and a fresh progress attempt
     state.progress_total = total
-    state.progress_current = initial
+    state.progress_current = current
     state.progress_attempt = 1
 
-    # Flush the new numbers past the throttle and reset the throttle clock
+    # Flush the complete display state and reset the throttle clock
     flush(state)
-    state.last_emit = perf_counter()
+    state.last_emit = now
 
-    # Echo the starting bar to the console only when a phase is active
-    if state.phase is not None:
-        print(f"[{state.phase.value}] {initial}/{total}")
+    # Echo the bare phase when the declared numbers are absent
+    if total is None or current is None:
+        print(f"[{phase.value}]")
+        return
+
+    # Echo the declared bar
+    print(f"[{phase.value}] {current}/{total}")
 
 
 def on_progress(state: PublisherState, current: int, attempt: int = 1) -> None:

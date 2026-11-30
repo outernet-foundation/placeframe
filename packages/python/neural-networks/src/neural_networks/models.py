@@ -108,12 +108,21 @@ def load_DIR(device: str = "cpu"):
     return _freeze(dir)
 
 
+class AlikedModel(Protocol):
+    @property
+    def dkd(self) -> "AlikedDkd": ...
+
+
+class AlikedDkd(Protocol):
+    n_limit: int
+
+
 def load_aliked(
     nms_radius: int | None = None,
     detection_threshold: float | None = None,
     max_num_keypoints: int | None = None,
     device: str = "cpu",
-):
+) -> AlikedModel:
     conf: dict[str, Any] = {}
     if nms_radius is not None:
         conf["nms_radius"] = nms_radius

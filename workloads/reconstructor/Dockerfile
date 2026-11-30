@@ -30,7 +30,7 @@ RUN uv pip check
 
 COPY --chmod=0755 workloads/reconstructor/entrypoint.sh /usr/local/bin/entrypoint.sh
 
-# RECONSTRUCTOR_SHA is the content-addressed tree tag of this image's build context (computed by boatyard over the .dockerignore allowlist) and is stamped onto every ReconstructionMetrics by run_reconstruction so each reconstruction's manifest records which reconstructor build produced it.
+# RECONSTRUCTOR_SHA is the content-addressed tree tag of this image's build context (computed by boatyard over the .dockerignore allowlist) and is stamped onto every ReconstructionMetrics by the sequencer so each reconstruction's manifest records which reconstructor build produced it.
 ARG RECONSTRUCTOR_SHA
 ENV RECONSTRUCTOR_SHA=${RECONSTRUCTOR_SHA}
 

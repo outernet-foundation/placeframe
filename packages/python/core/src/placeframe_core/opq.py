@@ -16,6 +16,8 @@ from numpy.typing import NDArray  # noqa: TID251 — tracked in PLE-233
 OPQ_MATRIX_FILE = "opq_matrix.tf"
 PQ_QUANTIZER_FILE = "pq_quantizer.pq"
 
+__all__ = ["OPQMatrix", "ProductQuantizer"]
+
 
 def train_opq_matrix(number_of_subvectors: int, number_of_training_iterations: int, training_unit: NDArray[float32]):
     opq_matrix = OPQMatrix(training_unit.shape[1], number_of_subvectors)
