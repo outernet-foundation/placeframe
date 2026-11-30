@@ -22,8 +22,8 @@ from pycolmap import Camera as ColmapCamera
 from pycolmap import Image as pycolmapImage
 from pycolmap._core import apply_rig_config, geometric_verification  # noqa: PLC2701 — no public API
 
-from reconstructor import colmap as colmap_module
-from reconstructor.colmap import (
+from reconstructor import verification as verification_module
+from reconstructor.verification import (
     delete_match_rows,
     harvest_verification_shard_files,
     open_colmap_database,
@@ -92,7 +92,7 @@ def _write_shard_files(root_path: Path, shard_index: int, shard_files: dict[str,
 
 
 def test_partition_never_splits_a_frame_pair_group(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(colmap_module, "VERIFY_SHARD_MAX_PAIRS", 3)
+    monkeypatch.setattr(verification_module, "VERIFY_SHARD_MAX_PAIRS", 3)
     frame_1000_to_1500 = _pair("rig0/cam0/1000.jpg", "rig0/cam0/1500.jpg")
     frame_1000_to_2000_first = _pair("rig0/cam0/1000.jpg", "rig0/cam0/2000.jpg")
     frame_1000_to_2000_second = _pair("rig0/cam0/1000.jpg", "rig0/cam1/2000.jpg")
@@ -116,7 +116,7 @@ def test_partition_never_splits_a_frame_pair_group(monkeypatch: pytest.MonkeyPat
 
 
 def test_partition_packs_groups_up_to_the_cap(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(colmap_module, "VERIFY_SHARD_MAX_PAIRS", 4)
+    monkeypatch.setattr(verification_module, "VERIFY_SHARD_MAX_PAIRS", 4)
     first_group = [
         _pair("rig0/cam0/1000.jpg", "rig0/cam0/2000.jpg"),
         _pair("rig0/cam0/1000.jpg", "rig0/cam1/2000.jpg"),
@@ -137,7 +137,7 @@ def test_partition_packs_groups_up_to_the_cap(monkeypatch: pytest.MonkeyPatch) -
 
 
 def test_partition_keeps_an_oversized_group_whole(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(colmap_module, "VERIFY_SHARD_MAX_PAIRS", 5)
+    monkeypatch.setattr(verification_module, "VERIFY_SHARD_MAX_PAIRS", 5)
     pairs = [
         _pair("rig0/cam0/1000.jpg", "rig0/cam1/1000.jpg"),
         _pair("rig0/cam0/1000.jpg", "rig0/cam2/1000.jpg"),
@@ -169,7 +169,7 @@ def test_partition_is_deterministic_and_preserves_input_order() -> None:
 
 
 def test_choreography_write_kernel_harvest_delete_round_trips(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(colmap_module, "VERIFY_SHARD_MAX_PAIRS", 1)
+    monkeypatch.setattr(verification_module, "VERIFY_SHARD_MAX_PAIRS", 1)
     generator = default_rng(7)
     frame_points = {
         "1000": generator.uniform([-0.5, -0.4, 1.5], [0.5, 0.4, 2.5], size=(POINT_COUNT, 3)),
