@@ -84,18 +84,28 @@ class ReconstructionPublisher:
     def phase_timings(self) -> list[PhaseTiming]:
         return self._phase_timings
 
-    def set_phase(self, status: ReconstructionStatus, total: int | None = None) -> None:
+    def set_phase(self, status: ReconstructionStatus) -> None:
         self.raise_if_lease_lost()
         now = perf_counter()
         self._close_active_phase(now)
         self._phase_start = now
         self._status = status
-        self._progress_total = total
-        self._progress_current = 0 if total is not None else None
-        self._progress_attempt = 1 if total is not None else None
+        self._progress_total = None
+        self._progress_current = None
+        self._progress_attempt = None
         self._flush()
         self._last_emit = now
-        print(f"[{status.value}]" + (f" 0/{total}" if total is not None else ""))
+        print(f"[{status.value}]")
+
+    def set_total(self, total: int) -> None:
+        self.raise_if_lease_lost()
+        self._progress_total = total
+        self._progress_current = 0
+        self._progress_attempt = 1
+        self._flush()
+        self._last_emit = perf_counter()
+        if self._status is not None:
+            print(f"[{self._status.value}] 0/{total}")
 
     def finalize_timings(self) -> None:
         self._close_active_phase(perf_counter())
