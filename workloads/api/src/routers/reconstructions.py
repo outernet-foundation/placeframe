@@ -507,18 +507,15 @@ async def import_reconstruction_tar(
 
     # Refuse a missing capture unless the caller allows a standalone import, because a
     # reconstruction imported before its capture lands on a stand-in while the counts look right
-    capture_session_id = reconstruction.capture_session_id
-    capture_session_row = (
-        await session.get(CaptureSession, capture_session_id) if capture_session_id is not None else None
-    )
+    capture_session_row = await session.get(CaptureSession, reconstruction.capture_session_id)
     if capture_session_row is None and not allow_missing_capture_session:
-        named = (
-            "names no capture session"
-            if capture_session_id is None
-            else f"names capture session {capture_session_id}, which is not on this backend"
+        raise HTTPException(
+            status_code=HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                f"Tar names capture session {reconstruction.capture_session_id}, which is not on this backend,"
+                " so import the capture first or pass allow_missing_capture_session=true to import standalone"
+            ),
         )
-        remedy = "so import the capture first or pass allow_missing_capture_session=true to import standalone"
-        raise HTTPException(status_code=HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Tar {named}, {remedy}")
 
     # Upload before insert: a row pointing at missing artifacts looks healthy but breaks the localizer,
     # while orphaned artifacts under a known id are recoverable.
@@ -545,9 +542,10 @@ async def import_reconstruction_tar(
             session.add(capture_session_row)
             await session.flush()
 
-        reconstruction_row = reconstruction_from_dto(ReconstructionCreate(id=reconstruction_id))
+        reconstruction_row = reconstruction_from_dto(
+            ReconstructionCreate(id=reconstruction_id, capture_session_id=capture_session_row.id)
+        )
         reconstruction_row.status = ReconstructionStatus.SUCCEEDED
-        reconstruction_row.capture_session_id = capture_session_row.id
         reconstruction_row.manifest = reconstruction.manifest
         reconstruction_row.manifest_version = reconstruction.manifest_version
         session.add(reconstruction_row)
