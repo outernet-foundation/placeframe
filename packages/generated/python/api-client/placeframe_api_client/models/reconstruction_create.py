@@ -29,13 +29,13 @@ class ReconstructionCreate(BaseModel):
     """
     ReconstructionCreate
     """ # noqa: E501
+    capture_session_id: UUID
     error_count: Optional[StrictInt] = None
     lease_attempt: Optional[StrictInt] = None
     id: Optional[UUID] = None
-    capture_session_id: Optional[UUID] = None
     lease_heartbeat_at: Optional[datetime] = Field(default=None, description="datetime with the constraint that the value must have timezone info")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["error_count", "lease_attempt", "id", "capture_session_id", "lease_heartbeat_at"]
+    __properties: ClassVar[List[str]] = ["capture_session_id", "error_count", "lease_attempt", "id", "lease_heartbeat_at"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -98,11 +98,6 @@ class ReconstructionCreate(BaseModel):
         if self.id is None and "id" in self.model_fields_set:
             _dict['id'] = None
 
-        # set to None if capture_session_id (nullable) is None
-        # and model_fields_set contains the field
-        if self.capture_session_id is None and "capture_session_id" in self.model_fields_set:
-            _dict['capture_session_id'] = None
-
         # set to None if lease_heartbeat_at (nullable) is None
         # and model_fields_set contains the field
         if self.lease_heartbeat_at is None and "lease_heartbeat_at" in self.model_fields_set:
@@ -120,10 +115,10 @@ class ReconstructionCreate(BaseModel):
             return cls.model_validate(obj)
 
         _obj = cls.model_validate({
+            "capture_session_id": obj.get("capture_session_id"),
             "error_count": obj.get("error_count"),
             "lease_attempt": obj.get("lease_attempt"),
             "id": obj.get("id"),
-            "capture_session_id": obj.get("capture_session_id"),
             "lease_heartbeat_at": obj.get("lease_heartbeat_at")
         })
         # store additional fields in additional_properties

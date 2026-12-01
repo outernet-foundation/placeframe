@@ -59,6 +59,21 @@ import {
     CreateGraphResponseToJSON,
 } from '../models/CreateGraphResponse';
 import {
+    type DeleteCaptureSession404Response,
+    DeleteCaptureSession404ResponseFromJSON,
+    DeleteCaptureSession404ResponseToJSON,
+} from '../models/DeleteCaptureSession404Response';
+import {
+    type DeleteCaptureSession409Response,
+    DeleteCaptureSession409ResponseFromJSON,
+    DeleteCaptureSession409ResponseToJSON,
+} from '../models/DeleteCaptureSession409Response';
+import {
+    type DeleteReconstruction409Response,
+    DeleteReconstruction409ResponseFromJSON,
+    DeleteReconstruction409ResponseToJSON,
+} from '../models/DeleteReconstruction409Response';
+import {
     type DeviceType,
     DeviceTypeFromJSON,
     DeviceTypeToJSON,

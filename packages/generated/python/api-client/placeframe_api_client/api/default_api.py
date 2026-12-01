@@ -2934,6 +2934,8 @@ class DefaultApi:
 
         _response_types_map: Dict[str, Optional[str]] = {
             '204': None,
+            '409': "DeleteCaptureSession409Response",
+            '404': "DeleteCaptureSession404Response",
             '400': "GetCaptureSessions400Response",
         }
         response_data = await self.api_client.call_api(
@@ -3001,6 +3003,8 @@ class DefaultApi:
 
         _response_types_map: Dict[str, Optional[str]] = {
             '204': None,
+            '409': "DeleteCaptureSession409Response",
+            '404': "DeleteCaptureSession404Response",
             '400': "GetCaptureSessions400Response",
         }
         response_data = await self.api_client.call_api(
@@ -3068,6 +3072,8 @@ class DefaultApi:
 
         _response_types_map: Dict[str, Optional[str]] = {
             '204': None,
+            '409': "DeleteCaptureSession409Response",
+            '404': "DeleteCaptureSession404Response",
             '400': "GetCaptureSessions400Response",
         }
         response_data = await self.api_client.call_api(
@@ -4524,6 +4530,8 @@ class DefaultApi:
 
         _response_types_map: Dict[str, Optional[str]] = {
             '204': None,
+            '409': "DeleteReconstruction409Response",
+            '404': "DeleteCaptureSession404Response",
             '400': "GetCaptureSessions400Response",
         }
         response_data = await self.api_client.call_api(
@@ -4592,6 +4600,8 @@ class DefaultApi:
 
         _response_types_map: Dict[str, Optional[str]] = {
             '204': None,
+            '409': "DeleteReconstruction409Response",
+            '404': "DeleteCaptureSession404Response",
             '400': "GetCaptureSessions400Response",
         }
         response_data = await self.api_client.call_api(
@@ -4660,6 +4670,8 @@ class DefaultApi:
 
         _response_types_map: Dict[str, Optional[str]] = {
             '204': None,
+            '409': "DeleteReconstruction409Response",
+            '404': "DeleteCaptureSession404Response",
             '400': "GetCaptureSessions400Response",
         }
         response_data = await self.api_client.call_api(

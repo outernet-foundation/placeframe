@@ -41,6 +41,12 @@ export interface ReconstructionReadWithQueue {
     updatedAt: Date;
     /**
      * 
+     * @type {string}
+     * @memberof ReconstructionReadWithQueue
+     */
+    captureSessionId: string;
+    /**
+     * 
      * @type {ReconstructionStatus}
      * @memberof ReconstructionReadWithQueue
      */
@@ -75,12 +81,6 @@ export interface ReconstructionReadWithQueue {
      * @memberof ReconstructionReadWithQueue
      */
     id: string;
-    /**
-     * 
-     * @type {string}
-     * @memberof ReconstructionReadWithQueue
-     */
-    captureSessionId?: string | null;
     /**
      * 
      * @type {string}
@@ -133,6 +133,7 @@ export interface ReconstructionReadWithQueue {
 export function instanceOfReconstructionReadWithQueue(value: object): value is ReconstructionReadWithQueue {
     if (!('createdAt' in value) || value['createdAt'] === undefined) return false;
     if (!('updatedAt' in value) || value['updatedAt'] === undefined) return false;
+    if (!('captureSessionId' in value) || value['captureSessionId'] === undefined) return false;
     if (!('status' in value) || value['status'] === undefined) return false;
     if (!('errorCount' in value) || value['errorCount'] === undefined) return false;
     if (!('leaseAttempt' in value) || value['leaseAttempt'] === undefined) return false;
@@ -154,13 +155,13 @@ export function ReconstructionReadWithQueueFromJSONTyped(json: any, ignoreDiscri
         
         'createdAt': (new Date(json['created_at'])),
         'updatedAt': (new Date(json['updated_at'])),
+        'captureSessionId': json['capture_session_id'],
         'status': ReconstructionStatusFromJSON(json['status']),
         'errorCount': json['error_count'],
         'leaseAttempt': json['lease_attempt'],
         'manifest': json['manifest'],
         'manifestVersion': json['manifest_version'],
         'id': json['id'],
-        'captureSessionId': json['capture_session_id'] == null ? undefined : json['capture_session_id'],
         'error': json['error'] == null ? undefined : json['error'],
         'progressCurrent': json['progress_current'] == null ? undefined : json['progress_current'],
         'progressTotal': json['progress_total'] == null ? undefined : json['progress_total'],
@@ -184,13 +185,13 @@ export function ReconstructionReadWithQueueToJSONTyped(value?: ReconstructionRea
         
         'created_at': value['createdAt'].toISOString(),
         'updated_at': value['updatedAt'].toISOString(),
+        'capture_session_id': value['captureSessionId'],
         'status': ReconstructionStatusToJSON(value['status']),
         'error_count': value['errorCount'],
         'lease_attempt': value['leaseAttempt'],
         'manifest': value['manifest'],
         'manifest_version': value['manifestVersion'],
         'id': value['id'],
-        'capture_session_id': value['captureSessionId'],
         'error': value['error'],
         'progress_current': value['progressCurrent'],
         'progress_total': value['progressTotal'],

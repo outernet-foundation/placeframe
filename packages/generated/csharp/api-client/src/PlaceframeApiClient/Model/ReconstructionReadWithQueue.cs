@@ -67,13 +67,13 @@ namespace PlaceframeApiClient.Model
         /// </summary>
         /// <param name="createdAt">datetime with the constraint that the value must have timezone info (required).</param>
         /// <param name="updatedAt">datetime with the constraint that the value must have timezone info (required).</param>
+        /// <param name="captureSessionId">captureSessionId (required).</param>
         /// <param name="status">status (required).</param>
         /// <param name="errorCount">errorCount (required).</param>
         /// <param name="leaseAttempt">leaseAttempt (required).</param>
         /// <param name="manifest">manifest (required).</param>
         /// <param name="manifestVersion">manifestVersion (required).</param>
         /// <param name="id">id (required).</param>
-        /// <param name="captureSessionId">captureSessionId.</param>
         /// <param name="error">error.</param>
         /// <param name="progressCurrent">progressCurrent.</param>
         /// <param name="progressTotal">progressTotal.</param>
@@ -81,10 +81,11 @@ namespace PlaceframeApiClient.Model
         /// <param name="leaseHeartbeatAt">datetime with the constraint that the value must have timezone info.</param>
         /// <param name="queuePosition">queuePosition.</param>
         /// <param name="queueDepth">queueDepth.</param>
-        public ReconstructionReadWithQueue(DateTime createdAt, DateTime updatedAt, ReconstructionStatus status, int errorCount, int leaseAttempt, Dictionary<string, Object> manifest, int manifestVersion, Guid id)
+        public ReconstructionReadWithQueue(DateTime createdAt, DateTime updatedAt, Guid captureSessionId, ReconstructionStatus status, int errorCount, int leaseAttempt, Dictionary<string, Object> manifest, int manifestVersion, Guid id)
         {
             this.CreatedAt = createdAt;
             this.UpdatedAt = updatedAt;
+            this.CaptureSessionId = captureSessionId;
             this.Status = status;
             this.ErrorCount = errorCount;
             this.LeaseAttempt = leaseAttempt;
@@ -147,6 +148,30 @@ namespace PlaceframeApiClient.Model
         public bool ShouldSerializeUpdatedAt()
         {
             return _flagUpdatedAt;
+        }
+        /// <summary>
+        /// Gets or Sets CaptureSessionId
+        /// </summary>
+        [DataMember(Name = "capture_session_id", IsRequired = true, EmitDefaultValue = true)]
+        public Guid CaptureSessionId
+        {
+            get{ return _CaptureSessionId;}
+            set
+            {
+                _CaptureSessionId = value;
+                _flagCaptureSessionId = true;
+            }
+        }
+        private Guid _CaptureSessionId;
+        private bool _flagCaptureSessionId;
+
+        /// <summary>
+        /// Returns false as CaptureSessionId should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeCaptureSessionId()
+        {
+            return _flagCaptureSessionId;
         }
         /// <summary>
         /// Gets or Sets ErrorCount
@@ -267,30 +292,6 @@ namespace PlaceframeApiClient.Model
         public bool ShouldSerializeId()
         {
             return _flagId;
-        }
-        /// <summary>
-        /// Gets or Sets CaptureSessionId
-        /// </summary>
-        [DataMember(Name = "capture_session_id", EmitDefaultValue = true)]
-        public Guid? CaptureSessionId
-        {
-            get{ return _CaptureSessionId;}
-            set
-            {
-                _CaptureSessionId = value;
-                _flagCaptureSessionId = true;
-            }
-        }
-        private Guid? _CaptureSessionId;
-        private bool _flagCaptureSessionId;
-
-        /// <summary>
-        /// Returns false as CaptureSessionId should not be serialized given that it's read-only.
-        /// </summary>
-        /// <returns>false (boolean)</returns>
-        public bool ShouldSerializeCaptureSessionId()
-        {
-            return _flagCaptureSessionId;
         }
         /// <summary>
         /// Gets or Sets Error
@@ -471,13 +472,13 @@ namespace PlaceframeApiClient.Model
             sb.Append("class ReconstructionReadWithQueue {\n");
             sb.Append("  CreatedAt: ").Append(CreatedAt).Append("\n");
             sb.Append("  UpdatedAt: ").Append(UpdatedAt).Append("\n");
+            sb.Append("  CaptureSessionId: ").Append(CaptureSessionId).Append("\n");
             sb.Append("  Status: ").Append(Status).Append("\n");
             sb.Append("  ErrorCount: ").Append(ErrorCount).Append("\n");
             sb.Append("  LeaseAttempt: ").Append(LeaseAttempt).Append("\n");
             sb.Append("  Manifest: ").Append(Manifest).Append("\n");
             sb.Append("  ManifestVersion: ").Append(ManifestVersion).Append("\n");
             sb.Append("  Id: ").Append(Id).Append("\n");
-            sb.Append("  CaptureSessionId: ").Append(CaptureSessionId).Append("\n");
             sb.Append("  Error: ").Append(Error).Append("\n");
             sb.Append("  ProgressCurrent: ").Append(ProgressCurrent).Append("\n");
             sb.Append("  ProgressTotal: ").Append(ProgressTotal).Append("\n");

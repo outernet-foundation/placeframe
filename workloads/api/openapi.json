@@ -476,6 +476,88 @@
             "description": "Request fulfilled, nothing follows",
             "headers": {}
           },
+          "409": {
+            "description": "Request conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array",
+                          "items": {}
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Capture Delete Refused Exception",
+                  "example": {
+                    "status_code": 409,
+                    "detail": "Conflict",
+                    "extra": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing matches the given URI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array",
+                          "items": {}
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Not Found Exception",
+                  "example": {
+                    "status_code": 404,
+                    "detail": "Not Found",
+                    "extra": {}
+                  }
+                }
+              }
+            }
+          },
           "400": {
             "description": "Bad request syntax or unsupported method",
             "content": {
@@ -1367,6 +1449,88 @@
           "204": {
             "description": "Request fulfilled, nothing follows",
             "headers": {}
+          },
+          "409": {
+            "description": "Request conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array",
+                          "items": {}
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Reconstruction Delete Refused Exception",
+                  "example": {
+                    "status_code": 409,
+                    "detail": "Conflict",
+                    "extra": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing matches the given URI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array",
+                          "items": {}
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Not Found Exception",
+                  "example": {
+                    "status_code": 404,
+                    "detail": "Not Found",
+                    "extra": {}
+                  }
+                }
+              }
+            }
           },
           "400": {
             "description": "Bad request syntax or unsupported method",
@@ -6089,6 +6253,11 @@
       },
       "ReconstructionCreate": {
         "properties": {
+          "capture_session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Capture Session Id"
+          },
           "error_count": {
             "title": "Error Count",
             "nullable": true,
@@ -6105,12 +6274,6 @@
             "type": "string",
             "format": "uuid"
           },
-          "capture_session_id": {
-            "title": "Capture Session Id",
-            "nullable": true,
-            "type": "string",
-            "format": "uuid"
-          },
           "lease_heartbeat_at": {
             "title": "Lease Heartbeat At",
             "nullable": true,
@@ -6120,7 +6283,9 @@
           }
         },
         "type": "object",
-        "required": [],
+        "required": [
+          "capture_session_id"
+        ],
         "title": "ReconstructionCreate"
       },
       "ReconstructionCreateWithOptions": {
@@ -6400,6 +6565,11 @@
             "title": "Created At",
             "description": "datetime with the constraint that the value must have timezone info"
           },
+          "capture_session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Capture Session Id"
+          },
           "status": {
             "$ref": "#/components/schemas/ReconstructionStatus"
           },
@@ -6424,12 +6594,6 @@
             "type": "string",
             "format": "uuid",
             "title": "Id"
-          },
-          "capture_session_id": {
-            "title": "Capture Session Id",
-            "nullable": true,
-            "type": "string",
-            "format": "uuid"
           },
           "error": {
             "title": "Error",
@@ -6469,6 +6633,7 @@
         },
         "type": "object",
         "required": [
+          "capture_session_id",
           "created_at",
           "error_count",
           "id",

@@ -183,6 +183,18 @@ paths:
       responses:
         "204":
           description: "Request fulfilled, nothing follows"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/delete_capture_session_409_response"
+          description: Request conflict
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/delete_capture_session_404_response"
+          description: Nothing matches the given URI
         "400":
           content:
             application/json:
@@ -565,6 +577,18 @@ paths:
       responses:
         "204":
           description: "Request fulfilled, nothing follows"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/delete_reconstruction_409_response"
+          description: Request conflict
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/delete_capture_session_404_response"
+          description: Nothing matches the given URI
         "400":
           content:
             application/json:
@@ -3990,6 +4014,10 @@ components:
         id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         error_count: 0
       properties:
+        capture_session_id:
+          format: uuid
+          title: Capture Session Id
+          type: string
         error_count:
           nullable: true
           title: Error Count
@@ -4003,11 +4031,6 @@ components:
           nullable: true
           title: Id
           type: string
-        capture_session_id:
-          format: uuid
-          nullable: true
-          title: Capture Session Id
-          type: string
         lease_heartbeat_at:
           description: datetime with the constraint that the value must have timezone
             info
@@ -4015,6 +4038,8 @@ components:
           nullable: true
           title: Lease Heartbeat At
           type: string
+      required:
+      - capture_session_id
       title: ReconstructionCreate
       type: object
     ReconstructionCreateWithOptions:
@@ -4382,6 +4407,10 @@ components:
           format: date-time
           title: Created At
           type: string
+        capture_session_id:
+          format: uuid
+          title: Capture Session Id
+          type: string
         status:
           $ref: "#/components/schemas/ReconstructionStatus"
         error_count:
@@ -4400,11 +4429,6 @@ components:
         id:
           format: uuid
           title: Id
-          type: string
-        capture_session_id:
-          format: uuid
-          nullable: true
-          title: Capture Session Id
           type: string
         error:
           nullable: true
@@ -4436,6 +4460,7 @@ components:
           nullable: true
           type: integer
       required:
+      - capture_session_id
       - created_at
       - error_count
       - id
@@ -4625,6 +4650,57 @@ components:
       example:
         status_code: 400
         detail: Bad Request
+        extra: {}
+      properties:
+        status_code:
+          type: integer
+        detail:
+          type: string
+        extra:
+          $ref: "#/components/schemas/get_capture_sessions_400_response_extra"
+      required:
+      - detail
+      - status_code
+      type: object
+    delete_capture_session_409_response:
+      description: Capture Delete Refused Exception
+      example:
+        status_code: 409
+        detail: Conflict
+        extra: {}
+      properties:
+        status_code:
+          type: integer
+        detail:
+          type: string
+        extra:
+          $ref: "#/components/schemas/get_capture_sessions_400_response_extra"
+      required:
+      - detail
+      - status_code
+      type: object
+    delete_capture_session_404_response:
+      description: Not Found Exception
+      example:
+        status_code: 404
+        detail: Not Found
+        extra: {}
+      properties:
+        status_code:
+          type: integer
+        detail:
+          type: string
+        extra:
+          $ref: "#/components/schemas/get_capture_sessions_400_response_extra"
+      required:
+      - detail
+      - status_code
+      type: object
+    delete_reconstruction_409_response:
+      description: Reconstruction Delete Refused Exception
+      example:
+        status_code: 409
+        detail: Conflict
         extra: {}
       properties:
         status_code:
