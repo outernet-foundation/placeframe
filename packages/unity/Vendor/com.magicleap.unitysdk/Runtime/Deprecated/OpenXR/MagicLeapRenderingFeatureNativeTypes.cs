@@ -93,7 +93,8 @@ namespace UnityEngine.XR.OpenXR.Features.MagicLeapSupport
         internal struct XrSwapChainSubImage
         {
             internal ulong SwapChain;
-            internal XrRect2Di ImageRect;
+            // Qualify XrRect2Di because OpenXR adds a public XrRect2Di when the composition layers package is installed
+            internal MagicLeapOpenXRFeatureNativeTypes.XrRect2Di ImageRect;
             internal uint ImageArrayIndex;
         }
 
