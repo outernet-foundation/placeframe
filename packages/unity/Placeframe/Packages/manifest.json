@@ -2,7 +2,7 @@
   "dependencies": {
     "com.cysharp.r3": "1.2.9",
     "com.cysharp.unitask": "2.5.11",
-    "com.magicleap.unitysdk": "2.6.0",
+    "com.magicleap.unitysdk": "file:../../Vendor/com.magicleap.unitysdk",
     "com.unity.ai.navigation": "2.0.9",
     "com.unity.cloud.gltfast": "6.15.1",
     "com.unity.collab-proxy": "2.11.2",
