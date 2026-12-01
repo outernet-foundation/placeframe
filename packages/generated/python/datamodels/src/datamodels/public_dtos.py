@@ -336,33 +336,33 @@ class LocalizationSessionRead(BaseModel):
 
 
 class ReconstructionCreate(BaseModel):
+    capture_session_id: UUID = Field(..., title="Capture Session Id")
     error_count: int | None = Field(default=None, title="Error Count")
     lease_attempt: int | None = Field(default=None, title="Lease Attempt")
     id: UUID | None = Field(default=None, title="Id")
-    capture_session_id: UUID | None = Field(default=None, title="Capture Session Id")
     lease_heartbeat_at: AwareDatetime | None = Field(default=None, title="Lease Heartbeat At")
 
 
 class ReconstructionBatchCreate(BaseModel):
+    capture_session_id: UUID = Field(..., title="Capture Session Id")
     error_count: int | None = Field(default=None, title="Error Count")
     lease_attempt: int | None = Field(default=None, title="Lease Attempt")
     id: UUID = Field(..., title="Id")
-    capture_session_id: UUID | None = Field(default=None, title="Capture Session Id")
     lease_heartbeat_at: AwareDatetime | None = Field(default=None, title="Lease Heartbeat At")
 
 
 class ReconstructionUpdate(BaseModel):
+    capture_session_id: UUID | None = Field(default=None, title="Capture Session Id")
     error_count: int | None = Field(default=None, title="Error Count")
     lease_attempt: int | None = Field(default=None, title="Lease Attempt")
-    capture_session_id: UUID | None = Field(default=None, title="Capture Session Id")
     lease_heartbeat_at: AwareDatetime | None = Field(default=None, title="Lease Heartbeat At")
 
 
 class ReconstructionBatchUpdate(BaseModel):
+    capture_session_id: UUID | None = Field(default=None, title="Capture Session Id")
     error_count: int | None = Field(default=None, title="Error Count")
     lease_attempt: int | None = Field(default=None, title="Lease Attempt")
     id: UUID = Field(..., title="Id")
-    capture_session_id: UUID | None = Field(default=None, title="Capture Session Id")
     lease_heartbeat_at: AwareDatetime | None = Field(default=None, title="Lease Heartbeat At")
 
 
@@ -581,13 +581,13 @@ class NodeRead(BaseModel):
 class ReconstructionRead(BaseModel):
     created_at: AwareDatetime = Field(..., title="Created At")
     updated_at: AwareDatetime = Field(..., title="Updated At")
+    capture_session_id: UUID = Field(..., title="Capture Session Id")
     status: ReconstructionStatus
     error_count: int = Field(..., title="Error Count")
     lease_attempt: int = Field(..., title="Lease Attempt")
     manifest: dict[str, Any] = Field(..., title="Manifest")
     manifest_version: int = Field(..., title="Manifest Version")
     id: UUID = Field(..., title="Id")
-    capture_session_id: UUID | None = Field(default=None, title="Capture Session Id")
     error: str | None = Field(default=None, title="Error")
     progress_current: int | None = Field(default=None, title="Progress Current")
     progress_total: int | None = Field(default=None, title="Progress Total")

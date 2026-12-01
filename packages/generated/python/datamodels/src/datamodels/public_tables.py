@@ -280,6 +280,7 @@ class Reconstruction(Base):
     tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, server_default=text("current_tenant()"))
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
     updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
+    capture_session_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
     status: Mapped[ReconstructionStatus] = mapped_column(
         Enum(ReconstructionStatus, name="reconstruction_status", values_callable=enum_values),
         nullable=False,
@@ -290,16 +291,13 @@ class Reconstruction(Base):
     manifest: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     manifest_version: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("uuid_generate_v4()"))
-    capture_session_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid)
     error: Mapped[Optional[str]] = mapped_column(Text)
     progress_current: Mapped[Optional[int]] = mapped_column(Integer)
     progress_total: Mapped[Optional[int]] = mapped_column(Integer)
     progress_attempt: Mapped[Optional[int]] = mapped_column(Integer)
     lease_heartbeat_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
 
-    capture_session: Mapped[Optional["CaptureSession"]] = relationship(
-        "CaptureSession", back_populates="reconstructions"
-    )
+    capture_session: Mapped["CaptureSession"] = relationship("CaptureSession", back_populates="reconstructions")
     tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="reconstructions")
     localization_evaluations: Mapped[list["LocalizationEvaluation"]] = relationship(
         "LocalizationEvaluation", back_populates="reconstruction"
