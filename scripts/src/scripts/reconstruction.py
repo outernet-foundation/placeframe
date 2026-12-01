@@ -85,9 +85,7 @@ async def _list() -> list[ReconstructionRow]:
 
     sessions_by_id = {session.id: session for session in capture_sessions}
     ordered = sorted(reconstructions, key=lambda reconstruction: reconstruction.created_at, reverse=True)
-    return [
-        _to_row(row, sessions_by_id.get(row.capture_session_id) if row.capture_session_id else None) for row in ordered
-    ]
+    return [_to_row(row, sessions_by_id.get(row.capture_session_id)) for row in ordered]
 
 
 def _to_row(reconstruction: ReconstructionReadWithQueue, session: CaptureSessionRead | None) -> ReconstructionRow:
