@@ -16,6 +16,7 @@ from sqlalchemy.sql import Select
 from src.routers import reconstructions
 from src.routers.reconstructions import (
     TERMINAL_STATUSES,
+    ReconstructionDeleteRefusedException,
     delete_reconstruction,
     iter_reconstruction_tar,
     pause_reconstruction,
@@ -287,9 +288,10 @@ async def test_delete_with_a_localization_map_is_refused(monkeypatch: pytest.Mon
     stub_client = StubS3Client([])
     monkeypatch.setattr(reconstructions, "s3_client", stub_client)
 
-    with pytest.raises(NotFoundException):
+    with pytest.raises(ReconstructionDeleteRefusedException) as raised:
         await delete_reconstruction.fn(session=session, id=RECONSTRUCTION_ID)
 
+    assert raised.value.status_code == 409
     assert session.deleted_rows == []
     assert stub_client.deleted_batches == []
 
