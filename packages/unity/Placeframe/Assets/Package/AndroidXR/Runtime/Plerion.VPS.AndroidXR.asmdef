@@ -1,0 +1,22 @@
+{
+  "name": "Placeframe.Core.AndroidXR",
+  "rootNamespace": "",
+  "references": [
+    "Placeframe.Core",
+    "UniTask",
+    "R3.Unity",
+    "PlaceframeApiClient"
+  ],
+  "includePlatforms": [
+    "Android",
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
