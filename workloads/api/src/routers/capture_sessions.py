@@ -205,7 +205,6 @@ async def get_capture_sessions_expanded(session: AsyncSession) -> CaptureSession
 
     reconstructions_by_capture: dict[UUID, list[ExpandedReconstruction]] = {}
     for r, position, depth in reconstruction_rows:
-        assert r.capture_session_id is not None
         reconstructions_by_capture.setdefault(r.capture_session_id, []).append(
             ExpandedReconstruction(
                 reconstruction=to_reconstruction_with_queue(r, position, depth),

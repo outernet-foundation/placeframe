@@ -77,8 +77,12 @@ class FakeSession:
             if row.created_at is None:
                 row.created_at = NOW
                 row.updated_at = NOW
-            if isinstance(row, Reconstruction) and row.requeue_count is None:
-                row.requeue_count = 0
+            if not isinstance(row, Reconstruction):
+                continue
+            if row.error_count is None:
+                row.error_count = 0
+            if row.lease_attempt is None:
+                row.lease_attempt = 0
 
     async def execute(self, statement: Select[QueuedReconstructionRow]) -> FakeResult:
         row = next(instance for instance in self.added if isinstance(instance, Reconstruction))
@@ -143,12 +147,8 @@ def test_allowed_missing_capture_still_prefers_the_capture_on_this_backend() -> 
     assert SYNCED_MAPS == []
 
 
-@pytest.mark.parametrize(
-    ("named", "phrase"),
-    [(uuid4(), "names capture session"), (None, "names no capture session")],
-    ids=["absent", "unnamed"],
-)
-def test_missing_capture_is_refused_before_anything_is_written(named: UUID | None, phrase: str) -> None:
+def test_missing_capture_is_refused_before_anything_is_written() -> None:
+    named = uuid4()
     session = FakeSession()
     reconstruction = build_reconstruction(capture_session_id=named)
 
@@ -157,17 +157,31 @@ def test_missing_capture_is_refused_before_anything_is_written(named: UUID | Non
 
     detail = str(excinfo.value.detail)
     assert excinfo.value.status_code == HTTP_422_UNPROCESSABLE_ENTITY
-    assert phrase in detail
+    assert "names capture session" in detail
     assert "allow_missing_capture_session=true" in detail
-    if named is not None:
-        assert str(named) in detail
+    assert str(named) in detail
     assert session.added == []
     assert FakeStorage.uploaded == []
     assert FakeStorage.deleted_prefixes == []
 
 
-@pytest.mark.parametrize("named", [uuid4(), None], ids=["absent", "unnamed"])
-def test_allowed_missing_capture_imports_standalone(named: UUID | None) -> None:
+def test_tar_without_capture_session_id_is_malformed() -> None:
+    session = FakeSession()
+    reconstruction = build_reconstruction(capture_session_id=uuid4())
+
+    with pytest.raises(HTTPException) as excinfo:
+        import_tar(session, reconstruction, metadata_replacements={"capture_session_id": None})
+
+    detail = str(excinfo.value.detail)
+    assert excinfo.value.status_code == HTTP_422_UNPROCESSABLE_ENTITY
+    assert "Malformed tar metadata" in detail
+    assert session.added == []
+    assert FakeStorage.uploaded == []
+    assert FakeStorage.deleted_prefixes == []
+
+
+def test_allowed_missing_capture_imports_standalone() -> None:
+    named = uuid4()
     session = FakeSession()
     reconstruction = build_reconstruction(capture_session_id=named)
 
@@ -184,7 +198,7 @@ def test_allowed_missing_capture_imports_standalone(named: UUID | None) -> None:
 
     assert stand_in.name == "reconstruction-office"
     assert result.capture_session_id == stand_in.id
-    assert row.capture_session_id == stand_in.id
+    assert row.capture_session_id == str(stand_in.id)
     assert (map_row.position_x, map_row.position_y, map_row.position_z) == (0.0, 0.0, 0.0)
     assert (map_row.rotation_x, map_row.rotation_y, map_row.rotation_z, map_row.rotation_w) == (
         0.0,
@@ -223,13 +237,14 @@ def existing_capture() -> CaptureSession:
     )
 
 
-def build_reconstruction(*, capture_session_id: UUID | None) -> ReconstructionRead:
+def build_reconstruction(*, capture_session_id: UUID) -> ReconstructionRead:
     manifest = Manifest(options=ReconstructionOptions(), metrics=ReconstructionMetrics())
     return ReconstructionRead(
         created_at=NOW,
         updated_at=NOW,
         status=ReconstructionStatus.SUCCEEDED,
-        requeue_count=0,
+        error_count=0,
+        lease_attempt=0,
         manifest=manifest.model_dump(mode="json"),
         manifest_version=MANIFEST_VERSION,
         id=uuid4(),
@@ -238,11 +253,18 @@ def build_reconstruction(*, capture_session_id: UUID | None) -> ReconstructionRe
 
 
 def import_tar(
-    session: FakeSession, reconstruction: ReconstructionRead, *, allow_missing_capture_session: bool = False
+    session: FakeSession,
+    reconstruction: ReconstructionRead,
+    *,
+    allow_missing_capture_session: bool = False,
+    metadata_replacements: dict[str, object] | None = None,
 ) -> ReconstructionReadWithQueue:
+    reconstruction_metadata = reconstruction.model_dump(mode="json")
+    if metadata_replacements is not None:
+        reconstruction_metadata.update(metadata_replacements)
     tar_manifest = {
         "tar_version": reconstructions.TAR_VERSION,
-        "reconstruction": reconstruction.model_dump(mode="json"),
+        "reconstruction": reconstruction_metadata,
     }
     members = {"metadata.json": json.dumps(tar_manifest).encode(), **ARTIFACTS}
     buffer = io.BytesIO()
