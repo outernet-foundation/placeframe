@@ -66,6 +66,10 @@ TAR_BLOCK = 512
 ARTIFACT_CHUNK = 1024 * 1024
 
 
+class ReconstructionDeleteRefusedException(HTTPException):
+    status_code = HTTP_409_CONFLICT
+
+
 s3_client = create_s3_client(
     s3_endpoint_url=settings.s3_endpoint_url,
     s3_access_key=settings.s3_access_key,
@@ -165,7 +169,7 @@ async def create_reconstruction(
     return to_reconstruction_with_queue(*result.one())
 
 
-@delete("/{id:uuid}")
+@delete("/{id:uuid}", raises=[ReconstructionDeleteRefusedException, NotFoundException])
 async def delete_reconstruction(session: AsyncSession, id: UUID) -> None:
     row = await session.get(Reconstruction, id)
 
@@ -176,7 +180,9 @@ async def delete_reconstruction(session: AsyncSession, id: UUID) -> None:
     localization_map = result.scalar_one_or_none()
 
     if localization_map:
-        raise NotFoundException(f"Reconstruction with id {id} has an associated localization map and cannot be deleted")
+        raise ReconstructionDeleteRefusedException(
+            detail=f"Reconstruction with id {id} has an associated localization map and cannot be deleted"
+        )
 
     # Delete S3 objects before the row so a synchronous failure leaves a recoverable state.
     # The row id is the only handle to find these objects in S3.
