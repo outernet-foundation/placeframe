@@ -17,20 +17,37 @@ _VALUES_DOCUMENT = TypeAdapter(dict[str, object])
 
 
 @asynccontextmanager
-async def authenticated_api_client() -> AsyncGenerator[DefaultApi]:
-    public_url = read_public_url()
+async def authenticated_api_client(backend_url: str | None = None) -> AsyncGenerator[DefaultApi]:
+    # If a backend_url is given it wins over PUBLIC_URL and boatyard.values.yaml
+    public_url = backend_url or read_public_url()
+    headers = await authentication_headers(public_url)
     async with ApiClient(Configuration(host=public_url)) as api_client:
-        # The unauthenticated /server-info endpoint reports how the backend wants to be addressed:
-        # a Keycloak bearer token under keycloak mode, or nothing under disabled mode (where every
-        # request is the shared anonymous user and no identity header is needed). The generated
-        # client emits empty `_auth_settings` and `Configuration.auth_settings()` returns `{}`, so
-        # `Configuration(access_token=...)` is dead code — auth goes in as a default header instead.
-        server_info = await DefaultApi(api_client).get_server_info()
-        if server_info.auth_mode == "keycloak":
-            headers = cast(dict[str, str], api_client.default_headers)
-            headers["Authorization"] = f"Bearer {await _fetch_keycloak_token(server_info)}"
-
+        # The generated client emits empty _auth_settings on every method and
+        # Configuration(access_token=...) has no effect, so auth rides the default headers
+        cast(dict[str, str], api_client.default_headers).update(headers)
         yield DefaultApi(api_client)
+
+
+@asynccontextmanager
+async def authenticated_http_client(backend_url: str | None = None) -> AsyncGenerator[AsyncClient]:
+    # Serves consumers that stream payloads or read a payload the generated client cannot parse
+    public_url = backend_url or read_public_url()
+    headers = await authentication_headers(public_url)
+    async with AsyncClient(base_url=public_url, headers=headers) as http:
+        yield http
+
+
+async def authentication_headers(public_url: str) -> dict[str, str]:
+    # The unauthenticated /server-info reports how the backend wants to be addressed: a Keycloak
+    # bearer token under keycloak mode, or no header under disabled mode
+    async with AsyncClient(base_url=public_url) as http:
+        server_info_response = await http.get("/server-info")
+        server_info_response.raise_for_status()
+        server_info = ServerInfo.model_validate(server_info_response.json())
+
+    if server_info.auth_mode != "keycloak":
+        return {}
+    return {"Authorization": f"Bearer {await _fetch_keycloak_token(server_info)}"}
 
 
 def read_public_url() -> str:
