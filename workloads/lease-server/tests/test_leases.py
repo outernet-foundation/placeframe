@@ -37,6 +37,10 @@ GRANTED_ATTEMPT = 4
 JsonValue = str | int | float | bool | list["JsonValue"] | dict[str, "JsonValue"] | None
 
 
+def _rendered(statement: Select[tuple[Reconstruction]] | Update) -> str:
+    return str(statement.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
+
+
 class StubRow:
     def __init__(
         self,
@@ -68,13 +72,24 @@ class StubResult:
         return self._row
 
 
+class StubClaimResult:
+    def __init__(self, value: int) -> None:
+        self._value = value
+
+    def scalar_one(self) -> int:
+        return self._value
+
+
 class StubSession:
     def __init__(self, row: StubRow | None = None) -> None:
         self._row = row
         self.statements: list[Select[tuple[Reconstruction]] | Update] = []
 
-    async def execute(self, statement: Select[tuple[Reconstruction]] | Update) -> StubResult:
+    async def execute(self, statement: Select[tuple[Reconstruction]] | Update) -> StubResult | StubClaimResult:
         self.statements.append(statement)
+        if isinstance(statement, Update) and "RETURNING" in _rendered(statement):
+            assert self._row is not None
+            return StubClaimResult(self._row.lease_attempt + 1)
         return StubResult(self._row)
 
     async def get(self, _model: type[Reconstruction], _id: UUID) -> StubRow | None:
@@ -157,10 +172,6 @@ FENCED_WRITES: list[tuple[str, WriteCallable]] = [
     ("error", _error_write),
     ("preempt", _preempt_write),
 ]
-
-
-def _rendered(statement: Select[tuple[Reconstruction]] | Update) -> str:
-    return str(statement.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}))
 
 
 @pytest.fixture
@@ -356,6 +367,7 @@ async def test_grant_increments_the_attempt_and_stamps_the_first_heartbeat(reape
     assert "lease_heartbeat_at=now()" in rendered
     assert "'working'" in rendered
     assert "'extracting_features'" not in rendered
+    assert "RETURNING public.reconstructions.lease_attempt" in rendered
 
 
 @pytest.mark.asyncio

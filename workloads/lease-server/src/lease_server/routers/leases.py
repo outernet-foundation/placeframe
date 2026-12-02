@@ -152,7 +152,7 @@ async def request_lease(session: AsyncSession) -> LeaseResponse:
     manifest = Manifest.model_validate(row.manifest)
 
     # Mark the row working under the next attempt, with a fresh heartbeat
-    await session.execute(
+    claim = await session.execute(
         update(Reconstruction)
         .where(Reconstruction.id == row.id)
         .values(
@@ -160,6 +160,7 @@ async def request_lease(session: AsyncSession) -> LeaseResponse:
             lease_attempt=Reconstruction.lease_attempt + 1,
             lease_heartbeat_at=func.now(),
         )
+        .returning(Reconstruction.lease_attempt)
     )
     await session.commit()
 
@@ -170,7 +171,7 @@ async def request_lease(session: AsyncSession) -> LeaseResponse:
             reconstruction_id=row.id,
             capture_session_id=row.capture_session_id,
             options=manifest.options,
-            lease_attempt=row.lease_attempt + 1,
+            lease_attempt=claim.scalar_one(),
             phase=row.phase,
             progress_current=row.progress_current,
             progress_total=row.progress_total,
