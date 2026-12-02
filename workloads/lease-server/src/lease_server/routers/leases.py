@@ -148,8 +148,10 @@ async def request_lease(session: AsyncSession) -> LeaseResponse:
     # Validate the manifest before flipping status, because a failure after the commit strands the row
     manifest = Manifest.model_validate(row.manifest)
 
-    # Claim the row and stamp its first heartbeat, because pre-extraction setup reports no progress
-    await session.execute(
+    # Claim the row and stamp its first heartbeat, because pre-extraction setup reports no progress.
+    # The echoed attempt comes from RETURNING because the ORM-synchronized row already carries the
+    # incremented value, so reading the object here would hand the worker an attempt the fence rejects.
+    claim = await session.execute(
         update(Reconstruction)
         .where(Reconstruction.id == row.id)
         .values(
@@ -157,6 +159,7 @@ async def request_lease(session: AsyncSession) -> LeaseResponse:
             lease_attempt=Reconstruction.lease_attempt + 1,
             lease_heartbeat_at=func.now(),
         )
+        .returning(Reconstruction.lease_attempt)
     )
 
     await session.commit()
@@ -168,7 +171,7 @@ async def request_lease(session: AsyncSession) -> LeaseResponse:
             reconstruction_id=row.id,
             capture_session_id=row.capture_session_id,
             options=manifest.options,
-            lease_attempt=row.lease_attempt + 1,
+            lease_attempt=claim.scalar_one(),
         ),
     )
 
