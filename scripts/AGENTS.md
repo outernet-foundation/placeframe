@@ -23,6 +23,7 @@ Registered in `scripts/pyproject.toml`:
 | `tune-reconstruction` | `tune_reconstruction.py` | Plackett-Burman sweep over `ReconstructionOptions` per capture. One reconstruction per cell. Aggregates map-quality metrics into a JSON report. |
 | `fit-calibration` | `fit_calibration.py` | Algorithm 1: pick held-out frames, build/reuse reconstructions, localize each held-out frame, fit logistic+isotonic for tight/loose success probability, fit Σ_meas `(α, β)`, write `workloads/localizer/calibration/global.json`. |
 | `gpu-policy` | `gpu_policy.py` | Operator surface for the gpu-orchestrator's loopback publish (default `http://127.0.0.1:5687`, overridable via `GPU_ORCHESTRATOR_URL`): `status` pretty-prints `GET /state`; `set --idle-window/--poll-interval` accepts duration spellings (`30m`, `45s`, bare = seconds), normalizes to int seconds, and PATCHes `/policy` (floors enforced orchestrator-side). Exits non-zero on an unreachable orchestrator or a rejected policy. |
+| `export-backend` | `export_backend.py` | Export every capture-session tar, every succeeded reconstruction tar, the map-transform CSV, and a join index (`export_index.json`) from a running backend into a directory. `--backend-url` overrides `PUBLIC_URL`/`boatyard.values.yaml`. Reads payloads through local reader models rather than the generated client, so backend schema drift cannot break an export. |
 
 `api_auth.py` (shared) and `held_out_selection.py` (consumed by `fit-calibration`) are library modules, not entry points.
 
@@ -34,7 +35,7 @@ Registered in `scripts/pyproject.toml`:
       src/scripts/
         generate_datamodels.py                  -- sqlacodegen datamodel generation
         sqlacodegen_generator.py                -- custom sqlacodegen DeclarativeGenerator (enums, passive deletes, ARRAY binding)
-        api_auth.py                             -- async auth: read boatyard.values.yaml, POST Keycloak, default-header inject
+        api_auth.py                             -- async auth: read boatyard.values.yaml, POST Keycloak, yield a DefaultApi or an AsyncClient
         gpu_policy.py                           -- gpu-orchestrator status/policy verb (loopback surface)
         forward_unity_android_debug_port.py     -- adb port forward for Unity debug
         list_debug_targets.py                   -- enumerate docker containers exposing :5678
@@ -150,7 +151,7 @@ Deterministic, scales to capture length, gives even temporal spacing → roughly
 
 **`StrideHeldOutSelector` as the starter.** Deterministic (same `frames.csv` + `target_count` → same selection), scales to capture length, and gives roughly even spatial coverage on smooth capture paths (a continuous-walk operator's temporal stride approximates a spatial stride). Cheaper than computing positions from the CSV and voxel-binning. The Protocol registry exists so smarter strategies (post-build filter, spatial voxel-bin, hybrid) can be added without touching the orchestration loop.
 
-**Single shared auth helper.** `api_auth.authenticated_api_client()` is an async context manager that reads `PUBLIC_URL` from the environment or `boatyard.values.yaml`, fetches a Keycloak token, and yields a `DefaultApi`. Both `fit_calibration` and `tune_reconstruction` use it. The token is injected as a default header rather than via `Configuration(access_token=...)` because the openapi-generator output emits empty `_auth_settings` on every method — the documented `access_token` kwarg has no effect end-to-end. This is a generator-config gap (every consumer of `placeframe_api_client` has the same blind spot), worked around locally because fixing the generator config is out of scope for this directory.
+**Single shared auth helper.** `api_auth.authenticated_api_client()` is an async context manager that reads `PUBLIC_URL` from the environment or `boatyard.values.yaml`, fetches a Keycloak token, and yields a `DefaultApi`. Both `fit_calibration` and `tune_reconstruction` use it. `api_auth.authenticated_http_client()` is the raw-httpx sibling for consumers that stream payloads or read a schema the generated client cannot parse (`export-backend`); auth resolution stays in this one module. The token is injected as a default header rather than via `Configuration(access_token=...)` because the openapi-generator output emits empty `_auth_settings` on every method — the documented `access_token` kwarg has no effect end-to-end. This is a generator-config gap (every consumer of `placeframe_api_client` has the same blind spot), worked around locally because fixing the generator config is out of scope for this directory.
 
 ## See also
 
