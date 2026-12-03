@@ -15,6 +15,8 @@ from pycolmap import RigConfigCamera as ColmapRigConfigCamera
 from pycolmap import Rigid3d, Rotation3d
 from scipy.spatial.transform import Rotation
 
+from .dual_fisheye import DualFisheye, view_centre_in_rig
+
 
 @dataclass(frozen=True)
 class SphericalExpansion:
@@ -32,6 +34,13 @@ class SphericalExpansion:
     reference: View
     size: int
     fov_deg: float
+    # The two lenses the sphere was stitched from, when the capture says (dual_fisheye.json), and
+    # the lens each view is assigned to; without it every view is lens 0's and they share a centre.
+    dual_fisheye: DualFisheye | None = None
+    view_lens: tuple[int, ...] = ()
+
+    def lens_of_view(self, view: View) -> int:
+        return self.view_lens[self.views.index(view)] if self.view_lens else 0
 
     def camera_id(self, view: View) -> str:
         """Derived camera id, and so the image folder the rendered views go in."""
@@ -58,6 +67,7 @@ class Rig:
         frames_csv: str,
         held_out_frame_timestamps: set[int] | None = None,
         options: ReconstructionOptions | None = None,
+        dual_fisheye: DualFisheye | None = None,
     ):
         ref_sensors = [camera for camera in rig_config.cameras if camera.ref_sensor]
         if len(ref_sensors) != 1:
@@ -76,7 +86,7 @@ class Rig:
         self.ref_camera_id = ref_sensor.id
         self.is_multi_camera = len(rig_config.cameras) > 1
         self.cameras: dict[str, tuple[RigCameraConfig, ColmapCamera]] = {}
-        self.spherical_expansion: SphericalExpansion | None = _spherical_expansion(rig_config, options)
+        self.spherical_expansion: SphericalExpansion | None = _spherical_expansion(rig_config, options, dual_fisheye)
         rig_camera_configs: list[ColmapRigConfigCamera] = []
 
         if self.spherical_expansion is not None:
@@ -98,14 +108,17 @@ class Rig:
                         params=camera_params(canonical, expansion.fov_deg),
                     ),
                 )
+                rotation = cam_from_rig(view, expansion.reference)
+                # One sphere, one optical centre, so the views differ by rotation alone -- unless
+                # the capture says which lens each came from, when lens 1's views sit at its centre.
+                centre = view_centre_in_rig(expansion.lens_of_view(view), expansion.dual_fisheye, expansion.reference)
                 rig_camera_configs.append(
                     ColmapRigConfigCamera(
                         image_prefix=f"{rig_config.id}/{expansion.camera_id(view)}/",
                         ref_sensor=view == expansion.reference,
                         cam_from_rig=Rigid3d(
-                            rotation=Rotation3d(matrix=cam_from_rig(view, expansion.reference)),
-                            # One sphere, one optical centre: the views differ by rotation alone.
-                            translation=array([0.0, 0.0, 0.0], dtype=float64).reshape(3, 1),
+                            rotation=Rotation3d(matrix=rotation),
+                            translation=(-rotation @ centre).astype(float64).reshape(3, 1),
                         ),
                     )
                 )
@@ -181,7 +194,9 @@ class Rig:
             )
 
 
-def _spherical_expansion(rig_config: RigConfig, options: ReconstructionOptions) -> SphericalExpansion | None:
+def _spherical_expansion(
+    rig_config: RigConfig, options: ReconstructionOptions, dual_fisheye: DualFisheye | None = None
+) -> SphericalExpansion | None:
     """The spherical camera of this rig, with the views to render from it.
 
     Only a rig that is a single spherical camera is supported: mixing a sphere
@@ -208,6 +223,12 @@ def _spherical_expansion(rig_config: RigConfig, options: ReconstructionOptions) 
         )
 
     views = layout(options.spherical_layout)
+    view_lens = (
+        tuple(dual_fisheye.view_lens(view, options.spherical_view_fov_deg) for view in views) if dual_fisheye else ()
+    )
+    if view_lens and view_lens[0] != 0:
+        # The reference view anchors the rig frame at the sphere's centre, which is lens 0's.
+        raise ValueError(f"Rig {rig_config.id}: the reference view {views[0].name} is not lens 0's")
     return SphericalExpansion(
         source_camera_id=camera.id,
         config=config,
@@ -215,4 +236,6 @@ def _spherical_expansion(rig_config: RigConfig, options: ReconstructionOptions) 
         reference=views[0],
         size=options.spherical_view_size,
         fov_deg=options.spherical_view_fov_deg,
+        dual_fisheye=dual_fisheye,
+        view_lens=view_lens,
     )
