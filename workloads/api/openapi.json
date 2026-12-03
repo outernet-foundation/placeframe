@@ -476,6 +476,88 @@
             "description": "Request fulfilled, nothing follows",
             "headers": {}
           },
+          "409": {
+            "description": "Request conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array",
+                          "items": {}
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Capture Delete Refused Exception",
+                  "example": {
+                    "status_code": 409,
+                    "detail": "Conflict",
+                    "extra": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing matches the given URI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array",
+                          "items": {}
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Not Found Exception",
+                  "example": {
+                    "status_code": 404,
+                    "detail": "Not Found",
+                    "extra": {}
+                  }
+                }
+              }
+            }
+          },
           "400": {
             "description": "Bad request syntax or unsupported method",
             "content": {
@@ -1349,6 +1431,7 @@
           "Reconstructions"
         ],
         "summary": "DeleteReconstruction",
+        "description": "Delete the reconstruction and its artifact prefix. Deleting a row mid-flight is allowed: the prefix cascade discards any checkpointed work, and a still-running worker learns of the deletion as a 404 on its next write and stops.",
         "operationId": "delete_reconstruction",
         "parameters": [
           {
@@ -1366,6 +1449,88 @@
           "204": {
             "description": "Request fulfilled, nothing follows",
             "headers": {}
+          },
+          "409": {
+            "description": "Request conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array",
+                          "items": {}
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Reconstruction Delete Refused Exception",
+                  "example": {
+                    "status_code": 409,
+                    "detail": "Conflict",
+                    "extra": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing matches the given URI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array",
+                          "items": {}
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Not Found Exception",
+                  "example": {
+                    "status_code": 404,
+                    "detail": "Not Found",
+                    "extra": {}
+                  }
+                }
+              }
+            }
           },
           "400": {
             "description": "Bad request syntax or unsupported method",
@@ -1489,13 +1654,13 @@
         "deprecated": false
       }
     },
-    "/reconstructions/{id}/retry": {
-      "put": {
+    "/reconstructions/{id}/pause": {
+      "post": {
         "tags": [
           "Reconstructions"
         ],
-        "summary": "RetryReconstruction",
-        "operationId": "retry_reconstruction",
+        "summary": "PauseReconstruction",
+        "operationId": "pause_reconstruction",
         "parameters": [
           {
             "name": "id",
@@ -1509,8 +1674,84 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Request fulfilled, document follows",
+          "201": {
+            "description": "Document created, URL follows",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconstructionReadWithQueue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request syntax or unsupported method",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array",
+                          "items": {}
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Validation Exception",
+                  "example": {
+                    "status_code": 400,
+                    "detail": "Bad Request",
+                    "extra": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    },
+    "/reconstructions/{id}/resume": {
+      "post": {
+        "tags": [
+          "Reconstructions"
+        ],
+        "summary": "ResumeReconstruction",
+        "operationId": "resume_reconstruction",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "deprecated": false
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Document created, URL follows",
             "headers": {},
             "content": {
               "application/json": {
@@ -6012,8 +6253,18 @@
       },
       "ReconstructionCreate": {
         "properties": {
-          "requeue_count": {
-            "title": "Requeue Count",
+          "capture_session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Capture Session Id"
+          },
+          "error_count": {
+            "title": "Error Count",
+            "nullable": true,
+            "type": "integer"
+          },
+          "lease_attempt": {
+            "title": "Lease Attempt",
             "nullable": true,
             "type": "integer"
           },
@@ -6023,15 +6274,18 @@
             "type": "string",
             "format": "uuid"
           },
-          "capture_session_id": {
-            "title": "Capture Session Id",
+          "lease_heartbeat_at": {
+            "title": "Lease Heartbeat At",
             "nullable": true,
             "type": "string",
-            "format": "uuid"
+            "format": "date-time",
+            "description": "datetime with the constraint that the value must have timezone info"
           }
         },
         "type": "object",
-        "required": [],
+        "required": [
+          "capture_session_id"
+        ],
         "title": "ReconstructionCreate"
       },
       "ReconstructionCreateWithOptions": {
@@ -6297,6 +6551,18 @@
         "required": [],
         "title": "ReconstructionOptions"
       },
+      "ReconstructionPhase": {
+        "type": "string",
+        "enum": [
+          "extracting_features",
+          "training_opq_matrix",
+          "training_product_quantizer",
+          "matching_features",
+          "verifying_geometry",
+          "reconstructing"
+        ],
+        "title": "ReconstructionPhase"
+      },
       "ReconstructionReadWithQueue": {
         "properties": {
           "created_at": {
@@ -6311,12 +6577,21 @@
             "title": "Created At",
             "description": "datetime with the constraint that the value must have timezone info"
           },
+          "capture_session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Capture Session Id"
+          },
           "status": {
             "$ref": "#/components/schemas/ReconstructionStatus"
           },
-          "requeue_count": {
+          "error_count": {
             "type": "integer",
-            "title": "Requeue Count"
+            "title": "Error Count"
+          },
+          "lease_attempt": {
+            "type": "integer",
+            "title": "Lease Attempt"
           },
           "manifest": {
             "additionalProperties": {},
@@ -6332,11 +6607,9 @@
             "format": "uuid",
             "title": "Id"
           },
-          "capture_session_id": {
-            "title": "Capture Session Id",
+          "phase": {
             "nullable": true,
-            "type": "string",
-            "format": "uuid"
+            "$ref": "#/components/schemas/ReconstructionPhase"
           },
           "error": {
             "title": "Error",
@@ -6358,6 +6631,13 @@
             "nullable": true,
             "type": "integer"
           },
+          "lease_heartbeat_at": {
+            "title": "Lease Heartbeat At",
+            "nullable": true,
+            "type": "string",
+            "format": "date-time",
+            "description": "datetime with the constraint that the value must have timezone info"
+          },
           "queue_position": {
             "nullable": true,
             "type": "integer"
@@ -6369,11 +6649,13 @@
         },
         "type": "object",
         "required": [
+          "capture_session_id",
           "created_at",
+          "error_count",
           "id",
+          "lease_attempt",
           "manifest",
           "manifest_version",
-          "requeue_count",
           "status",
           "updated_at"
         ],
@@ -6383,16 +6665,10 @@
         "type": "string",
         "enum": [
           "queued",
-          "extracting_features",
-          "matching_features",
-          "training_opq_matrix",
-          "training_product_quantizer",
-          "verifying_geometry",
-          "verifying_rig_geometry",
-          "reconstructing",
+          "working",
           "succeeded",
           "failed",
-          "cancelled"
+          "paused"
         ],
         "title": "ReconstructionStatus"
       },
