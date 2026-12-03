@@ -5,6 +5,7 @@ description = "Compose-only GPU orchestrator: holds the single GPU container slo
 requires-python = ">=3.13"
 dependencies = [
     "placeframe-common",
+    "placeframe-lease-server-client",
     "debugpy>=1.8.16",
     "docker>=7.1.0",
     "httpx>=0.28.1",

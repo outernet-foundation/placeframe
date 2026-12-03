@@ -8,6 +8,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 IDLE_WINDOW_FLOOR_S = 60
 POLL_INTERVAL_FLOOR_S = 5
+GPU_SLOTS_FLOOR = 1
+PROVISION_FLOOR = 0
 
 logger = getLogger(__name__)
 
@@ -15,7 +17,9 @@ logger = getLogger(__name__)
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_parse_none_str="", populate_by_name=True)
 
-    gpu_contended: bool = True
+    gpu_slots: int = Field(default=1, validation_alias="GPU_SLOTS")
+    localizer_provision: int = Field(default=1, validation_alias="LOCALIZER_PROVISION")
+    reconstructor_provision: int = Field(default=1, validation_alias="RECONSTRUCTOR_PROVISION")
     idle_window_s: int = Field(default=600, validation_alias="GPU_IDLE_WINDOW_S")
     poll_interval_s: int = Field(default=15, validation_alias="GPU_POLL_INTERVAL_S")
     retry_after_s: int = Field(default=60, validation_alias="GPU_RETRY_AFTER_SECONDS")
@@ -23,10 +27,8 @@ class Settings(BaseSettings):
     lease_server_url: str = Field(validation_alias="LEASE_SERVER_URL")
     localizer_url: str = Field(validation_alias="LOCALIZER_URL")
 
-    # A bad timer must not brick the GPU (Q5/Q8): boot values below the floors clamp
-    # with an Error log; runtime mutation below the floors is a hard 400 instead
     @model_validator(mode="after")
-    def clamp_timer_floors(self) -> Self:
+    def clamp_boot_floors(self) -> Self:
         if self.idle_window_s < IDLE_WINDOW_FLOOR_S:
             logger.error(
                 "GPU_IDLE_WINDOW_S=%d below floor %d; clamping to the floor", self.idle_window_s, IDLE_WINDOW_FLOOR_S
@@ -39,4 +41,21 @@ class Settings(BaseSettings):
                 POLL_INTERVAL_FLOOR_S,
             )
             self.poll_interval_s = POLL_INTERVAL_FLOOR_S
+        if self.gpu_slots < GPU_SLOTS_FLOOR:
+            logger.error("GPU_SLOTS=%d below floor %d, clamping to the floor", self.gpu_slots, GPU_SLOTS_FLOOR)
+            self.gpu_slots = GPU_SLOTS_FLOOR
+        if self.localizer_provision < PROVISION_FLOOR:
+            logger.error(
+                "LOCALIZER_PROVISION=%d below floor %d, clamping to the floor",
+                self.localizer_provision,
+                PROVISION_FLOOR,
+            )
+            self.localizer_provision = PROVISION_FLOOR
+        if self.reconstructor_provision < PROVISION_FLOOR:
+            logger.error(
+                "RECONSTRUCTOR_PROVISION=%d below floor %d, clamping to the floor",
+                self.reconstructor_provision,
+                PROVISION_FLOOR,
+            )
+            self.reconstructor_provision = PROVISION_FLOOR
         return self

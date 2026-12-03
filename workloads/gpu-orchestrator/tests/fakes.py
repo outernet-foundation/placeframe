@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from threading import Event
 
 import pytest
@@ -8,18 +8,23 @@ from gpu_orchestrator import main
 from gpu_orchestrator.orchestrator import (
     COMPOSE_PROJECT_LABEL,
     COMPOSE_SERVICE_LABEL,
-    BootState,
-    Orchestrator,
-    QueueSample,
+    CONTAINER_NUMBER_LABEL,
+    LOCALIZER,
+    RECONSTRUCTOR,
+    OrchestratorState,
+    make_state,
 )
 from gpu_orchestrator.settings import Settings
+from placeframe_lease_server_client import QueueState
 
 SERVICE_LABEL_PREFIX = "com.docker.compose.service="
 PROJECT_LABEL_PREFIX = "com.docker.compose.project="
 COMPOSE_PROJECT = "placeframe-core-cuda"
 
 BASE_VALUES = {
-    "gpu_contended": True,
+    "gpu_slots": 1,
+    "localizer_provision": 1,
+    "reconstructor_provision": 1,
     "idle_window_s": 600,
     "poll_interval_s": 15,
     "retry_after_s": 60,
@@ -30,38 +35,60 @@ BASE_VALUES = {
 
 
 class FakeContainer:
-    def __init__(self, service_name: str, status: str, events: list[str], project: str = COMPOSE_PROJECT) -> None:
+    def __init__(
+        self,
+        service_name: str,
+        status: str,
+        events: list[str],
+        project: str = COMPOSE_PROJECT,
+        instance_number: int = 1,
+        health_status: str = "healthy",
+    ) -> None:
         self.service_name = service_name
         self.status = status
         self.events = events
         self.project = project
-        self.name = f"{project}-{service_name}-1"
+        self.instance_number = instance_number
+        self.name = f"{project}-{service_name}-{instance_number}"
         self.attrs: dict[str, object] = {
             "Config": {
                 "Labels": {
                     COMPOSE_SERVICE_LABEL: service_name,
                     COMPOSE_PROJECT_LABEL: project,
+                    CONTAINER_NUMBER_LABEL: str(instance_number),
                 }
-            }
+            },
+            "State": {"Health": {"Status": health_status}},
         }
 
     def start(self) -> None:
-        self.events.append(f"{self.service_name}:start")
+        self.events.append(f"{self.service_name}-{self.instance_number}:start")
         self.status = "running"
 
     def stop(self, timeout: int | None = None) -> None:
-        spelling = f"{self.service_name}:stop" if timeout is None else f"{self.service_name}:stop(timeout={timeout})"
+        spelling = (
+            f"{self.service_name}-{self.instance_number}:stop"
+            if timeout is None
+            else f"{self.service_name}-{self.instance_number}:stop(timeout={timeout})"
+        )
         self.events.append(spelling)
         self.status = "exited"
 
     def wait(self) -> int:
-        self.events.append(f"{self.service_name}:wait")
+        self.events.append(f"{self.service_name}-{self.instance_number}:wait")
         return 0
+
+    def reload(self) -> None:
+        return None
+
+
+def make_instances(service_name: str, status: str, events: list[str], count: int) -> list[FakeContainer]:
+    return [FakeContainer(service_name, status, events, instance_number=number) for number in range(1, count + 1)]
 
 
 class FakeContainerCollection:
-    def __init__(self, containers: Mapping[str, FakeContainer]) -> None:
-        self._containers = list(containers.values())
+    def __init__(self, containers: Mapping[str, Sequence[FakeContainer]]) -> None:
+        self._containers = [container for instances in containers.values() for container in instances]
 
     def list(self, *, filters: dict[str, list[str]], **_options: object) -> list[FakeContainer]:
         service = None
@@ -80,7 +107,7 @@ class FakeContainerCollection:
 
 
 class FakeDockerClient:
-    def __init__(self, containers: Mapping[str, FakeContainer]) -> None:
+    def __init__(self, containers: Mapping[str, Sequence[FakeContainer]]) -> None:
         self.containers = FakeContainerCollection(containers)
 
 
@@ -96,32 +123,21 @@ class BlockingStopContainer(FakeContainer):
         super().stop(timeout)
 
 
-class FakeQueueResponse:
-    def __init__(self, payload: Mapping[str, int]) -> None:
-        self._payload = payload
-
-    def raise_for_status(self) -> None:
-        return None
-
-    def json(self) -> Mapping[str, int]:
-        return self._payload
-
-
-class FakeAsyncClient:
-    def __init__(self, script: list[QueueSample | Exception] | None = None) -> None:
+class FakeQueueApi:
+    def __init__(self, script: list[QueueState | Exception] | None = None) -> None:
         self.calls = 0
-        self.urls: list[str] = []
+        self.timeouts: list[float | None] = []
         self._script = list(script) if script is not None else []
 
-    async def get(self, url: str) -> FakeQueueResponse:
+    async def get_queue_state(self, _request_timeout: float | None = None) -> QueueState:
         self.calls += 1
-        self.urls.append(url)
+        self.timeouts.append(_request_timeout)
         if self._script:
             outcome = self._script.pop(0)
             if isinstance(outcome, Exception):
                 raise outcome
-            return FakeQueueResponse({"queued": outcome.queued, "in_flight": outcome.in_flight})
-        return FakeQueueResponse({"queued": 0, "in_flight": 0})
+            return outcome
+        return QueueState(queued=0, in_flight=0, paused=0)
 
 
 class SleepRecorder:
@@ -145,35 +161,34 @@ class FakeClock:
 
 def boot_the_loop(
     events: list[str],
-    script: list[QueueSample | Exception] | None = None,
-    containers: Mapping[str, FakeContainer] | None = None,
+    script: list[QueueState | Exception] | None = None,
+    containers: Mapping[str, Sequence[FakeContainer]] | None = None,
     **overrides: object,
-) -> tuple[Orchestrator, FakeAsyncClient, FakeClock]:
+) -> tuple[OrchestratorState, FakeQueueApi, FakeClock]:
     values: dict[str, object] = {**BASE_VALUES, **overrides}
     settings = Settings.model_validate(values)
     if containers is None:
         containers = {
-            "localizer": FakeContainer("localizer", "exited", events),
-            "reconstructor": FakeContainer("reconstructor", "exited", events),
+            LOCALIZER: make_instances(LOCALIZER, "exited", events, 1),
+            RECONSTRUCTOR: make_instances(RECONSTRUCTOR, "exited", events, 1),
         }
-    http = FakeAsyncClient(script)
+    queue_api = FakeQueueApi(script)
     clock = FakeClock()
-    orchestrator = Orchestrator(
-        BootState(
-            docker=FakeDockerClient(containers),
-            compose_project=COMPOSE_PROJECT,
-            http=http,
-            localizer_url=settings.localizer_url,
-            lease_server_url=settings.lease_server_url,
-            gpu_contended=settings.gpu_contended,
-            retry_after_s=settings.retry_after_s,
-            idle_window_s=settings.idle_window_s,
-            poll_interval_s=settings.poll_interval_s,
-        ),
+    orchestrator = make_state(
+        docker=FakeDockerClient(containers),
+        compose_project=COMPOSE_PROJECT,
+        queue_api=queue_api,
+        localizer_url=settings.localizer_url,
+        gpu_slots=settings.gpu_slots,
+        localizer_provision=settings.localizer_provision,
+        reconstructor_provision=settings.reconstructor_provision,
+        retry_after_s=settings.retry_after_s,
+        idle_window_s=settings.idle_window_s,
+        poll_interval_s=settings.poll_interval_s,
         clock=clock,
     )
-    return orchestrator, http, clock
+    return orchestrator, queue_api, clock
 
 
-def install_orchestrator(monkeypatch: pytest.MonkeyPatch, orchestrator: Orchestrator) -> None:
-    monkeypatch.setattr(main, "_orchestrator", orchestrator)
+def install_orchestrator(monkeypatch: pytest.MonkeyPatch, orchestrator: OrchestratorState) -> None:
+    monkeypatch.setattr(main, "_state", orchestrator)

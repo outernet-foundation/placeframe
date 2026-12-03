@@ -37,6 +37,7 @@ RUN --mount=type=cache,id=uvcache,sharing=locked,target=/root/.cache/uv \
 
 # Copy source code
 COPY packages/python/common/ /app/packages/python/common
+COPY packages/generated/python/lease-server-client/ /app/packages/generated/python/lease-server-client
 COPY workloads/gpu-orchestrator /app/workloads/gpu-orchestrator/
 
 # Copy the entrypoint and make it executable
@@ -49,6 +50,7 @@ FROM base AS dev
 # Install editable packages for development
 RUN uv pip install --no-deps --no-sources \
     -e /app/packages/python/common \
+    -e /app/packages/generated/python/lease-server-client \
     -e /app/workloads/gpu-orchestrator
 
 # Verify that all declared dependencies were installed
@@ -59,6 +61,7 @@ FROM base AS prod
 # Install non-editable packages for production
 RUN uv pip install --no-deps --no-sources \
     /app/packages/python/common \
+    /app/packages/generated/python/lease-server-client \
     /app/workloads/gpu-orchestrator
 
 # Verify that all declared dependencies were installed
