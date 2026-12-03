@@ -3,11 +3,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from json import dumps
-from pathlib import Path
 
 from numpy import asarray, float32
 from numpy.typing import NDArray  # noqa: TID251
-from placeframe_core.camera_config import PinholeCameraConfig
+from PIL import Image as PILImage
 from placeframe_core.h5 import (
     DESCRIPTORS_FILE,
     GLOBAL_DESCRIPTORS_FILE,
@@ -19,7 +18,6 @@ from placeframe_core.h5 import (
     write_global_descriptors,
     write_keypoints,
 )
-from placeframe_core.image_preprocess import canonicalize_image
 from placeframe_core.lightglue import DescriptorsArrays, KeypointsArrays
 from placeframe_core.model_wrappers import (
     LocalFeatureOutput,
@@ -96,30 +94,22 @@ def extract_features(context: JobContext, prepared: PreparedCapture, outcome: Sh
     image_progress = min(outcome.first_shard * FEATURE_SHARD_SIZE, len(prepared.image_list))
 
     # Extract and upload each unmarked feature shard
-    for shard_index in range(feature_shard_count):
+    for shard_index in range(outcome.first_shard, feature_shard_count):
         # Abandon the job when the lease is lost
-        raise_if_lease_lost(context.publisher)
         raise_if_lease_lost(context.publisher)
 
         # Report progress and extract the local and global features and size of every image in the shard
         shard_image_list = prepared.image_list[
             shard_index * FEATURE_SHARD_SIZE : (shard_index + 1) * FEATURE_SHARD_SIZE
         ]
-        # Refresh only the canonical images on disk because shards before the first unmarked one are already uploaded
-        if shard_index < outcome.first_shard:
-            for image_name, camera_config in shard_image_list:
-                _write_canonical_image(image_name, camera_config, prepared.capture_session_directory)
-            continue
-
         shard_keypoints: dict[str, NDArray[float32]] = {}
         shard_descriptors: dict[str, NDArray[float32]] = {}
         shard_global_descriptors: dict[str, NDArray[float32]] = {}
         shard_sizes: dict[str, tuple[int, int]] = {}
-        for image_name, camera_config in shard_image_list:
+        for image_name, _camera_config in shard_image_list:
             image_progress += 1
             on_progress(context.publisher, image_progress)
-
-            image = _write_canonical_image(image_name, camera_config, prepared.capture_session_directory)
+            image = PILImage.open(prepared.capture_session_directory / image_name)
             rgb_tensor = from_numpy(asarray(image, dtype=float32)).permute(2, 0, 1).div(255.0)
             image_descriptor = global_descriptor_extractor(rgb_tensor.unsqueeze(0).to(device=DEVICE))
             image_keypoints, image_descriptors = local_feature_extractor(rgb_tensor.unsqueeze(0).to(device=DEVICE))
@@ -170,12 +160,3 @@ def extract_features(context: JobContext, prepared: PreparedCapture, outcome: Sh
         global_descriptors=global_descriptors,
         sizes=sizes,
     )
-
-
-def _write_canonical_image(image_name: str, camera_config: PinholeCameraConfig, capture_session_directory: Path):
-    image_path = capture_session_directory / image_name
-    image = canonicalize_image(image_path.read_bytes(), camera_config.orientation)
-
-    # Write the processed image back to disk because incremental_mapping samples it for point cloud colorization
-    image.save(image_path)
-    return image

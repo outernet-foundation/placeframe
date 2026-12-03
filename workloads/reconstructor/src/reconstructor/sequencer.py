@@ -16,6 +16,7 @@ from reconstructor.colmap_database import build_colmap_database
 from reconstructor.job_context import JobContext
 from reconstructor.progress_publisher import PublisherState, close_active_phase, declare, raise_if_lease_lost
 from reconstructor.settings import get_settings
+from reconstructor.stages.canonicalize_images import canonicalize_images
 from reconstructor.stages.extract_features import extract_features
 from reconstructor.stages.match_features import match_features
 from reconstructor.stages.train_opq import train_opq_matrix
@@ -24,6 +25,8 @@ from reconstructor.stages.prepare_capture import prepare_capture
 from reconstructor.stages.train_pq import train_product_quantizer
 from reconstructor.stages.reconstruct import reconstruct
 from reconstructor.shards import (
+    CANONICAL_SHARD_PREFIX,
+    CANONICAL_SHARD_SIZE,
     FEATURE_SHARD_PREFIX,
     FEATURE_SHARD_SIZE,
     MATCH_SHARD_PREFIX,
@@ -75,6 +78,17 @@ def run_reconstruction(
     if reconstruction_options.deterministic_seed is not None:
         random.seed(reconstruction_options.deterministic_seed)  # noqa: NPY002
         set_random_seed(reconstruction_options.deterministic_seed)
+
+    # Canonicalize the images under the stage's scanned outcome
+    canonicalization_outcome = declare_checkpoint_stage(
+        publisher,
+        ReconstructionPhase.CANONICALIZING_IMAGES,
+        context,
+        CANONICAL_SHARD_PREFIX,
+        len(prepared.image_list),
+        CANONICAL_SHARD_SIZE,
+    )
+    canonicalize_images(context, prepared, canonicalization_outcome)
 
     # Extract the features and generate the pairs
     extraction_outcome = declare_checkpoint_stage(

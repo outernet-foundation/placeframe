@@ -12,8 +12,10 @@ from reconstructor.uploader import MARKER_FILE_NAME
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
 
+CANONICAL_SHARD_SIZE = 64
 FEATURE_SHARD_SIZE = 64
 MATCH_SHARD_SIZE = 512
+CANONICAL_SHARD_PREFIX = "shards/canonical"
 FEATURE_SHARD_PREFIX = "shards/features"
 MATCH_SHARD_PREFIX = "shards/matches"
 VERIFICATION_SHARD_PREFIX = "shards/verification"
