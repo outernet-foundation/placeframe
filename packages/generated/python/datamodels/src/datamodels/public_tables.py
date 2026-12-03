@@ -52,16 +52,19 @@ class LinkType(enum.Enum):
 
 class ReconstructionStatus(enum.Enum):
     QUEUED = "queued"
-    EXTRACTING_FEATURES = "extracting_features"
-    MATCHING_FEATURES = "matching_features"
-    TRAINING_OPQ_MATRIX = "training_opq_matrix"
-    TRAINING_PRODUCT_QUANTIZER = "training_product_quantizer"
-    VERIFYING_GEOMETRY = "verifying_geometry"
-    VERIFYING_RIG_GEOMETRY = "verifying_rig_geometry"
-    RECONSTRUCTING = "reconstructing"
+    WORKING = "working"
     SUCCEEDED = "succeeded"
     FAILED = "failed"
-    CANCELLED = "cancelled"
+    PAUSED = "paused"
+
+
+class ReconstructionPhase(enum.Enum):
+    EXTRACTING_FEATURES = "extracting_features"
+    TRAINING_OPQ_MATRIX = "training_opq_matrix"
+    TRAINING_PRODUCT_QUANTIZER = "training_product_quantizer"
+    MATCHING_FEATURES = "matching_features"
+    VERIFYING_GEOMETRY = "verifying_geometry"
+    RECONSTRUCTING = "reconstructing"
 
 
 class Base(DeclarativeBase):
@@ -281,24 +284,27 @@ class Reconstruction(Base):
     tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, server_default=text("current_tenant()"))
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
     updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
+    capture_session_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
     status: Mapped[ReconstructionStatus] = mapped_column(
         Enum(ReconstructionStatus, name="reconstruction_status", values_callable=enum_values),
         nullable=False,
         server_default=text("'queued'::reconstruction_status"),
     )
-    requeue_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    error_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    lease_attempt: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     manifest: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     manifest_version: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("uuid_generate_v4()"))
-    capture_session_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid)
+    phase: Mapped[Optional[ReconstructionPhase]] = mapped_column(
+        Enum(ReconstructionPhase, name="reconstruction_phase", values_callable=enum_values)
+    )
     error: Mapped[Optional[str]] = mapped_column(Text)
     progress_current: Mapped[Optional[int]] = mapped_column(Integer)
     progress_total: Mapped[Optional[int]] = mapped_column(Integer)
     progress_attempt: Mapped[Optional[int]] = mapped_column(Integer)
+    lease_heartbeat_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
 
-    capture_session: Mapped[Optional["CaptureSession"]] = relationship(
-        "CaptureSession", back_populates="reconstructions"
-    )
+    capture_session: Mapped["CaptureSession"] = relationship("CaptureSession", back_populates="reconstructions")
     tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="reconstructions")
     localization_evaluations: Mapped[list["LocalizationEvaluation"]] = relationship(
         "LocalizationEvaluation", back_populates="reconstruction"
