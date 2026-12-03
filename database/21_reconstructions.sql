@@ -7,6 +7,7 @@ CREATE TYPE reconstruction_status AS ENUM (
 );
 
 CREATE TYPE reconstruction_phase AS ENUM (
+  'canonicalizing_images',
   'extracting_features',
   'training_opq_matrix',
   'training_product_quantizer',

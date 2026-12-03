@@ -11,6 +11,7 @@ from placeframe_core.reconstruction_options import ReconstructionOptions
 from placeframe_lease_server_client import ReconstructionPhase
 from pycolmap._core import set_random_seed  # noqa: PLC2701 — no public API
 
+from .canonicalization import canonicalize_images
 from .feature_extraction import extract_features
 from .job_context import JobContext
 from .matching import match_features
@@ -58,6 +59,9 @@ def run_reconstruction(
     if reconstruction_options.deterministic_seed is not None:
         random.seed(reconstruction_options.deterministic_seed)  # noqa: NPY002 — pycolmap reads numpy's global random state; can't use default_rng()
         set_random_seed(reconstruction_options.deterministic_seed)
+
+    publisher.set_phase(ReconstructionPhase.CANONICALIZING_IMAGES)
+    canonicalize_images(context, prepared)
 
     publisher.set_phase(ReconstructionPhase.EXTRACTING_FEATURES)
     features = extract_features(context, prepared)
