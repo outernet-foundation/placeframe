@@ -7,7 +7,7 @@ import pytest
 from numpy import arange, float32, float64, intp, stack
 from numpy.random import default_rng
 from numpy.typing import NDArray  # noqa: TID251 — tracked in PLE-233
-from placeframe_lease_server_client import ProgressUpdate, ReconstructionStatus
+from placeframe_lease_server_client import ProgressUpdate, ReconstructionPhase
 from pycolmap import (
     GeometricVerifierOptions,
     IncrementalPipelineOptions,
@@ -77,7 +77,7 @@ def _build_mapping_database(database_path: Path, keypoints_by_name: dict[str, ND
 
 def test_callbacks_raise_lease_lost_after_a_refused_progress_write() -> None:
     publisher = ReconstructionPublisher(RefusingFlusher("paused"), uuid4(), lease_attempt=1)
-    publisher.set_phase(ReconstructionStatus.RECONSTRUCTING)
+    publisher.set_phase(ReconstructionPhase.RECONSTRUCTING)
     progress = IncrementalMappingProgress(publisher)
 
     with pytest.raises(LeaseLostError, match="paused"):
@@ -87,10 +87,48 @@ def test_callbacks_raise_lease_lost_after_a_refused_progress_write() -> None:
         progress.on_next_image()
 
 
+def test_seeded_publisher_reaffirms_the_remembered_position() -> None:
+    flusher = AcceptingFlusher()
+    publisher = ReconstructionPublisher(
+        flusher,
+        uuid4(),
+        lease_attempt=1,
+        phase=ReconstructionPhase.EXTRACTING_FEATURES,
+        progress_current=125,
+        progress_total=1968,
+    )
+
+    publisher.set_phase(ReconstructionPhase.EXTRACTING_FEATURES)
+
+    last_update = flusher.updates[-1]
+    assert last_update.phase == ReconstructionPhase.EXTRACTING_FEATURES
+    assert last_update.progress_current == 125
+    assert last_update.progress_total == 1968
+
+
+def test_set_phase_to_a_different_phase_clears_the_numbers() -> None:
+    flusher = AcceptingFlusher()
+    publisher = ReconstructionPublisher(
+        flusher,
+        uuid4(),
+        lease_attempt=1,
+        phase=ReconstructionPhase.MATCHING_FEATURES,
+        progress_current=612,
+        progress_total=9434,
+    )
+
+    publisher.set_phase(ReconstructionPhase.EXTRACTING_FEATURES)
+
+    last_update = flusher.updates[-1]
+    assert last_update.phase == ReconstructionPhase.EXTRACTING_FEATURES
+    assert last_update.progress_current is None
+    assert last_update.progress_total is None
+
+
 def test_callbacks_publish_progress_while_the_lease_holds() -> None:
     flusher = AcceptingFlusher()
     publisher = ReconstructionPublisher(flusher, uuid4(), lease_attempt=1)
-    publisher.set_phase(ReconstructionStatus.RECONSTRUCTING)
+    publisher.set_phase(ReconstructionPhase.RECONSTRUCTING)
     publisher.set_total(POINT_COUNT)
     progress = IncrementalMappingProgress(publisher)
 
@@ -131,7 +169,7 @@ def test_lease_lost_raises_from_inside_incremental_mapping(tmp_path: Path) -> No
     assert len(stored_geometry.inlier_matches) == POINT_COUNT
 
     publisher = ReconstructionPublisher(RefusingFlusher("paused"), uuid4(), lease_attempt=1)
-    publisher.set_phase(ReconstructionStatus.RECONSTRUCTING)
+    publisher.set_phase(ReconstructionPhase.RECONSTRUCTING)
     progress = IncrementalMappingProgress(publisher)
     output_path = tmp_path / "sfm_model"
     output_path.mkdir()

@@ -12,7 +12,7 @@ from uuid import UUID
 
 import httpx
 from placeframe_core.reconstruction_metrics import PhaseTiming
-from placeframe_lease_server_client import ApiException, DefaultApi, ProgressUpdate, ReconstructionStatus
+from placeframe_lease_server_client import ApiException, DefaultApi, ProgressUpdate, ReconstructionPhase
 
 from .lease_client_types import api_exception_body, api_exception_status
 
@@ -59,13 +59,23 @@ class SyncProgressFlusher:
 
 
 class ReconstructionPublisher:
-    def __init__(self, flusher: ProgressFlusher, reconstruction_id: UUID, lease_attempt: int) -> None:
+    def __init__(
+        self,
+        flusher: ProgressFlusher,
+        reconstruction_id: UUID,
+        lease_attempt: int,
+        phase: ReconstructionPhase | None = None,
+        progress_current: int | None = None,
+        progress_total: int | None = None,
+    ) -> None:
         self._flusher = flusher
         self._reconstruction_id = reconstruction_id
         self._lease_attempt = lease_attempt
-        self._status: ReconstructionStatus | None = None
-        self._progress_total: int | None = None
-        self._progress_current: int | None = None
+        # Seeded from the Lease response's remembered display state so the first write after
+        # grant re-affirms the resume point instead of zeroing it
+        self._phase = phase
+        self._progress_current = progress_current
+        self._progress_total = progress_total
         self._progress_attempt: int | None = None
         self._last_emit = 0.0
         self._phase_start: float | None = None
@@ -84,44 +94,47 @@ class ReconstructionPublisher:
     def phase_timings(self) -> list[PhaseTiming]:
         return self._phase_timings
 
-    def set_phase(self, status: ReconstructionStatus) -> None:
+    def set_phase(self, phase: ReconstructionPhase) -> None:
         self.raise_if_lease_lost()
         now = perf_counter()
         self._close_active_phase(now)
         self._phase_start = now
-        self._status = status
-        self._progress_total = None
-        self._progress_current = None
-        self._progress_attempt = None
+        # Only a real phase change discards the numbers: re-entering the same phase (a resume
+        # whose remembered state was seeded) keeps them, so the bar never drops to zero mid-continuation
+        if self._phase != phase:
+            self._progress_total = None
+            self._progress_current = None
+            self._progress_attempt = None
+        self._phase = phase
         self._flush()
         self._last_emit = now
-        print(f"[{status.value}]")
+        print(f"[{phase.value}]")
 
-    def set_total(self, total: int) -> None:
+    def set_total(self, total: int, initial: int = 0) -> None:
         self.raise_if_lease_lost()
         self._progress_total = total
-        self._progress_current = 0
+        self._progress_current = initial
         self._progress_attempt = 1
         self._flush()
         self._last_emit = perf_counter()
-        if self._status is not None:
-            print(f"[{self._status.value}] 0/{total}")
+        if self._phase is not None:
+            print(f"[{self._phase.value}] {initial}/{total}")
 
     def finalize_timings(self) -> None:
         self._close_active_phase(perf_counter())
         self._phase_start = None
 
     def _close_active_phase(self, now: float) -> None:
-        if self._status is None or self._phase_start is None:
+        if self._phase is None or self._phase_start is None:
             return
-        self._phase_timings.append(PhaseTiming(phase=self._status.value, duration_seconds=now - self._phase_start))
+        self._phase_timings.append(PhaseTiming(phase=self._phase.value, duration_seconds=now - self._phase_start))
 
     def on_progress(self, current: int, attempt: int = 1) -> None:
-        if self._progress_total is None or self._status is None:
+        if self._progress_total is None or self._phase is None:
             return
         self._progress_current = current
         self._progress_attempt = attempt
-        print(f"[{self._status.value}] {current}/{self._progress_total}")
+        print(f"[{self._phase.value}] {current}/{self._progress_total}")
         now = perf_counter()
         # Throttle API flushes to ~2 Hz; the per-tick stdout above is unthrottled.
         if now - self._last_emit >= 0.5:
@@ -132,10 +145,10 @@ class ReconstructionPublisher:
         self._flush()
 
     def _flush(self) -> None:
-        if self._status is None:
+        if self._phase is None:
             return
         update = ProgressUpdate(
-            status=self._status,
+            phase=self._phase,
             progress_current=self._progress_current,
             progress_total=self._progress_total,
             progress_attempt=self._progress_attempt,

@@ -330,13 +330,11 @@ async def resume_reconstruction(session: AsyncSession, id: UUID) -> Reconstructi
         )
 
     if row.status != ReconstructionStatus.QUEUED:
-        # Reset the error budget and progress but never lease_attempt, because it is the lease's monotonic identity
+        # Reset the error budget but never the lease attempt (the lease's monotonic identity) or the
+        # display state (phase and progress), so a resume reads as a continuation rather than a restart
         row.status = ReconstructionStatus.QUEUED
         row.error_count = 0
         row.error = None
-        row.progress_current = None
-        row.progress_total = None
-        row.progress_attempt = None
 
     await session.flush()
 

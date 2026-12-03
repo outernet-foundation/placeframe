@@ -125,7 +125,12 @@ async def worker_loop(api: DefaultApi, loop: asyncio.AbstractEventLoop, state: W
             options_hash=compute_options_hash(reconstruction_options),
         )
         publisher = ReconstructionPublisher(
-            AsyncProgressFlusher(api, loop), lease.reconstruction_id, lease.lease_attempt
+            AsyncProgressFlusher(api, loop),
+            lease.reconstruction_id,
+            lease.lease_attempt,
+            phase=lease.phase,
+            progress_current=lease.progress_current,
+            progress_total=lease.progress_total,
         )
         heartbeat_task = loop.create_task(_lease_heartbeat(publisher))
         metrics: CoreReconstructionMetrics | None = None
