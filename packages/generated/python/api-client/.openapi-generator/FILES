@@ -18,6 +18,9 @@ placeframe_api_client/models/capture_session_update.py
 placeframe_api_client/models/capture_sessions_expanded.py
 placeframe_api_client/models/create_graph_request.py
 placeframe_api_client/models/create_graph_response.py
+placeframe_api_client/models/delete_capture_session404_response.py
+placeframe_api_client/models/delete_capture_session409_response.py
+placeframe_api_client/models/delete_reconstruction409_response.py
 placeframe_api_client/models/device_type.py
 placeframe_api_client/models/expanded_capture_session.py
 placeframe_api_client/models/expanded_reconstruction.py
@@ -52,6 +55,7 @@ placeframe_api_client/models/reconstruction_create.py
 placeframe_api_client/models/reconstruction_create_with_options.py
 placeframe_api_client/models/reconstruction_metrics.py
 placeframe_api_client/models/reconstruction_options.py
+placeframe_api_client/models/reconstruction_phase.py
 placeframe_api_client/models/reconstruction_read_with_queue.py
 placeframe_api_client/models/reconstruction_status.py
 placeframe_api_client/models/rig_camera_config.py

@@ -32,6 +32,9 @@ src/PlaceframeApiClient/Model/CaptureSessionUpdate.cs
 src/PlaceframeApiClient/Model/CaptureSessionsExpanded.cs
 src/PlaceframeApiClient/Model/CreateGraphRequest.cs
 src/PlaceframeApiClient/Model/CreateGraphResponse.cs
+src/PlaceframeApiClient/Model/DeleteCaptureSession404Response.cs
+src/PlaceframeApiClient/Model/DeleteCaptureSession409Response.cs
+src/PlaceframeApiClient/Model/DeleteReconstruction409Response.cs
 src/PlaceframeApiClient/Model/DeviceType.cs
 src/PlaceframeApiClient/Model/ExpandedCaptureSession.cs
 src/PlaceframeApiClient/Model/ExpandedReconstruction.cs
@@ -66,6 +69,7 @@ src/PlaceframeApiClient/Model/ReconstructionCreate.cs
 src/PlaceframeApiClient/Model/ReconstructionCreateWithOptions.cs
 src/PlaceframeApiClient/Model/ReconstructionMetrics.cs
 src/PlaceframeApiClient/Model/ReconstructionOptions.cs
+src/PlaceframeApiClient/Model/ReconstructionPhase.cs
 src/PlaceframeApiClient/Model/ReconstructionReadWithQueue.cs
 src/PlaceframeApiClient/Model/ReconstructionStatus.cs
 src/PlaceframeApiClient/Model/RigCameraConfig.cs

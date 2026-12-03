@@ -37,6 +37,9 @@ __all__ = [
     "CaptureSessionsExpanded",
     "CreateGraphRequest",
     "CreateGraphResponse",
+    "DeleteCaptureSession404Response",
+    "DeleteCaptureSession409Response",
+    "DeleteReconstruction409Response",
     "DeviceType",
     "ExpandedCaptureSession",
     "ExpandedReconstruction",
@@ -71,6 +74,7 @@ __all__ = [
     "ReconstructionCreateWithOptions",
     "ReconstructionMetrics",
     "ReconstructionOptions",
+    "ReconstructionPhase",
     "ReconstructionReadWithQueue",
     "ReconstructionStatus",
     "RigCameraConfig",
@@ -103,6 +107,9 @@ from placeframe_api_client.models.capture_session_update import CaptureSessionUp
 from placeframe_api_client.models.capture_sessions_expanded import CaptureSessionsExpanded as CaptureSessionsExpanded
 from placeframe_api_client.models.create_graph_request import CreateGraphRequest as CreateGraphRequest
 from placeframe_api_client.models.create_graph_response import CreateGraphResponse as CreateGraphResponse
+from placeframe_api_client.models.delete_capture_session404_response import DeleteCaptureSession404Response as DeleteCaptureSession404Response
+from placeframe_api_client.models.delete_capture_session409_response import DeleteCaptureSession409Response as DeleteCaptureSession409Response
+from placeframe_api_client.models.delete_reconstruction409_response import DeleteReconstruction409Response as DeleteReconstruction409Response
 from placeframe_api_client.models.device_type import DeviceType as DeviceType
 from placeframe_api_client.models.expanded_capture_session import ExpandedCaptureSession as ExpandedCaptureSession
 from placeframe_api_client.models.expanded_reconstruction import ExpandedReconstruction as ExpandedReconstruction
@@ -137,6 +144,7 @@ from placeframe_api_client.models.reconstruction_create import ReconstructionCre
 from placeframe_api_client.models.reconstruction_create_with_options import ReconstructionCreateWithOptions as ReconstructionCreateWithOptions
 from placeframe_api_client.models.reconstruction_metrics import ReconstructionMetrics as ReconstructionMetrics
 from placeframe_api_client.models.reconstruction_options import ReconstructionOptions as ReconstructionOptions
+from placeframe_api_client.models.reconstruction_phase import ReconstructionPhase as ReconstructionPhase
 from placeframe_api_client.models.reconstruction_read_with_queue import ReconstructionReadWithQueue as ReconstructionReadWithQueue
 from placeframe_api_client.models.reconstruction_status import ReconstructionStatus as ReconstructionStatus
 from placeframe_api_client.models.rig_camera_config import RigCameraConfig as RigCameraConfig
