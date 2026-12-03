@@ -104,7 +104,9 @@ def verify_geometry(
             (shard_directory / shard_file_name).write_bytes(shard_file_body)
 
     verification_shards = partition_verification_shards(pairs)
-    context.publisher.set_total(len(verification_shards))
+    # Replayed shards are durably complete scratch-rebuilds, so the bar enters at the valid count
+    # instead of re-climbing from 0 through the replay loop
+    context.publisher.set_total(len(verification_shards), initial=len(valid_verification_indexes))
 
     colmap_db_path = context.work_dir / COLMAP_DB_FILE
     if colmap_db_path.exists():
@@ -160,7 +162,6 @@ def verify_geometry(
             database = open_colmap_database(colmap_db_path)
             replay_verification_shard(context.work_dir, shard_index, database, colmap_image_ids)
             database.close()
-            context.publisher.on_progress(shard_index + 1)
             continue
 
         database = open_colmap_database(colmap_db_path)

@@ -79,8 +79,6 @@ def extract_features(context: JobContext, prepared: PreparedCapture) -> Features
     # Apply the per-reconstruction keypoint cap by mutating the DKD module's threshold-mode n_limit
     _aliked_model.dkd.n_limit = prepared.options.max_keypoints_per_image()
 
-    context.publisher.set_total(len(prepared.image_list))
-
     global_descriptors: dict[str, NDArray[float32]] = {}  # noqa: TID251 — tracked in PLE-233
     keypoints = KeypointsArrays({})
     descriptors = DescriptorsArrays({})
@@ -118,7 +116,11 @@ def extract_features(context: JobContext, prepared: PreparedCapture) -> Features
 
     feature_shard_count = shard_count(len(prepared.image_list), FEATURE_SHARD_SIZE)
     first_feature_shard = first_unmarked_index(feature_shard_count, valid_feature_indexes)
-    image_progress = 0
+    # Images inside valid shards are durably complete, so the bar enters at that count instead of
+    # re-climbing from 0 while the skip loop re-canonicalizes them at disk speed
+    resumed_image_count = min(first_feature_shard * FEATURE_SHARD_SIZE, len(prepared.image_list))
+    context.publisher.set_total(len(prepared.image_list), initial=resumed_image_count)
+    image_progress = resumed_image_count
     for shard_index in range(feature_shard_count):
         context.publisher.raise_if_lease_lost()
         shard_image_list = prepared.image_list[
@@ -128,8 +130,6 @@ def extract_features(context: JobContext, prepared: PreparedCapture) -> Features
         # Refresh only the canonical images on disk because shards before the first unmarked one are already uploaded
         if shard_index < first_feature_shard:
             for image_name, camera_config in shard_image_list:
-                image_progress += 1
-                context.publisher.on_progress(image_progress)
                 _write_canonical_image(image_name, camera_config, prepared.capture_session_directory)
             continue
 

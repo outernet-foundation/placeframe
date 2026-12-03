@@ -8,13 +8,13 @@ from uuid import UUID
 from placeframe_core.reconstruction_manifest import MANIFEST_VERSION, Manifest
 from placeframe_core.reconstruction_metrics import ReconstructionMetrics
 from placeframe_core.reconstruction_options import ReconstructionOptions
-from datamodels.public_tables import Reconstruction, ReconstructionStatus
+from datamodels.public_tables import Reconstruction, ReconstructionPhase, ReconstructionStatus
 from litestar import Request, Response, Router, post
 from litestar.datastructures import State
 from litestar.di import Provide
 from litestar.exceptions import HTTPException, NotFoundException
 from litestar.openapi.datastructures import ResponseSpec
-from litestar.status_codes import HTTP_409_CONFLICT, HTTP_422_UNPROCESSABLE_ENTITY
+from litestar.status_codes import HTTP_409_CONFLICT
 from pydantic import BaseModel
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,6 +50,9 @@ class Lease(BaseModel):
     capture_session_id: UUID
     options: ReconstructionOptions
     lease_attempt: int
+    phase: Optional[ReconstructionPhase] = None
+    progress_current: Optional[int] = None
+    progress_total: Optional[int] = None
 
 
 class LeaseResponse(BaseModel):
@@ -57,7 +60,7 @@ class LeaseResponse(BaseModel):
 
 
 class ProgressUpdate(BaseModel):
-    status: ReconstructionStatus
+    phase: ReconstructionPhase
     progress_current: Optional[int] = None
     progress_total: Optional[int] = None
     progress_attempt: Optional[int] = None
@@ -149,13 +152,15 @@ async def request_lease(session: AsyncSession) -> LeaseResponse:
     manifest = Manifest.model_validate(row.manifest)
 
     # Claim the row and stamp its first heartbeat, because pre-extraction setup reports no progress.
+    # Only lifecycle columns move here — the remembered phase and progress ride the Lease response so
+    # the worker's publisher seeds itself and its first write re-affirms rather than zeroes them.
     # The echoed attempt comes from RETURNING because the ORM-synchronized row already carries the
     # incremented value, so reading the object here would hand the worker an attempt the fence rejects.
     claim = await session.execute(
         update(Reconstruction)
         .where(Reconstruction.id == row.id)
         .values(
-            status=ReconstructionStatus.EXTRACTING_FEATURES,
+            status=ReconstructionStatus.WORKING,
             lease_attempt=Reconstruction.lease_attempt + 1,
             lease_heartbeat_at=func.now(),
         )
@@ -172,6 +177,9 @@ async def request_lease(session: AsyncSession) -> LeaseResponse:
             capture_session_id=row.capture_session_id,
             options=manifest.options,
             lease_attempt=claim.scalar_one(),
+            phase=row.phase,
+            progress_current=row.progress_current,
+            progress_total=row.progress_total,
         ),
     )
 
@@ -179,12 +187,6 @@ async def request_lease(session: AsyncSession) -> LeaseResponse:
 @post("/{id:uuid}/progress", raises=[LeaseRefusalException, NotFoundException], responses={409: REFUSAL_RESPONSE})
 async def update_progress(session: AsyncSession, id: UUID, data: ProgressUpdate) -> None:
     await _fenced_row(session, id, data.lease_attempt)
-
-    if data.status in NON_WORKING_STATUSES:
-        raise HTTPException(
-            status_code=HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Status {data.status.value} is outside the working family a lease may report",
-        )
 
     # A core UPDATE, because SQLAlchemy skips ORM updates with no changed column and a
     # repeat write must still refresh the heartbeat
@@ -196,7 +198,8 @@ async def update_progress(session: AsyncSession, id: UUID, data: ProgressUpdate)
             ~Reconstruction.status.in_(NON_WORKING_STATUSES),
         )
         .values(
-            status=data.status,
+            status=ReconstructionStatus.WORKING,
+            phase=data.phase,
             progress_current=data.progress_current,
             progress_total=data.progress_total,
             progress_attempt=data.progress_attempt,
@@ -213,6 +216,7 @@ async def succeed_lease(session: AsyncSession, id: UUID, data: ReconstructionMet
     row = await _fenced_row(session, id, lease_attempt)
 
     row.status = ReconstructionStatus.SUCCEEDED
+    row.phase = None
     row.error = None
     row.progress_current = None
     row.progress_total = None
@@ -232,6 +236,7 @@ async def fail_lease(session: AsyncSession, id: UUID, data: FailLeaseRequest, le
     row = await _fenced_row(session, id, lease_attempt)
 
     row.status = ReconstructionStatus.FAILED
+    row.phase = None
     row.error = data.error
     row.progress_current = None
     row.progress_total = None
@@ -254,13 +259,13 @@ async def error_lease(session: AsyncSession, id: UUID, data: ErrorRequest, lease
     row.error = data.error
     if row.error_count >= MAX_ERROR_ATTEMPTS:
         row.status = ReconstructionStatus.FAILED
-    if row.error_count < MAX_ERROR_ATTEMPTS:
+        row.phase = None
+        row.progress_current = None
+        row.progress_total = None
+        row.progress_attempt = None
+    else:
         row.status = ReconstructionStatus.QUEUED
         row.error_count = row.error_count + 1
-
-    row.progress_current = None
-    row.progress_total = None
-    row.progress_attempt = None
 
     await session.flush()
     await session.commit()
@@ -270,12 +275,10 @@ async def error_lease(session: AsyncSession, id: UUID, data: ErrorRequest, lease
 async def preempt_lease(session: AsyncSession, id: UUID, data: PreemptRequest) -> None:
     row = await _fenced_row(session, id, data.lease_attempt)
 
-    # Return the row to QUEUED without counting an error and without failing the job
+    # Return the row to QUEUED without counting an error and without failing the job;
+    # phase and progress survive so the next grant reads as a continuation
     row.status = ReconstructionStatus.QUEUED
     row.error = None
-    row.progress_current = None
-    row.progress_total = None
-    row.progress_attempt = None
 
     await session.flush()
     await session.commit()

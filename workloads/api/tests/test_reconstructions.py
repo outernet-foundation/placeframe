@@ -24,7 +24,7 @@ from src.routers.reconstructions import (
 )
 
 RECONSTRUCTION_ID = uuid4()
-WORKING_STATUS = ReconstructionStatus.EXTRACTING_FEATURES
+WORKING_STATUS = ReconstructionStatus.WORKING
 QUEUE_POSITION = 3
 QUEUE_DEPTH = 7
 
@@ -80,6 +80,7 @@ class StubRow:
         self.status = status
         self.error_count = error_count
         self.error = error
+        self.phase = None
         self.lease_attempt = lease_attempt
         self.lease_heartbeat_at = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
         self.progress_current = 11
@@ -200,7 +201,7 @@ async def test_pause_on_a_terminal_status_is_refused(status: ReconstructionStatu
 
 
 @pytest.mark.asyncio
-async def test_resume_on_paused_requeues_resets_the_budget_and_keeps_the_attempt() -> None:
+async def test_resume_on_paused_requeues_resets_the_budget_and_keeps_the_display_state() -> None:
     row = StubRow(ReconstructionStatus.PAUSED, error_count=5, error="boom", lease_attempt=9)
     session = StubSession(row=row)
 
@@ -209,9 +210,9 @@ async def test_resume_on_paused_requeues_resets_the_budget_and_keeps_the_attempt
     assert row.status == ReconstructionStatus.QUEUED
     assert row.error_count == 0
     assert row.error is None
-    assert row.progress_current is None
-    assert row.progress_total is None
-    assert row.progress_attempt is None
+    assert row.progress_current == 11
+    assert row.progress_total == 22
+    assert row.progress_attempt == 33
     assert row.lease_attempt == 9
     assert response.status == ReconstructionStatus.QUEUED
 

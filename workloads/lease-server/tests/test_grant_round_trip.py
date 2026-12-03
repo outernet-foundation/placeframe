@@ -7,7 +7,7 @@ from typing import Self
 from uuid import UUID, uuid4
 
 import pytest
-from datamodels.public_tables import Reconstruction, ReconstructionStatus
+from datamodels.public_tables import Reconstruction, ReconstructionPhase, ReconstructionStatus
 from lease_server.routers import leases
 from lease_server.routers.leases import ProgressUpdate, request_lease, update_progress
 from pytest_asyncio import fixture as asyncio_fixture
@@ -23,6 +23,7 @@ CREATE TABLE public.reconstructions (
     updated_at TEXT NOT NULL,
     capture_session_id TEXT NOT NULL,
     status TEXT NOT NULL,
+    phase TEXT,
     error_count INTEGER NOT NULL,
     lease_attempt INTEGER NOT NULL,
     manifest TEXT NOT NULL,
@@ -77,7 +78,12 @@ async def engine() -> AsyncGenerator[AsyncEngine]:
     await engine.dispose()
 
 
-async def _seed_queued_row(engine: AsyncEngine) -> UUID:
+async def _seed_queued_row(
+    engine: AsyncEngine,
+    phase: ReconstructionPhase | None = None,
+    progress_current: int | None = None,
+    progress_total: int | None = None,
+) -> UUID:
     reconstruction_id = uuid4()
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     now = datetime.now(UTC)
@@ -90,6 +96,9 @@ async def _seed_queued_row(engine: AsyncEngine) -> UUID:
                 updated_at=now,
                 capture_session_id=uuid4(),
                 status=ReconstructionStatus.QUEUED,
+                phase=phase,
+                progress_current=progress_current,
+                progress_total=progress_total,
                 error_count=0,
                 lease_attempt=0,
                 manifest={"options": {}, "metrics": {}},
@@ -115,12 +124,63 @@ async def test_grant_echoes_the_attempt_a_fenced_write_accepts(engine: AsyncEngi
             session=session,
             id=reconstruction_id,
             data=ProgressUpdate(
-                status=ReconstructionStatus.EXTRACTING_FEATURES,
+                phase=ReconstructionPhase.EXTRACTING_FEATURES,
                 progress_current=0,
                 progress_total=49,
                 lease_attempt=response.lease.lease_attempt,
             ),
         )
+
+
+@pytest.mark.asyncio
+async def test_grant_stamps_working_and_the_first_write_keeps_the_remembered_position(
+    engine: AsyncEngine, reaper: NoopSessionLocal
+) -> None:
+    reconstruction_id = await _seed_queued_row(
+        engine,
+        phase=ReconstructionPhase.EXTRACTING_FEATURES,
+        progress_current=125,
+        progress_total=1968,
+    )
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    async with session_factory() as session:
+        response = await request_lease.fn(session=session)
+
+    assert response.lease is not None
+    assert response.lease.phase == ReconstructionPhase.EXTRACTING_FEATURES
+    assert response.lease.progress_current == 125
+    assert response.lease.progress_total == 1968
+
+    async with session_factory() as session:
+        row = await session.get(Reconstruction, reconstruction_id)
+
+    assert row is not None
+    assert row.status == ReconstructionStatus.WORKING
+    assert row.phase == ReconstructionPhase.EXTRACTING_FEATURES
+    assert row.progress_current == 125
+    assert row.progress_total == 1968
+
+    async with session_factory() as session:
+        await update_progress.fn(
+            session=session,
+            id=reconstruction_id,
+            data=ProgressUpdate(
+                phase=ReconstructionPhase.EXTRACTING_FEATURES,
+                progress_current=125,
+                progress_total=1968,
+                lease_attempt=response.lease.lease_attempt,
+            ),
+        )
+
+    async with session_factory() as session:
+        row = await session.get(Reconstruction, reconstruction_id)
+
+    assert row is not None
+    assert row.status == ReconstructionStatus.WORKING
+    assert row.phase == ReconstructionPhase.EXTRACTING_FEATURES
+    assert row.progress_current == 125
+    assert row.progress_total == 1968
 
 
 @pytest.mark.asyncio

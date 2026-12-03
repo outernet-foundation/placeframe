@@ -6,7 +6,7 @@ from typing import Self
 from uuid import UUID, uuid4
 
 import pytest
-from datamodels.public_tables import Reconstruction, ReconstructionStatus
+from datamodels.public_tables import Reconstruction, ReconstructionPhase, ReconstructionStatus
 from lease_server.routers import leases
 from lease_server.routers.leases import (
     ErrorRequest,
@@ -21,7 +21,7 @@ from lease_server.routers.leases import (
     succeed_lease,
     update_progress,
 )
-from litestar.exceptions import HTTPException, NotFoundException
+from litestar.exceptions import NotFoundException
 from placeframe_core.reconstruction_manifest import MANIFEST_VERSION
 from placeframe_core.reconstruction_metrics import ReconstructionMetrics
 from sqlalchemy import Update
@@ -29,14 +29,9 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.sql import Select
 
 RECONSTRUCTION_ID = uuid4()
-WORKING_STATUS = ReconstructionStatus.EXTRACTING_FEATURES
+WORKING_STATUS = ReconstructionStatus.WORKING
+WORKING_PHASE = ReconstructionPhase.EXTRACTING_FEATURES
 GRANTED_ATTEMPT = 4
-NON_WORKING_PAYLOAD_STATUSES = (
-    ReconstructionStatus.QUEUED,
-    ReconstructionStatus.PAUSED,
-    ReconstructionStatus.SUCCEEDED,
-    ReconstructionStatus.FAILED,
-)
 
 
 JsonValue = str | int | float | bool | list["JsonValue"] | dict[str, "JsonValue"] | None
@@ -53,6 +48,7 @@ class StubRow:
         lease_attempt: int = GRANTED_ATTEMPT,
         error_count: int = 0,
         error: str | None = None,
+        phase: ReconstructionPhase | None = None,
     ) -> None:
         self.id = RECONSTRUCTION_ID
         self.capture_session_id = uuid4()
@@ -60,6 +56,7 @@ class StubRow:
         self.lease_attempt = lease_attempt
         self.error_count = error_count
         self.error = error
+        self.phase = phase
         self.progress_current = 11
         self.progress_total = 22
         self.progress_attempt = 33
@@ -142,7 +139,7 @@ async def _progress_write(session: StubSession, echoed_attempt: int) -> None:
     await update_progress.fn(
         session=session,
         id=RECONSTRUCTION_ID,
-        data=ProgressUpdate(status=WORKING_STATUS, progress_current=1, progress_total=2, lease_attempt=echoed_attempt),
+        data=ProgressUpdate(phase=WORKING_PHASE, progress_current=1, progress_total=2, lease_attempt=echoed_attempt),
     )
 
 
@@ -248,21 +245,6 @@ async def test_matching_attempt_on_queued_row_is_refused_as_superseded(name: str
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("status", NON_WORKING_PAYLOAD_STATUSES)
-async def test_progress_rejects_non_working_statuses_with_422(status: ReconstructionStatus) -> None:
-    session = StubSession(row=StubRow(WORKING_STATUS))
-
-    with pytest.raises(HTTPException) as raised:
-        await update_progress.fn(
-            session=session,
-            id=RECONSTRUCTION_ID,
-            data=ProgressUpdate(status=status, lease_attempt=GRANTED_ATTEMPT),
-        )
-
-    assert raised.value.status_code == 422
-
-
-@pytest.mark.asyncio
 async def test_progress_write_persists_the_heartbeat_on_every_write() -> None:
     session = StubSession(row=StubRow(WORKING_STATUS))
 
@@ -275,6 +257,8 @@ async def test_progress_write_persists_the_heartbeat_on_every_write() -> None:
         assert "lease_heartbeat_at=now()" in rendered, f"no-op writes must still stamp the heartbeat: {rendered}"
         assert "lease_attempt = 4" in rendered
         assert "NOT IN" in rendered
+        assert "'working'" in rendered
+        assert "'extracting_features'" in rendered
 
 
 @pytest.mark.asyncio
@@ -290,6 +274,7 @@ async def test_succeed_flips_terminal_merges_metrics_and_clears_error(reaper: St
     )
 
     assert row.status == ReconstructionStatus.SUCCEEDED
+    assert row.phase is None
     assert row.error is None
     assert row.progress_current is None
     assert row.progress_total is None
@@ -311,6 +296,7 @@ async def test_fail_flips_terminal_with_error_and_optional_metrics() -> None:
     )
 
     assert row.status == ReconstructionStatus.FAILED
+    assert row.phase is None
     assert row.error == "no model"
     assert row.error_count == 2
     assert row.progress_current is None
@@ -319,7 +305,7 @@ async def test_fail_flips_terminal_with_error_and_optional_metrics() -> None:
 
 @pytest.mark.asyncio
 async def test_error_below_cap_requeues_and_counts() -> None:
-    row = StubRow(WORKING_STATUS, error_count=2)
+    row = StubRow(WORKING_STATUS, error_count=2, phase=WORKING_PHASE)
     session = StubSession(row=row)
 
     await _error_write(session, GRANTED_ATTEMPT)
@@ -327,14 +313,15 @@ async def test_error_below_cap_requeues_and_counts() -> None:
     assert row.status == ReconstructionStatus.QUEUED
     assert row.error_count == 3
     assert row.error == "boom"
-    assert row.progress_current is None
-    assert row.progress_total is None
-    assert row.progress_attempt is None
+    assert row.phase == WORKING_PHASE
+    assert row.progress_current == 11
+    assert row.progress_total == 22
+    assert row.progress_attempt == 33
 
 
 @pytest.mark.asyncio
 async def test_error_at_cap_fails_without_counting() -> None:
-    row = StubRow(WORKING_STATUS, error_count=5)
+    row = StubRow(WORKING_STATUS, error_count=5, phase=WORKING_PHASE)
     session = StubSession(row=row)
 
     await _error_write(session, GRANTED_ATTEMPT)
@@ -342,11 +329,13 @@ async def test_error_at_cap_fails_without_counting() -> None:
     assert row.status == ReconstructionStatus.FAILED
     assert row.error_count == 5
     assert row.error == "boom"
+    assert row.phase is None
+    assert row.progress_current is None
 
 
 @pytest.mark.asyncio
 async def test_preempt_requeues_without_counting_or_failing() -> None:
-    row = StubRow(WORKING_STATUS, error_count=5, error="left over from an error report")
+    row = StubRow(WORKING_STATUS, error_count=5, error="left over from an error report", phase=WORKING_PHASE)
     session = StubSession(row=row)
 
     await _preempt_write(session, GRANTED_ATTEMPT)
@@ -354,14 +343,15 @@ async def test_preempt_requeues_without_counting_or_failing() -> None:
     assert row.status == ReconstructionStatus.QUEUED
     assert row.error_count == 5
     assert row.error is None
-    assert row.progress_current is None
-    assert row.progress_total is None
-    assert row.progress_attempt is None
+    assert row.phase == WORKING_PHASE
+    assert row.progress_current == 11
+    assert row.progress_total == 22
+    assert row.progress_attempt == 33
 
 
 @pytest.mark.asyncio
 async def test_grant_increments_the_attempt_and_stamps_the_first_heartbeat(reaper: StubReaperSession) -> None:
-    row = StubRow(ReconstructionStatus.QUEUED, lease_attempt=3)
+    row = StubRow(ReconstructionStatus.QUEUED, lease_attempt=3, phase=WORKING_PHASE)
     session = StubSession(row=row)
 
     response = await request_lease.fn(session=session)
@@ -369,10 +359,14 @@ async def test_grant_increments_the_attempt_and_stamps_the_first_heartbeat(reape
     assert response.lease is not None
     assert response.lease.lease_attempt == 4
     assert response.lease.reconstruction_id == row.id
+    assert response.lease.phase == WORKING_PHASE
+    assert response.lease.progress_current == 11
+    assert response.lease.progress_total == 22
     rendered = _rendered(session.statements[1])
     assert "lease_attempt + 1" in rendered
     assert "lease_heartbeat_at=now()" in rendered
-    assert "'extracting_features'" in rendered
+    assert "'working'" in rendered
+    assert "'extracting_features'" not in rendered
     assert "RETURNING public.reconstructions.lease_attempt" in rendered
 
 

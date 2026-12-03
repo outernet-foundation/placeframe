@@ -8,7 +8,7 @@ from numpy import random
 from placeframe_common.boto_clients import create_s3_client
 from placeframe_core.reconstruction_metrics import ReconstructionMetrics
 from placeframe_core.reconstruction_options import ReconstructionOptions
-from placeframe_lease_server_client import ReconstructionStatus
+from placeframe_lease_server_client import ReconstructionPhase
 from pycolmap._core import set_random_seed  # noqa: PLC2701 — no public API
 
 from .feature_extraction import extract_features
@@ -59,25 +59,25 @@ def run_reconstruction(
         random.seed(reconstruction_options.deterministic_seed)  # noqa: NPY002 — pycolmap reads numpy's global random state; can't use default_rng()
         set_random_seed(reconstruction_options.deterministic_seed)
 
-    publisher.set_phase(ReconstructionStatus.EXTRACTING_FEATURES)
+    publisher.set_phase(ReconstructionPhase.EXTRACTING_FEATURES)
     features = extract_features(context, prepared)
     pairs = generate_pairs(context, prepared, features)
 
-    publisher.set_phase(ReconstructionStatus.TRAINING_OPQ_MATRIX)
+    publisher.set_phase(ReconstructionPhase.TRAINING_OPQ_MATRIX)
     compression = train_opq_matrix(context, features)
 
-    publisher.set_phase(ReconstructionStatus.TRAINING_PRODUCT_QUANTIZER)
+    publisher.set_phase(ReconstructionPhase.TRAINING_PRODUCT_QUANTIZER)
     train_product_quantizer(context, features, compression)
 
-    publisher.set_phase(ReconstructionStatus.MATCHING_FEATURES)
+    publisher.set_phase(ReconstructionPhase.MATCHING_FEATURES)
     matches = match_features(context, features, pairs)
 
     metrics_builder = MetricsBuilder()
 
-    publisher.set_phase(ReconstructionStatus.VERIFYING_GEOMETRY)
+    publisher.set_phase(ReconstructionPhase.VERIFYING_GEOMETRY)
     verified = verify_geometry(context, prepared, features, pairs, matches, metrics_builder)
 
-    publisher.set_phase(ReconstructionStatus.RECONSTRUCTING)
+    publisher.set_phase(ReconstructionPhase.RECONSTRUCTING)
     reconstruction = reconstruct(context, prepared, verified, metrics_builder)
 
     publisher.raise_if_lease_lost()

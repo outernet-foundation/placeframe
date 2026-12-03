@@ -103,6 +103,7 @@ def _generate_datamodels_for_schema(database_schema: str, models_path: Path, eng
                 "created_at",
                 "updated_at",
                 "status",
+                "phase",
                 "container_id",
                 "container_url",
                 "manifest",
