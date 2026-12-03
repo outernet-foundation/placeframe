@@ -180,7 +180,7 @@ def run_colmap_reconstruction(
     # Compute and store verified matches metrics
     metrics.build_verified_matches_metrics(colmap_db_path, [(pair.image_a, pair.image_b) for pair in pairs])
 
-    progress = _IncrementalMappingProgress(publisher)
+    progress = IncrementalMappingProgress(publisher)
 
     # Phase total is the candidate image count — an upper bound, since COLMAP may drop images that
     # fail to register or get filtered after bundle adjustment.
@@ -539,7 +539,7 @@ def open_colmap_database(colmap_db_path: Path) -> Database:
     return Database.open(str(colmap_db_path))  # pyright: ignore[reportUnknownMemberType] — upstream stub uses unparameterized os.PathLike
 
 
-class _IncrementalMappingProgress:
+class IncrementalMappingProgress:
     # Tracks per-image registration count across COLMAP's multi-model retries.
     # Each new model attempt begins with the seed pair (count = 2); attempt index
     # bumps when initial_image_pair fires after a previous attempt has registered.
@@ -550,11 +550,13 @@ class _IncrementalMappingProgress:
         self._attempt = 1
 
     def on_initial_image_pair(self) -> None:
+        self._publisher.raise_if_lease_lost()
         if self._registered > 0:
             self._attempt += 1
         self._registered = 2
         self._publisher.on_progress(self._registered, self._attempt)
 
     def on_next_image(self) -> None:
+        self._publisher.raise_if_lease_lost()
         self._registered += 1
         self._publisher.on_progress(self._registered, self._attempt)
