@@ -43,23 +43,25 @@ def _int_field(number: int, value: int) -> bytes:
     return _varint(number << 3) + _varint(value)
 
 
-def _metadata() -> bytes:
+def _metadata(calibration: str = X4_CALIBRATION) -> bytes:
     size = _int_field(1, 3840) + _int_field(2, 3840)
     crop = _int_field(1, 8000) + _int_field(2, 6000) + _int_field(3, 5632) + _int_field(4, 5632)
     return (
         _field(2, b"Insta360 X4")
         + _field(insv.VIDEO_SIZE_FIELD, size)
         + _field(insv.CROP_FIELD, crop)
-        + _field(insv.CALIBRATION_FIELD, X4_CALIBRATION.encode())
+        + _field(insv.CALIBRATION_FIELD, calibration.encode())
     )
 
 
-def _insv_with_trailer(tmp_path: Path, extra: dict[int, bytes] | None = None) -> Path:
+def _insv_with_trailer(
+    tmp_path: Path, extra: dict[int, bytes] | None = None, calibration: str = X4_CALIBRATION
+) -> Path:
     """A file whose tail is a trailer laid out as the X4 writes it: records, an index record, a
     72-byte footer ending in the size, version and magic."""
     body = b"\x00" * 128  # the trailer starts at the first byte of `body`
     index = b"\x00" * 10
-    for rid, payload in {insv.METADATA_RECORD: _metadata(), **(extra or {})}.items():
+    for rid, payload in {insv.METADATA_RECORD: _metadata(calibration), **(extra or {})}.items():
         index += struct.pack("<BBII", rid, 1 if rid == insv.METADATA_RECORD else 0, len(payload), len(body))
         body += payload
     index_record = index + struct.pack("<HI", 0, len(index))
@@ -84,6 +86,16 @@ def test_trailer_and_calibration_are_read(tmp_path: Path) -> None:
     assert abs(centres[0][0] - (3988.670 - 1184) * scale) < 1e-6
     assert abs(centres[1][0] - (12012.390 - 8000 - 1184) * scale) < 1e-6
     assert abs(centres[1][1] - (3009.750 - 184) * scale) < 1e-6
+
+
+def test_lens_1s_offset_is_read_from_its_calibration(tmp_path: Path) -> None:
+    # The X4 recording's lens-1 translation: 31.4 mm behind lens 0 (lens 0's own is zero).
+    lens0, lens1 = X4_CALIBRATION.rsplit("_1.948170_", 1)
+    lens1 = lens1.replace("0.000000_0.000000_0.000000", "0.000053_-0.000039_-0.031431", 1)
+    path = _insv_with_trailer(tmp_path, calibration=f"{lens0}_1.948170_{lens1}")
+    np.testing.assert_allclose(insv.read_lens1_offset(path), [0.000053, -0.000039, -0.031431])
+    # and the lenses' other values are untouched
+    assert abs(insv.read_calibration(path)[0][1].xi - 1.948170) < 1e-9
 
 
 def test_factory_model_reproduces_the_trailers_image_circle() -> None:

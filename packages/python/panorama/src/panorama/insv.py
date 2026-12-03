@@ -248,6 +248,42 @@ def read_calibration(
     return (lenses[0], lenses[1]), size, scale, (centres[0], centres[1])
 
 
+def read_lens1_offset(path: Path) -> NDArray[np.float64]:
+    """Lens 1's optical centre relative to lens 0's, in metres on lens 0's OpenCV axes (factory calibration).
+
+    Each lens's 19 calibration values hold its translation at 8..10; lens 0's is zero. On the X4
+    lens 1 sits 31.4 mm behind lens 0 on their shared axis."""
+    meta = _protobuf_fields(trailer_records(path)[METADATA_RECORD])
+    values = _bytes_of(meta, CALIBRATION_FIELD).decode().split("_")
+    if values[0] != "2":
+        raise ValueError(f"{path.name}: expected a two-lens calibration, got {values[0]!r}")
+    return np.array([float(x) for x in values[1 + 19 + 8 : 1 + 19 + 11]])
+
+
+# The capture member the reconstructor reads the lens geometry from (reconstructor.dual_fisheye).
+LENS_GEOMETRY_MEMBER = "dual_fisheye.json"
+PANO_FROM_LENS0 = np.diag([1.0, -1.0, 1.0])  # the stitched sphere's axes (y up) from lens 0's (y down)
+
+
+def lens_geometry(path: Path, metres_per_map_unit: float | None = None) -> dict[str, object]:
+    """The two lenses behind the file's stitched sphere, in the sphere's own axes, as LENS_GEOMETRY_MEMBER.
+
+    The sphere is centred on lens 0 (see stitch): this records where lens 1 looks (the per-file fitted
+    turn), where its centre sits (the factory offset), and the cross-fade between them. The offset is
+    in metres; a reconstruction needs it in map units, so `metres_per_map_unit` is recorded only when
+    known (1.0 for metric pose priors), and without it the reconstructor leaves the lenses unmodelled.
+    """
+    calibration = calibrate(path)
+    record: dict[str, object] = {
+        "lens1_axis": (PANO_FROM_LENS0 @ calibration.lens1_to_lens0 @ np.array([0.0, 0.0, 1.0])).tolist(),
+        "lens1_offset_m": (PANO_FROM_LENS0 @ read_lens1_offset(path)).tolist(),
+        "blend_deg": BLEND_DEG,
+    }
+    if metres_per_map_unit is not None:
+        record["metres_per_map_unit"] = metres_per_map_unit
+    return record
+
+
 # --- decoding ------------------------------------------------------------------------------------
 
 Image = NDArray[np.uint8]

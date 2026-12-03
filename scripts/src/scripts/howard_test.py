@@ -542,6 +542,7 @@ def build_spherical_capture_tar(
     max_width: int,
     on_frame: Callable[[int, int], None] | None = None,
     insv_width: int | None = None,
+    metres_per_map_unit: float | None = None,
 ) -> tuple[bytes, int, str]:
     """Package a spherical video as a capture: one equirectangular frame per instant.
 
@@ -549,6 +550,9 @@ def build_spherical_capture_tar(
     reconstructor can model are rendered from them at reconstruction time, so
     the layout stays a per-reconstruction choice (ReconstructionOptions'
     spherical_* fields) rather than something baked into the capture.
+
+    An .insv also gets rig0/<insv.LENS_GEOMETRY_MEMBER>: where its lens 1 looks and sits relative to
+    lens 0. The reconstructor models the offset only with `metres_per_map_unit`, the map's units.
     """
     info = inspect_video(video_path)
     if not info.is_spherical:
@@ -633,6 +637,12 @@ def build_spherical_capture_tar(
         # could not be synced to them anyway.
         if insv.is_insv(video_path):
             add_bytes(f"rig0/{MOTION_MEMBER}", motion_bytes(insv.read_motion(video_path, timestamps_by_index)))
+            # Its two lenses, which the reconstructor can model as separate centres (lens 1 sits
+            # ~31 mm behind lens 0) once it knows the map's units.
+            add_bytes(
+                f"rig0/{insv.LENS_GEOMETRY_MEMBER}",
+                dumps(insv.lens_geometry(video_path, metres_per_map_unit)).encode(),
+            )
         add_bytes("manifest.json", dumps(manifest).encode())
 
     summary = f"{len(timestamps)} frames at {width}x{height} (every {stride} of {info.frame_count}, {info.fps:g} fps)"
@@ -3532,6 +3542,7 @@ async def _import_spherical(
     max_width: int,
     direct: bool | None = None,
     insv_width: int | None = None,
+    metres_per_map_unit: float | None = None,
 ) -> dict[str, Any]:
     """Build a capture from a spherical video and upload it, stopping there.
 
@@ -3546,6 +3557,7 @@ async def _import_spherical(
         max_width,
         lambda current, total: emit_progress("extracting", current, total),
         insv_width,
+        metres_per_map_unit,
     )
     typer.echo(f"{video_path.name}: {summary}; capture is {_format_size(len(tar_bytes))}", err=True)
     use_direct = direct_store_wanted(direct, len(tar_bytes))
@@ -3597,16 +3609,27 @@ def import_spherical(
             "in place of --max-width",
         ),
     ] = None,
+    metres_per_map_unit: Annotated[
+        float | None,
+        typer.Option(
+            "--metres-per-map-unit",
+            help="An .insv's map units, so the reconstructor can model its two lenses' 31 mm offset: "
+            "1.0 for metric pose priors, else the scale an earlier map of it was fitted to. Omitted, "
+            "the lens geometry is still stored but not modelled",
+        ),
+    ] = None,
     json_output: Annotated[bool, typer.Option("--json", help="Emit JSON instead of text")] = False,
 ) -> None:
     """Import a spherical video as a capture, without reconstructing it."""
+    if metres_per_map_unit is not None and not metres_per_map_unit > 0:
+        raise typer.BadParameter("must be positive", param_hint="--metres-per-map-unit")
     resolved_max_width = (
         max_width if max_width is not None else useful_pano_width(SPHERICAL_VIEW_SIZE, SPHERICAL_VIEW_FOV_DEG)
     )
     estimate = estimate_capture_size(video, stride, resolved_max_width)
     typer.echo(f"{video.name}: {estimate.describe()}", err=True)
     _announce_direct_store(estimate, direct)
-    result = run(_import_spherical(video, name, stride, resolved_max_width, direct, insv_width))
+    result = run(_import_spherical(video, name, stride, resolved_max_width, direct, insv_width, metres_per_map_unit))
     if json_output:
         typer.echo(dumps(result))
         return
