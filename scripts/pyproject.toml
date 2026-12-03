@@ -4,7 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
     "bashrun>=0.8.2.dev91",
-    "boatyard>=0.9.12",
+    "boatyard @ file:///workspace/boatyard",
     "openapi-client-codegen>=0.3.4",
     "python-devkit>=0.3.2.dev73",
     "placeframe-core",
@@ -30,6 +30,9 @@ DEP002 = ["datamodel-code-generator", "psycopg", "openapi-client-codegen", "pyth
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/scripts"]
