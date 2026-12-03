@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import dataclass
+from functools import partial
 from io import BytesIO
 from json import dumps, loads
 from math import acos, pi
@@ -62,7 +64,7 @@ from scipy.spatial.transform import Rotation
 from .metrics_builder import MetricsBuilder
 from .options_builder import OptionsBuilder, PairVioEssentialMatrixOptions
 from .pairs import Pair, PairSource
-from .progress_publisher import ReconstructionPublisher
+from .progress_publisher import PublisherState, on_progress, raise_if_lease_lost
 from .rig import FramePose, Rig
 from .shards import SHARD_PAIRS_FILE, TWO_VIEW_GEOMETRIES_FILE, VERIFICATION_SHARD_PREFIX
 from .uploader import ArtifactUploader
@@ -180,7 +182,7 @@ def run_colmap_reconstruction(
     # Compute and store verified matches metrics
     metrics.build_verified_matches_metrics(colmap_db_path, [(pair.image_a, pair.image_b) for pair in pairs])
 
-    progress = _IncrementalMappingProgress(publisher)
+    progress = IncrementalMappingProgress(publisher)
 
     # Phase total is the candidate image count — an upper bound, since COLMAP may drop images that
     # fail to register or get filtered after bundle adjustment.
@@ -190,8 +192,8 @@ def run_colmap_reconstruction(
         image_path=str(images_path),
         output_path=str(colmap_sfm_directory),
         options=options.incremental_pipeline_options(constant_rigs),
-        initial_image_pair_callback=progress.on_initial_image_pair,
-        next_image_callback=progress.on_next_image,
+        initial_image_pair_callback=partial(on_initial_image_pair, progress),
+        next_image_callback=partial(on_next_image, progress),
     )
 
     # Check that at least one reconstruction was created
@@ -539,22 +541,23 @@ def open_colmap_database(colmap_db_path: Path) -> Database:
     return Database.open(str(colmap_db_path))  # pyright: ignore[reportUnknownMemberType] — upstream stub uses unparameterized os.PathLike
 
 
-class _IncrementalMappingProgress:
-    # Tracks per-image registration count across COLMAP's multi-model retries.
-    # Each new model attempt begins with the seed pair (count = 2); attempt index
-    # bumps when initial_image_pair fires after a previous attempt has registered.
+@dataclass
+class IncrementalMappingProgress:
+    publisher: PublisherState
+    registered: int = 0
+    attempt: int = 1
 
-    def __init__(self, publisher: ReconstructionPublisher) -> None:
-        self._publisher = publisher
-        self._registered = 0
-        self._attempt = 1
 
-    def on_initial_image_pair(self) -> None:
-        if self._registered > 0:
-            self._attempt += 1
-        self._registered = 2
-        self._publisher.on_progress(self._registered, self._attempt)
+def on_initial_image_pair(progress: IncrementalMappingProgress) -> None:
+    raise_if_lease_lost(progress.publisher)
+    # If a previous model attempt registered images
+    if progress.registered > 0:
+        progress.attempt += 1
+    progress.registered = 2
+    on_progress(progress.publisher, progress.registered, progress.attempt)
 
-    def on_next_image(self) -> None:
-        self._registered += 1
-        self._publisher.on_progress(self._registered, self._attempt)
+
+def on_next_image(progress: IncrementalMappingProgress) -> None:
+    raise_if_lease_lost(progress.publisher)
+    progress.registered += 1
+    on_progress(progress.publisher, progress.registered, progress.attempt)
