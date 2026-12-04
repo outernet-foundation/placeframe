@@ -22,11 +22,12 @@ from litestar.status_codes import HTTP_422_UNPROCESSABLE_ENTITY, HTTP_503_SERVIC
 from placeframe_localizer_client import ApiClient, ApiException, Configuration
 from placeframe_localizer_client.api.default_api import DefaultApi
 from placeframe_localizer_client.models.axis_convention import AxisConvention as LocalizerAxisConvention
+from placeframe_localizer_client.models.localization import Localization as LocalizerLocalization
 from placeframe_localizer_client.models.pinhole_camera_config import PinholeCameraConfig as LocalizerPinholeCameraConfig
 from placeframe_localizer_client.models.reconstruction_metrics import (
     ReconstructionMetrics as LocalizerReconstructionMetrics,
 )
-from httpx import AsyncClient, HTTPError
+from httpx import AsyncClient, ConnectError, HTTPError
 from pydantic import BaseModel, BeforeValidator, Json
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -76,62 +77,63 @@ async def localize_image(
     image = await data.image.read()
     localizer_address = await resolve_localizer_address()
 
-    async with ApiClient(Configuration(host=localizer_address)) as api_client:
-        try:
-            localizations = await DefaultApi(api_client).localize_image(
-                reconstruction_ids=list(reconstruction_id_to_map_id.keys()),
-                metrics={
-                    str(row_id): LocalizerReconstructionMetrics.model_validate(manifest["metrics"])
-                    for row_id, manifest in manifest_rows
-                },
-                camera_config=LocalizerPinholeCameraConfig.model_validate(data.camera_config.model_dump()),
-                axis_convention=LocalizerAxisConvention(data.axis_convention.value),
-                image=image,
-                retrieval_top_k=data.retrieval_top_k,
-                ransac_threshold=data.ransac_threshold,
-            )
+    try:
+        localizations = await request_localizations(
+            address=localizer_address.address,
+            retry_after_seconds=localizer_address.retry_after_seconds,
+            reconstruction_ids=list(reconstruction_id_to_map_id.keys()),
+            metrics={
+                str(row_id): LocalizerReconstructionMetrics.model_validate(manifest["metrics"])
+                for row_id, manifest in manifest_rows
+            },
+            camera_config=LocalizerPinholeCameraConfig.model_validate(data.camera_config.model_dump()),
+            axis_convention=LocalizerAxisConvention(data.axis_convention.value),
+            image=image,
+            retrieval_top_k=data.retrieval_top_k,
+            ransac_threshold=data.ransac_threshold,
+        )
+    except ApiException as e:
+        status = cast(int | None, e.status)
+        if status == 422:
+            raise HTTPException(status_code=HTTP_422_UNPROCESSABLE_ENTITY) from e
+        raise HTTPException(status_code=HTTP_503_SERVICE_UNAVAILABLE, detail=UNAVAILABLE_DETAIL) from e
 
-            return [
-                MapLocalization(
-                    id=reconstruction_id_to_map_id[localization.id].id,
-                    camera_from_map_transform=Transform.model_validate(localization.transform.model_dump()),
-                    map_transform=Transform(
-                        translation=Float3(
-                            x=reconstruction_id_to_map_id[localization.id].position_x,
-                            y=reconstruction_id_to_map_id[localization.id].position_y,
-                            z=reconstruction_id_to_map_id[localization.id].position_z,
-                        ),
-                        rotation=Float4(
-                            x=reconstruction_id_to_map_id[localization.id].rotation_x,
-                            y=reconstruction_id_to_map_id[localization.id].rotation_y,
-                            z=reconstruction_id_to_map_id[localization.id].rotation_z,
-                            w=reconstruction_id_to_map_id[localization.id].rotation_w,
-                        ),
-                    ),
-                    metrics=LocalizationMetrics.model_validate(localization.metrics.model_dump()),
-                )
-                for localization in localizations
-            ]
-
-        except ApiException as e:
-            status = cast(int | None, e.status)
-            if status == 422:
-                raise HTTPException(status_code=HTTP_422_UNPROCESSABLE_ENTITY) from e
-            raise HTTPException(status_code=HTTP_503_SERVICE_UNAVAILABLE, detail=UNAVAILABLE_DETAIL) from e
+    return [
+        MapLocalization(
+            id=reconstruction_id_to_map_id[localization.id].id,
+            camera_from_map_transform=Transform.model_validate(localization.transform.model_dump()),
+            map_transform=Transform(
+                translation=Float3(
+                    x=reconstruction_id_to_map_id[localization.id].position_x,
+                    y=reconstruction_id_to_map_id[localization.id].position_y,
+                    z=reconstruction_id_to_map_id[localization.id].position_z,
+                ),
+                rotation=Float4(
+                    x=reconstruction_id_to_map_id[localization.id].rotation_x,
+                    y=reconstruction_id_to_map_id[localization.id].rotation_y,
+                    z=reconstruction_id_to_map_id[localization.id].rotation_z,
+                    w=reconstruction_id_to_map_id[localization.id].rotation_w,
+                ),
+            ),
+            metrics=LocalizationMetrics.model_validate(localization.metrics.model_dump()),
+        )
+        for localization in localizations
+    ]
 
 
 @get("/version")
 async def get_localizer_version() -> str:
-    async with ApiClient(Configuration(host=await resolve_localizer_address())) as api_client:
+    localizer_address = await resolve_localizer_address()
+    async with ApiClient(Configuration(host=localizer_address.address)) as api_client:
         return await DefaultApi(api_client).get_localizer_version()
 
 
-async def resolve_localizer_address() -> str:
+async def resolve_localizer_address() -> LocalizerAddress:
     # Query the router for the localizer address only when the router manages the GPU slot
     settings = get_settings()
     if not settings.localizer_router_managed:
         # Return the router address unchanged because unmanaged modes keep the localizer always on
-        return str(settings.localizer_router_address)
+        return LocalizerAddress(address=str(settings.localizer_router_address), retry_after_seconds=0)
 
     try:
         async with AsyncClient() as http:
@@ -150,7 +152,41 @@ async def resolve_localizer_address() -> str:
             detail=UNAVAILABLE_DETAIL,
             headers={"Retry-After": str(result.retry_after_seconds)},
         )
-    return result.address
+    return result
+
+
+async def request_localizations(
+    address: str | None,
+    retry_after_seconds: int,
+    reconstruction_ids: list[UUID],
+    metrics: dict[str, LocalizerReconstructionMetrics],
+    camera_config: LocalizerPinholeCameraConfig,
+    axis_convention: LocalizerAxisConvention,
+    image: bytes,
+    retrieval_top_k: int | None,
+    ransac_threshold: float | None,
+) -> list[LocalizerLocalization]:
+    # Retry once on a fresh client because DNS round-robin can land on a cold replica
+    for _ in (1, 2):
+        try:
+            async with ApiClient(Configuration(host=address)) as api_client:
+                return await DefaultApi(api_client).localize_image(
+                    reconstruction_ids=reconstruction_ids,
+                    metrics=metrics,
+                    camera_config=camera_config,
+                    axis_convention=axis_convention,
+                    image=image,
+                    retrieval_top_k=retrieval_top_k,
+                    ransac_threshold=ransac_threshold,
+                )
+        except ConnectError as e:
+            refused_error = e
+    # Both attempts were refused, so echo the resolve-time hint in the Retry-After header
+    raise HTTPException(
+        status_code=HTTP_503_SERVICE_UNAVAILABLE,
+        detail=UNAVAILABLE_DETAIL,
+        headers={"Retry-After": str(retry_after_seconds)},
+    ) from refused_error
 
 
 router = Router(

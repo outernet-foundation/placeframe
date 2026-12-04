@@ -48,6 +48,10 @@ settings = get_settings()
 MIN_TEMPORAL_COVERAGE = 0.5
 
 
+class CaptureDeleteRefusedException(HTTPException):
+    status_code = HTTP_409_CONFLICT
+
+
 def _validate_temporal_coverage(tf: tarfile.TarFile, capture_interval_seconds: float) -> None:
     try:
         frames_member = tf.getmember("rig0/frames.csv")
@@ -205,7 +209,6 @@ async def get_capture_sessions_expanded(session: AsyncSession) -> CaptureSession
 
     reconstructions_by_capture: dict[UUID, list[ExpandedReconstruction]] = {}
     for r, position, depth in reconstruction_rows:
-        assert r.capture_session_id is not None
         reconstructions_by_capture.setdefault(r.capture_session_id, []).append(
             ExpandedReconstruction(
                 reconstruction=to_reconstruction_with_queue(r, position, depth),
@@ -246,12 +249,21 @@ async def get_capture_session_reconstructions(session: AsyncSession, id: UUID) -
     return [r[0] for r in result.all()]
 
 
-@delete("/{id:uuid}")
+@delete("/{id:uuid}", raises=[CaptureDeleteRefusedException, NotFoundException])
 async def delete_capture_session(session: AsyncSession, id: UUID) -> None:
     row = await session.get(CaptureSession, id)
 
     if not row:
         raise NotFoundException(f"Capture session with id {id} not found")
+
+    result = await session.execute(select(Reconstruction.id).where(Reconstruction.capture_session_id == id))
+    if result.first() is not None:
+        raise CaptureDeleteRefusedException(
+            detail=f"Capture session with id {id} has reconstructions and cannot be deleted"
+        )
+
+    # Delete the tar before the row so a synchronous failure leaves a recoverable state
+    get_storage().delete_prefix(settings.captures_bucket, f"{id}.tar")
 
     await session.delete(row)
 

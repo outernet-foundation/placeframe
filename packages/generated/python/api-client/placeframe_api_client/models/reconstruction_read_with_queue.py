@@ -21,6 +21,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from uuid import UUID
+from placeframe_api_client.models.reconstruction_phase import ReconstructionPhase
 from placeframe_api_client.models.reconstruction_status import ReconstructionStatus
 from typing import Optional, Set
 from typing_extensions import Self
@@ -32,20 +33,23 @@ class ReconstructionReadWithQueue(BaseModel):
     """ # noqa: E501
     created_at: datetime = Field(description="datetime with the constraint that the value must have timezone info")
     updated_at: datetime = Field(description="datetime with the constraint that the value must have timezone info")
+    capture_session_id: UUID
     status: ReconstructionStatus
-    requeue_count: StrictInt
+    error_count: StrictInt
+    lease_attempt: StrictInt
     manifest: Dict[str, Any]
     manifest_version: StrictInt
     id: UUID
-    capture_session_id: Optional[UUID] = None
+    phase: Optional[ReconstructionPhase] = None
     error: Optional[StrictStr] = None
     progress_current: Optional[StrictInt] = None
     progress_total: Optional[StrictInt] = None
     progress_attempt: Optional[StrictInt] = None
+    lease_heartbeat_at: Optional[datetime] = Field(default=None, description="datetime with the constraint that the value must have timezone info")
     queue_position: Optional[StrictInt] = None
     queue_depth: Optional[StrictInt] = None
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["created_at", "updated_at", "status", "requeue_count", "manifest", "manifest_version", "id", "capture_session_id", "error", "progress_current", "progress_total", "progress_attempt", "queue_position", "queue_depth"]
+    __properties: ClassVar[List[str]] = ["created_at", "updated_at", "capture_session_id", "status", "error_count", "lease_attempt", "manifest", "manifest_version", "id", "phase", "error", "progress_current", "progress_total", "progress_attempt", "lease_heartbeat_at", "queue_position", "queue_depth"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -93,11 +97,6 @@ class ReconstructionReadWithQueue(BaseModel):
             for _key, _value in self.additional_properties.items():
                 _dict[_key] = _value
 
-        # set to None if capture_session_id (nullable) is None
-        # and model_fields_set contains the field
-        if self.capture_session_id is None and "capture_session_id" in self.model_fields_set:
-            _dict['capture_session_id'] = None
-
         # set to None if error (nullable) is None
         # and model_fields_set contains the field
         if self.error is None and "error" in self.model_fields_set:
@@ -117,6 +116,11 @@ class ReconstructionReadWithQueue(BaseModel):
         # and model_fields_set contains the field
         if self.progress_attempt is None and "progress_attempt" in self.model_fields_set:
             _dict['progress_attempt'] = None
+
+        # set to None if lease_heartbeat_at (nullable) is None
+        # and model_fields_set contains the field
+        if self.lease_heartbeat_at is None and "lease_heartbeat_at" in self.model_fields_set:
+            _dict['lease_heartbeat_at'] = None
 
         # set to None if queue_position (nullable) is None
         # and model_fields_set contains the field
@@ -142,16 +146,19 @@ class ReconstructionReadWithQueue(BaseModel):
         _obj = cls.model_validate({
             "created_at": obj.get("created_at"),
             "updated_at": obj.get("updated_at"),
+            "capture_session_id": obj.get("capture_session_id"),
             "status": obj.get("status"),
-            "requeue_count": obj.get("requeue_count"),
+            "error_count": obj.get("error_count"),
+            "lease_attempt": obj.get("lease_attempt"),
             "manifest": obj.get("manifest"),
             "manifest_version": obj.get("manifest_version"),
             "id": obj.get("id"),
-            "capture_session_id": obj.get("capture_session_id"),
+            "phase": obj.get("phase"),
             "error": obj.get("error"),
             "progress_current": obj.get("progress_current"),
             "progress_total": obj.get("progress_total"),
             "progress_attempt": obj.get("progress_attempt"),
+            "lease_heartbeat_at": obj.get("lease_heartbeat_at"),
             "queue_position": obj.get("queue_position"),
             "queue_depth": obj.get("queue_depth")
         })

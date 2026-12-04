@@ -497,6 +497,16 @@ spec:
                 secretKeyRef:
                   key: DEPLOYMENT_ENVIRONMENT
                   name: placeframe-secrets
+            - name: LEASE_HEARTBEAT_CADENCE_S
+              valueFrom:
+                secretKeyRef:
+                  key: LEASE_HEARTBEAT_CADENCE_S
+                  name: placeframe-secrets
+            - name: LEASE_TIMEOUT_S
+              valueFrom:
+                secretKeyRef:
+                  key: LEASE_TIMEOUT_S
+                  name: placeframe-secrets
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://alloy:4317
             - name: POSTGRES_HOST
@@ -542,6 +552,7 @@ spec:
         boatyard/gpu: "true"
         boatyard/listeners: http:8000
         boatyard/probe-adapter: python-urllib
+        boatyard/replicas: ${GPU_SLOTS:?GPU_SLOTS must be set in boatyard.values.yaml}
         k8s.score.dev/workload-name: localizer
       labels:
         app.kubernetes.io/instance: localizer-c47a44cdc7
@@ -614,6 +625,7 @@ spec:
       annotations:
         boatyard/autostart: "false"
         boatyard/gpu: "true"
+        boatyard/replicas: ${GPU_SLOTS:?GPU_SLOTS must be set in boatyard.values.yaml}
         k8s.score.dev/workload-name: reconstructor
       labels:
         app.kubernetes.io/instance: reconstructor-89aa1836e2
@@ -628,6 +640,11 @@ spec:
               valueFrom:
                 secretKeyRef:
                   key: DEPLOYMENT_ENVIRONMENT
+                  name: placeframe-secrets
+            - name: LEASE_HEARTBEAT_CADENCE_S
+              valueFrom:
+                secretKeyRef:
+                  key: LEASE_HEARTBEAT_CADENCE_S
                   name: placeframe-secrets
             - name: LEASE_SERVER_URL
               value: http://lease-server:8000

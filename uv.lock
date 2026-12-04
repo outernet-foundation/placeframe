@@ -42,6 +42,15 @@ members = [
 ]
 
 [[package]]
+name = "aiosqlite"
+version = "0.22.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/4e/8a/64761f4005f17809769d23e518d915db74e6310474e733e3593cfc854ef1/aiosqlite-0.22.1.tar.gz", hash = "sha256:043e0bd78d32888c0a9ca90fc788b38796843360c855a7262a532813133a0650", size = 14821, upload-time = "2025-12-23T19:25:43.997Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/00/b7/e3bf5133d697a08128598c8d0abc5e16377b51465a33756de24fa7dee953/aiosqlite-0.22.1-py3-none-any.whl", hash = "sha256:21c002eb13823fad740196c5a2e9d8e62f6243bd9e7e4a1f87fb5e44ecb4fceb", size = 17405, upload-time = "2025-12-23T19:25:42.139Z" },
+]
+
+[[package]]
 name = "annotated-doc"
 version = "0.0.5"
 source = { registry = "https://pypi.org/simple" }
@@ -105,11 +114,11 @@ wheels = [
 
 [[package]]
 name = "bashrun"
-version = "0.8.2.dev91"
+version = "0.8.2"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/49/19/df4f9ffb6f7454c1e43525c0b993436efa0777fb084cae17cfb91d991ab7/bashrun-0.8.2.dev91.tar.gz", hash = "sha256:cbba894bc7215e5ad1f24b384e0aa26e5b690d3a4273ab01c59adfbb8b607b2c", size = 31212, upload-time = "2026-10-19T22:31:30.923Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4f/2a/6768fc87dc5112704819c73a39a6c3eedf4905f606938d825102457b0fb5/bashrun-0.8.2.tar.gz", hash = "sha256:7a57236465937245d474f9c8d0efa5529304a63d3c54130be7a236f43ae466f4", size = 31184, upload-time = "2026-11-30T23:33:48.252Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d1/99/ebda9db0cf5036ef5fec49dab4828450d1791d1a48d0b964a1e5b4c7ba3f/bashrun-0.8.2.dev91-py3-none-any.whl", hash = "sha256:681d1aa23342b0fdc9c4f75979ff4569dadc242b9f7e7ce8c212278db64a1ad3", size = 7866, upload-time = "2026-10-19T22:31:30.024Z" },
+    { url = "https://files.pythonhosted.org/packages/c3/9e/0b927fa358c5e9825b381ea18f23e5b1456f3c03fd0d286dd2cbff39d915/bashrun-0.8.2-py3-none-any.whl", hash = "sha256:8141b819967c0d8a0ba440b58c950ed02fa9daef782c451d0193a9d737d83448", size = 7675, upload-time = "2026-11-30T23:33:47.416Z" },
 ]
 
 [[package]]
@@ -141,8 +150,8 @@ wheels = [
 
 [[package]]
 name = "boatyard"
-version = "0.9.12"
-source = { registry = "https://pypi.org/simple" }
+version = "0.0.0.dev0"
+source = { git = "https://github.com/outernet-foundation/boatyard.git?rev=7e07940d3c168acf5b18d179a50f8997bf1aa64e#7e07940d3c168acf5b18d179a50f8997bf1aa64e" }
 dependencies = [
     { name = "bashrun" },
     { name = "build-artifact-registry" },
@@ -150,10 +159,6 @@ dependencies = [
     { name = "pydantic" },
     { name = "pyyaml" },
     { name = "typer" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/92/2c/dcead76abf4d24d7856cf57c9e31a8707d38281ac8b34e92880e0101e2f5/boatyard-0.9.12.tar.gz", hash = "sha256:140ef45418758f4ea5178b8cedc21c12002b4956fedc175becf669538cde4c12", size = 190182, upload-time = "2026-11-23T02:05:25.273Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/3d/1c/ae79e4a6d044adf444f0c12408d6ccb2fd806bf8ab789729661df4a7a33b/boatyard-0.9.12-py3-none-any.whl", hash = "sha256:4d787b6a5749d370a014497b6fce1ecb0eb3f5c7854ad4620248a1f52b22df9f", size = 86105, upload-time = "2026-11-23T02:05:24.321Z" },
 ]
 
 [[package]]
@@ -2078,6 +2083,7 @@ source = { virtual = "." }
 
 [package.dev-dependencies]
 dev = [
+    { name = "aiosqlite" },
     { name = "basedpyright" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -2091,6 +2097,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "aiosqlite", specifier = ">=0.20.0" },
     { name = "basedpyright", specifier = ">=1.39.10" },
     { name = "pytest", specifier = ">=8.0.0" },
     { name = "pytest-asyncio", specifier = ">=0.24.0" },
@@ -2404,6 +2411,7 @@ dependencies = [
     { name = "cryptography" },
     { name = "httpx" },
     { name = "numpy" },
+    { name = "pillow" },
     { name = "placeframe-common" },
     { name = "placeframe-core" },
     { name = "placeframe-lease-server-client" },
@@ -2437,6 +2445,7 @@ requires-dist = [
     { name = "cryptography", specifier = ">=46.0.3" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "numpy", specifier = ">=2.0" },
+    { name = "pillow", specifier = ">=12.0.0" },
     { name = "placeframe-common", editable = "packages/python/common" },
     { name = "placeframe-core", editable = "packages/python/core" },
     { name = "placeframe-lease-server-client", editable = "packages/generated/python/lease-server-client" },
@@ -3136,7 +3145,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "bashrun", specifier = ">=0.8.2.dev91" },
-    { name = "boatyard", specifier = ">=0.9.12" },
+    { name = "boatyard", git = "https://github.com/outernet-foundation/boatyard.git?rev=7e07940d3c168acf5b18d179a50f8997bf1aa64e" },
     { name = "datamodel-code-generator", specifier = ">=0.33.0" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "numpy", specifier = ">=2.1" },

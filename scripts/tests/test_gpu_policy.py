@@ -15,16 +15,23 @@ from scripts.gpu_policy import app, parse_duration
 runner = CliRunner()
 
 STATE_BODY = (
-    '{"running": ["localizer"], "managed": ["localizer", "reconstructor"], '
-    '"localization_demand_active": true, "reconstruction_demand_active": false, '
-    '"queued": 2, "in_flight": 0, "gpu_contended": true, "idle_window_seconds": 600, '
-    '"poll_interval_seconds": 15, "last_pass_at": "2026-11-21T00:00:00+00:00"}'
+    '{"running_localizers": 1, "running_reconstructors": 0, "healthy_localizers": 1, '
+    '"desired_localizers": 1, "desired_reconstructors": 0, "localization_demand_active": true, '
+    '"reconstruction_demand_active": false, "queued": 2, "in_flight": 0, "effective_slots": 1, '
+    '"boot_gpu_slots": 2, "boot_localizer_provision": 1, "boot_reconstructor_provision": 2, '
+    '"boot_idle_window_seconds": 600, "boot_poll_interval_seconds": 15, '
+    '"gpu_slots": 1, "localizer_provision": 1, "reconstructor_provision": 0, '
+    '"idle_window_seconds": 1800, "poll_interval_seconds": 30, '
+    '"last_pass_at": "2026-11-21T00:00:00+00:00"}'
 )
 
 
 class OrchestratorStubHandler(BaseHTTPRequestHandler):
     patch_status = 200
-    patch_body = '{"idle_window_seconds": 1800, "poll_interval_seconds": 15}'
+    patch_body = (
+        '{"idle_window_seconds": 1800, "poll_interval_seconds": 15, '
+        '"gpu_slots": 1, "localizer_provision": 1, "reconstructor_provision": 2}'
+    )
 
     def do_GET(self) -> None:
         if self.path != "/state":
@@ -98,14 +105,38 @@ def test_parse_duration_rejects_non_spellings(spelling: str) -> None:
 def test_set_patches_normalized_durations() -> None:
     with orchestrator_stub() as server:
         result = runner.invoke(
-            app, ["set", "--idle-window", "30m", "--poll-interval", "45s"], env=orchestrator_env(server)
+            app,
+            [
+                "set",
+                "--idle-window",
+                "30m",
+                "--poll-interval",
+                "45s",
+                "--slots",
+                "2",
+                "--localizer-provision",
+                "1",
+                "--reconstructor-provision",
+                "3",
+            ],
+            env=orchestrator_env(server),
         )
 
     assert result.exit_code == 0
     assert [(path, loads(body)) for path, body in server.requests] == [
-        ("/policy", {"idle_window_seconds": 1800, "poll_interval_seconds": 45})
+        (
+            "/policy",
+            {
+                "idle_window_seconds": 1800,
+                "poll_interval_seconds": 45,
+                "gpu_slots": 2,
+                "localizer_provision": 1,
+                "reconstructor_provision": 3,
+            },
+        )
     ]
     assert "idle_window_seconds: 1800" in result.output
+    assert "gpu_slots: 1" in result.output
 
 
 def test_set_reports_a_floor_rejection_and_exits_non_zero() -> None:
@@ -131,9 +162,12 @@ def test_status_pretty_prints_the_state_report() -> None:
         result = runner.invoke(app, ["status"], env=orchestrator_env(server))
 
     assert result.exit_code == 0
-    assert "running: localizer" in result.output
-    assert "managed: localizer, reconstructor" in result.output
-    assert "idle_window_seconds: 600" in result.output
+    assert "running_localizers: 1" in result.output
+    assert "effective_slots: 1" in result.output
+    assert "boot_gpu_slots: 2" in result.output
+    assert "gpu_slots: 1" in result.output
+    assert "reconstructor_provision: 0" in result.output
+    assert "idle_window_seconds: 1800" in result.output
 
 
 def test_unreachable_orchestrator_exits_non_zero() -> None:

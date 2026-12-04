@@ -436,13 +436,30 @@ proliferate.
   the patch templates its one reader). A workload carrying the autostart annotation is
   created stopped by `boatyard up` (`docker compose up -d --no-start`, then `docker compose
   start` of everything unheld — the selective-start is `up` logic, not a patch template)
-  and is left for the gpu-orchestrator's reconcile loop: its first tick starts what the
-  demand policy wants — exactly one GPU container under contention, both when
-  uncontended — so the orchestrator is always the starter in every deployment. Any
+  and is left for the gpu-orchestrator's reconcile loop: its first tick starts the
+  count-allocation policy's desired instance counts — so the orchestrator is always the
+  starter in every deployment. Any
   service can carry the annotation, gpu or not; removing it
   restores auto-start. The caveat: raw `docker compose up` (the pressure valve) starts
-  both GPU containers — the dual-start returns; use `boatyard up` or start services
-  selectively.
+  every pool instance of both GPU classes — the dual-start returns; use `boatyard up` or
+  start services selectively.
+- **The GPU instance pool size rides `boatyard/replicas` as a values-interpolated marker** —
+  the localizer and reconstructor workloads carry
+  `boatyard/replicas: "${GPU_SLOTS:?GPU_SLOTS must be set in boatyard.values.yaml}"`. The
+  annotation value is never an authored count: the workload lens validates it as a positive
+  integer or a `${...}` slot spelling, the patch template carries the marker as the service
+  label (score-compose's typed output model refuses a non-int `replicas` value), and
+  boatyard's post-generation pass materializes the label into `deploy.replicas` in the
+  compose artifact. Docker compose interpolates `${GPU_SLOTS}` from the per-run env file at
+  `up` — no default exists anywhere in the chain, and the `:?` required-variable form makes
+  `up` refuse hard when values do not set `GPU_SLOTS`, so the pool size lives only in
+  `boatyard.values.yaml` and the instance count in the artifact is invocation state, never
+  baked truth. `up -d --no-start` creates K stopped instances of the class (the
+  gpu-orchestrator's pool — see `workloads/gpu-orchestrator/AGENTS.md`). Consumption is
+  compose-only, like the docker-socket bind: the k8s rendering accepts the annotation into
+  the workload vocabulary and consumes nothing — the raw `${...}` marker text rides the k8s
+  pod-template annotations inertly, and activation there stays KEDA for the reconstructor
+  and always-on for the localizer.
 - **KEDA scale-to-zero is declared as a workload resource** (`type: keda-scaled-object`): the
   k8s provisioner renders the ScaledObject (postgres trigger on queued reconstructions,
   300 s cooldown, `maxReplicaCount: 8` baked — per-cloud node caps stay in the ASG/MIG/CAS

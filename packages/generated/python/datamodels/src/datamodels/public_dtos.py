@@ -19,6 +19,7 @@ from .public_tables import (
     LocalizationSession,
     Node,
     Reconstruction,
+    ReconstructionPhase,
     ReconstructionStatus,
     SpatialRefSy,
     Tenant,
@@ -336,26 +337,34 @@ class LocalizationSessionRead(BaseModel):
 
 
 class ReconstructionCreate(BaseModel):
-    requeue_count: int | None = Field(default=None, title="Requeue Count")
+    capture_session_id: UUID = Field(..., title="Capture Session Id")
+    error_count: int | None = Field(default=None, title="Error Count")
+    lease_attempt: int | None = Field(default=None, title="Lease Attempt")
     id: UUID | None = Field(default=None, title="Id")
-    capture_session_id: UUID | None = Field(default=None, title="Capture Session Id")
+    lease_heartbeat_at: AwareDatetime | None = Field(default=None, title="Lease Heartbeat At")
 
 
 class ReconstructionBatchCreate(BaseModel):
-    requeue_count: int | None = Field(default=None, title="Requeue Count")
+    capture_session_id: UUID = Field(..., title="Capture Session Id")
+    error_count: int | None = Field(default=None, title="Error Count")
+    lease_attempt: int | None = Field(default=None, title="Lease Attempt")
     id: UUID = Field(..., title="Id")
-    capture_session_id: UUID | None = Field(default=None, title="Capture Session Id")
+    lease_heartbeat_at: AwareDatetime | None = Field(default=None, title="Lease Heartbeat At")
 
 
 class ReconstructionUpdate(BaseModel):
-    requeue_count: int | None = Field(default=None, title="Requeue Count")
     capture_session_id: UUID | None = Field(default=None, title="Capture Session Id")
+    error_count: int | None = Field(default=None, title="Error Count")
+    lease_attempt: int | None = Field(default=None, title="Lease Attempt")
+    lease_heartbeat_at: AwareDatetime | None = Field(default=None, title="Lease Heartbeat At")
 
 
 class ReconstructionBatchUpdate(BaseModel):
-    requeue_count: int | None = Field(default=None, title="Requeue Count")
-    id: UUID = Field(..., title="Id")
     capture_session_id: UUID | None = Field(default=None, title="Capture Session Id")
+    error_count: int | None = Field(default=None, title="Error Count")
+    lease_attempt: int | None = Field(default=None, title="Lease Attempt")
+    id: UUID = Field(..., title="Id")
+    lease_heartbeat_at: AwareDatetime | None = Field(default=None, title="Lease Heartbeat At")
 
 
 class SpatialRefSyCreate(BaseModel):
@@ -573,16 +582,19 @@ class NodeRead(BaseModel):
 class ReconstructionRead(BaseModel):
     created_at: AwareDatetime = Field(..., title="Created At")
     updated_at: AwareDatetime = Field(..., title="Updated At")
+    capture_session_id: UUID = Field(..., title="Capture Session Id")
     status: ReconstructionStatus
-    requeue_count: int = Field(..., title="Requeue Count")
+    error_count: int = Field(..., title="Error Count")
+    lease_attempt: int = Field(..., title="Lease Attempt")
     manifest: dict[str, Any] = Field(..., title="Manifest")
     manifest_version: int = Field(..., title="Manifest Version")
     id: UUID = Field(..., title="Id")
-    capture_session_id: UUID | None = Field(default=None, title="Capture Session Id")
+    phase: ReconstructionPhase | None = None
     error: str | None = Field(default=None, title="Error")
     progress_current: int | None = Field(default=None, title="Progress Current")
     progress_total: int | None = Field(default=None, title="Progress Total")
     progress_attempt: int | None = Field(default=None, title="Progress Attempt")
+    lease_heartbeat_at: AwareDatetime | None = Field(default=None, title="Lease Heartbeat At")
 
 
 def capture_session_from_dto(create: CaptureSessionCreate) -> CaptureSession:

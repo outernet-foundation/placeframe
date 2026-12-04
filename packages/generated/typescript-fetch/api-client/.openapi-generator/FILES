@@ -14,6 +14,9 @@ src/models/CaptureSessionUpdate.ts
 src/models/CaptureSessionsExpanded.ts
 src/models/CreateGraphRequest.ts
 src/models/CreateGraphResponse.ts
+src/models/DeleteCaptureSession404Response.ts
+src/models/DeleteCaptureSession409Response.ts
+src/models/DeleteReconstruction409Response.ts
 src/models/DeviceType.ts
 src/models/ExpandedCaptureSession.ts
 src/models/ExpandedReconstruction.ts
@@ -48,6 +51,7 @@ src/models/ReconstructionCreate.ts
 src/models/ReconstructionCreateWithOptions.ts
 src/models/ReconstructionMetrics.ts
 src/models/ReconstructionOptions.ts
+src/models/ReconstructionPhase.ts
 src/models/ReconstructionReadWithQueue.ts
 src/models/ReconstructionStatus.ts
 src/models/RigCameraConfig.ts

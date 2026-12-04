@@ -172,7 +172,8 @@ Class | Method | HTTP request | Description
 *DefaultApi* | [**ImportReconstructionTar**](docs/DefaultApi.md#importreconstructiontar) | **POST** /reconstructions/tar | ImportReconstructionTar
 *DefaultApi* | [**ListLocalizationEvaluations**](docs/DefaultApi.md#listlocalizationevaluations) | **GET** /reconstructions/{reconstruction_id}/localization-evaluations | ListLocalizationEvaluations
 *DefaultApi* | [**LocalizeImage**](docs/DefaultApi.md#localizeimage) | **POST** /localize | LocalizeImage
-*DefaultApi* | [**RetryReconstruction**](docs/DefaultApi.md#retryreconstruction) | **PUT** /reconstructions/{id}/retry | RetryReconstruction
+*DefaultApi* | [**PauseReconstruction**](docs/DefaultApi.md#pausereconstruction) | **POST** /reconstructions/{id}/pause | PauseReconstruction
+*DefaultApi* | [**ResumeReconstruction**](docs/DefaultApi.md#resumereconstruction) | **POST** /reconstructions/{id}/resume | ResumeReconstruction
 *DefaultApi* | [**UpdateCaptureSession**](docs/DefaultApi.md#updatecapturesession) | **PATCH** /capture_sessions/{id} | UpdateCaptureSession
 *DefaultApi* | [**UpdateCaptureSessions**](docs/DefaultApi.md#updatecapturesessions) | **PATCH** /capture_sessions | UpdateCaptureSessions
 *DefaultApi* | [**UpdateGroups**](docs/DefaultApi.md#updategroups) | **PATCH** /groups | UpdateGroups
@@ -195,6 +196,9 @@ Class | Method | HTTP request | Description
  - [Model.CaptureSessionsExpanded](docs/CaptureSessionsExpanded.md)
  - [Model.CreateGraphRequest](docs/CreateGraphRequest.md)
  - [Model.CreateGraphResponse](docs/CreateGraphResponse.md)
+ - [Model.DeleteCaptureSession404Response](docs/DeleteCaptureSession404Response.md)
+ - [Model.DeleteCaptureSession409Response](docs/DeleteCaptureSession409Response.md)
+ - [Model.DeleteReconstruction409Response](docs/DeleteReconstruction409Response.md)
  - [Model.DeviceType](docs/DeviceType.md)
  - [Model.ExpandedCaptureSession](docs/ExpandedCaptureSession.md)
  - [Model.ExpandedReconstruction](docs/ExpandedReconstruction.md)
@@ -229,6 +233,7 @@ Class | Method | HTTP request | Description
  - [Model.ReconstructionCreateWithOptions](docs/ReconstructionCreateWithOptions.md)
  - [Model.ReconstructionMetrics](docs/ReconstructionMetrics.md)
  - [Model.ReconstructionOptions](docs/ReconstructionOptions.md)
+ - [Model.ReconstructionPhase](docs/ReconstructionPhase.md)
  - [Model.ReconstructionReadWithQueue](docs/ReconstructionReadWithQueue.md)
  - [Model.ReconstructionStatus](docs/ReconstructionStatus.md)
  - [Model.RigCameraConfig](docs/RigCameraConfig.md)

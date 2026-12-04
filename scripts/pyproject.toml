@@ -4,7 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
     "bashrun>=0.8.2.dev91",
-    "boatyard>=0.9.12",
+    "boatyard @ git+https://github.com/outernet-foundation/boatyard.git@7e07940d3c168acf5b18d179a50f8997bf1aa64e",
     "openapi-client-codegen>=0.3.4",
     "python-devkit>=0.3.2.dev73",
     "placeframe-core",
@@ -31,6 +31,9 @@ DEP002 = ["datamodel-code-generator", "psycopg", "openapi-client-codegen", "pyth
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.metadata]
+allow-direct-references = true
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/scripts"]
 
@@ -50,3 +53,4 @@ migrate = "scripts.migrate:app"
 gpu-policy = "scripts.gpu_policy:app"
 generate-clients = "openapi_client_codegen.cli:app"
 generate-datamodels = "scripts.generate_datamodels:main"
+strip-source = "scripts.strip_source:app"

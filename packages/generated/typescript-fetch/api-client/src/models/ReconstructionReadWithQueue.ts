@@ -20,6 +20,13 @@ import {
     ReconstructionStatusToJSON,
     ReconstructionStatusToJSONTyped,
 } from './ReconstructionStatus';
+import type { ReconstructionPhase } from './ReconstructionPhase';
+import {
+    ReconstructionPhaseFromJSON,
+    ReconstructionPhaseFromJSONTyped,
+    ReconstructionPhaseToJSON,
+    ReconstructionPhaseToJSONTyped,
+} from './ReconstructionPhase';
 
 /**
  * 
@@ -41,6 +48,12 @@ export interface ReconstructionReadWithQueue {
     updatedAt: Date;
     /**
      * 
+     * @type {string}
+     * @memberof ReconstructionReadWithQueue
+     */
+    captureSessionId: string;
+    /**
+     * 
      * @type {ReconstructionStatus}
      * @memberof ReconstructionReadWithQueue
      */
@@ -50,7 +63,13 @@ export interface ReconstructionReadWithQueue {
      * @type {number}
      * @memberof ReconstructionReadWithQueue
      */
-    requeueCount: number;
+    errorCount: number;
+    /**
+     * 
+     * @type {number}
+     * @memberof ReconstructionReadWithQueue
+     */
+    leaseAttempt: number;
     /**
      * 
      * @type {{ [key: string]: any; }}
@@ -71,10 +90,10 @@ export interface ReconstructionReadWithQueue {
     id: string;
     /**
      * 
-     * @type {string}
+     * @type {ReconstructionPhase}
      * @memberof ReconstructionReadWithQueue
      */
-    captureSessionId?: string | null;
+    phase?: ReconstructionPhase;
     /**
      * 
      * @type {string}
@@ -100,6 +119,12 @@ export interface ReconstructionReadWithQueue {
      */
     progressAttempt?: number | null;
     /**
+     * datetime with the constraint that the value must have timezone info
+     * @type {Date}
+     * @memberof ReconstructionReadWithQueue
+     */
+    leaseHeartbeatAt?: Date | null;
+    /**
      * 
      * @type {number}
      * @memberof ReconstructionReadWithQueue
@@ -121,8 +146,10 @@ export interface ReconstructionReadWithQueue {
 export function instanceOfReconstructionReadWithQueue(value: object): value is ReconstructionReadWithQueue {
     if (!('createdAt' in value) || value['createdAt'] === undefined) return false;
     if (!('updatedAt' in value) || value['updatedAt'] === undefined) return false;
+    if (!('captureSessionId' in value) || value['captureSessionId'] === undefined) return false;
     if (!('status' in value) || value['status'] === undefined) return false;
-    if (!('requeueCount' in value) || value['requeueCount'] === undefined) return false;
+    if (!('errorCount' in value) || value['errorCount'] === undefined) return false;
+    if (!('leaseAttempt' in value) || value['leaseAttempt'] === undefined) return false;
     if (!('manifest' in value) || value['manifest'] === undefined) return false;
     if (!('manifestVersion' in value) || value['manifestVersion'] === undefined) return false;
     if (!('id' in value) || value['id'] === undefined) return false;
@@ -141,16 +168,19 @@ export function ReconstructionReadWithQueueFromJSONTyped(json: any, ignoreDiscri
         
         'createdAt': (new Date(json['created_at'])),
         'updatedAt': (new Date(json['updated_at'])),
+        'captureSessionId': json['capture_session_id'],
         'status': ReconstructionStatusFromJSON(json['status']),
-        'requeueCount': json['requeue_count'],
+        'errorCount': json['error_count'],
+        'leaseAttempt': json['lease_attempt'],
         'manifest': json['manifest'],
         'manifestVersion': json['manifest_version'],
         'id': json['id'],
-        'captureSessionId': json['capture_session_id'] == null ? undefined : json['capture_session_id'],
+        'phase': json['phase'] == null ? undefined : ReconstructionPhaseFromJSON(json['phase']),
         'error': json['error'] == null ? undefined : json['error'],
         'progressCurrent': json['progress_current'] == null ? undefined : json['progress_current'],
         'progressTotal': json['progress_total'] == null ? undefined : json['progress_total'],
         'progressAttempt': json['progress_attempt'] == null ? undefined : json['progress_attempt'],
+        'leaseHeartbeatAt': json['lease_heartbeat_at'] == null ? undefined : (new Date(json['lease_heartbeat_at'])),
         'queuePosition': json['queue_position'] == null ? undefined : json['queue_position'],
         'queueDepth': json['queue_depth'] == null ? undefined : json['queue_depth'],
     };
@@ -169,16 +199,19 @@ export function ReconstructionReadWithQueueToJSONTyped(value?: ReconstructionRea
         
         'created_at': value['createdAt'].toISOString(),
         'updated_at': value['updatedAt'].toISOString(),
+        'capture_session_id': value['captureSessionId'],
         'status': ReconstructionStatusToJSON(value['status']),
-        'requeue_count': value['requeueCount'],
+        'error_count': value['errorCount'],
+        'lease_attempt': value['leaseAttempt'],
         'manifest': value['manifest'],
         'manifest_version': value['manifestVersion'],
         'id': value['id'],
-        'capture_session_id': value['captureSessionId'],
+        'phase': ReconstructionPhaseToJSON(value['phase']),
         'error': value['error'],
         'progress_current': value['progressCurrent'],
         'progress_total': value['progressTotal'],
         'progress_attempt': value['progressAttempt'],
+        'lease_heartbeat_at': value['leaseHeartbeatAt'] == null ? value['leaseHeartbeatAt'] : value['leaseHeartbeatAt'].toISOString(),
         'queue_position': value['queuePosition'],
         'queue_depth': value['queueDepth'],
     };

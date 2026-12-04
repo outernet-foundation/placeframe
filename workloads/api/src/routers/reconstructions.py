@@ -40,7 +40,7 @@ from datamodels.public_tables import (
     Reconstruction,
     ReconstructionStatus,
 )
-from litestar import Request, Router, delete, get, post, put
+from litestar import Request, Router, delete, get, post
 from litestar.datastructures import UploadFile
 from litestar.di import Provide
 from litestar.enums import RequestEncodingType
@@ -65,8 +65,15 @@ logger = getLogger(__name__)
 TAR_VERSION = 1
 METADATA_MEMBER = "metadata.json"
 DATABASE_ARTIFACT = "database.db"
+SHARD_ARTIFACT_PREFIX = "shards/"
 TAR_BLOCK = 512
 ARTIFACT_CHUNK = 1024 * 1024
+TERMINAL_STATUSES = (ReconstructionStatus.SUCCEEDED, ReconstructionStatus.FAILED)
+RESUME_ENTRY_STATUSES = (ReconstructionStatus.QUEUED, ReconstructionStatus.PAUSED, ReconstructionStatus.FAILED)
+
+
+class ReconstructionDeleteRefusedException(HTTPException):
+    status_code = HTTP_409_CONFLICT
 
 
 s3_client = create_s3_client(
@@ -168,7 +175,15 @@ async def create_reconstruction(
     return to_reconstruction_with_queue(*result.one())
 
 
-@delete("/{id:uuid}")
+@delete(
+    "/{id:uuid}",
+    raises=[ReconstructionDeleteRefusedException, NotFoundException],
+    description=(
+        "Delete the reconstruction and its artifact prefix. Deleting a row mid-flight is allowed: "
+        "the prefix cascade discards any checkpointed work, and a still-running worker learns of "
+        "the deletion as a 404 on its next write and stops."
+    ),
+)
 async def delete_reconstruction(session: AsyncSession, id: UUID) -> None:
     row = await session.get(Reconstruction, id)
 
@@ -179,7 +194,9 @@ async def delete_reconstruction(session: AsyncSession, id: UUID) -> None:
     localization_map = result.scalar_one_or_none()
 
     if localization_map:
-        raise NotFoundException(f"Reconstruction with id {id} has an associated localization map and cannot be deleted")
+        raise ReconstructionDeleteRefusedException(
+            detail=f"Reconstruction with id {id} has an associated localization map and cannot be deleted"
+        )
 
     # Delete S3 objects before the row so a synchronous failure leaves a recoverable state.
     # The row id is the only handle to find these objects in S3.
@@ -270,24 +287,54 @@ async def get_reconstruction_localization_map(session: AsyncSession, id: UUID) -
     return localization_map
 
 
-@put("/{id:uuid}/retry")
-async def retry_reconstruction(session: AsyncSession, id: UUID) -> ReconstructionReadWithQueue:
+@post("/{id:uuid}/pause")
+async def pause_reconstruction(session: AsyncSession, id: UUID) -> ReconstructionReadWithQueue:
     row = await session.get(Reconstruction, id)
 
     if not row:
         raise NotFoundException(f"Reconstruction with id {id} not found")
 
-    if row.status not in (ReconstructionStatus.FAILED, ReconstructionStatus.CANCELLED):
+    if row.status in TERMINAL_STATUSES:
         raise HTTPException(
             status_code=HTTP_409_CONFLICT,
-            detail=f"Reconstruction with id {id} is in state {row.status.value} and cannot be retried",
+            detail=f"Reconstruction with id {id} is in state {row.status.value} and cannot be paused",
         )
 
-    row.status = ReconstructionStatus.QUEUED
-    row.error = None
-    row.progress_current = None
-    row.progress_total = None
-    row.progress_attempt = None
+    # Pause the row by moving only the status, so history and progress survive the pause
+    row.status = ReconstructionStatus.PAUSED
+
+    await session.flush()
+
+    result = await session.execute(select_reconstructions_with_queue().where(Reconstruction.id == row.id))
+    return to_reconstruction_with_queue(*result.one())
+
+
+@post("/{id:uuid}/resume")
+async def resume_reconstruction(session: AsyncSession, id: UUID) -> ReconstructionReadWithQueue:
+    row = await session.get(Reconstruction, id)
+
+    if not row:
+        raise NotFoundException(f"Reconstruction with id {id} not found")
+
+    if row.status == ReconstructionStatus.SUCCEEDED:
+        raise HTTPException(
+            status_code=HTTP_409_CONFLICT,
+            detail=f"Reconstruction with id {id} is in state {row.status.value} and cannot be resumed. "
+            "A finished job is not resumed, so build a new row",
+        )
+
+    if row.status not in RESUME_ENTRY_STATUSES:
+        raise HTTPException(
+            status_code=HTTP_409_CONFLICT,
+            detail=f"Reconstruction with id {id} is in state {row.status.value} and cannot be resumed",
+        )
+
+    if row.status != ReconstructionStatus.QUEUED:
+        # Reset the error budget but never the lease attempt (the lease's monotonic identity) or the
+        # display state (phase and progress), so a resume reads as a continuation rather than a restart
+        row.status = ReconstructionStatus.QUEUED
+        row.error_count = 0
+        row.error = None
 
     await session.flush()
 
@@ -465,18 +512,15 @@ async def import_reconstruction_tar(
 
     # Refuse a missing capture unless the caller allows a standalone import, because a
     # reconstruction imported before its capture lands on a stand-in while the counts look right
-    capture_session_id = reconstruction.capture_session_id
-    capture_session_row = (
-        await session.get(CaptureSession, capture_session_id) if capture_session_id is not None else None
-    )
+    capture_session_row = await session.get(CaptureSession, reconstruction.capture_session_id)
     if capture_session_row is None and not allow_missing_capture_session:
-        named = (
-            "names no capture session"
-            if capture_session_id is None
-            else f"names capture session {capture_session_id}, which is not on this backend"
+        raise HTTPException(
+            status_code=HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                f"Tar names capture session {reconstruction.capture_session_id}, which is not on this backend,"
+                " so import the capture first or pass allow_missing_capture_session=true to import standalone"
+            ),
         )
-        remedy = "so import the capture first or pass allow_missing_capture_session=true to import standalone"
-        raise HTTPException(status_code=HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Tar {named}, {remedy}")
 
     # Upload before insert: a row pointing at missing artifacts looks healthy but breaks the localizer,
     # while orphaned artifacts under a known id are recoverable.
@@ -503,9 +547,10 @@ async def import_reconstruction_tar(
             session.add(capture_session_row)
             await session.flush()
 
-        reconstruction_row = reconstruction_from_dto(ReconstructionCreate(id=reconstruction_id))
+        reconstruction_row = reconstruction_from_dto(
+            ReconstructionCreate(id=reconstruction_id, capture_session_id=capture_session_row.id)
+        )
         reconstruction_row.status = ReconstructionStatus.SUCCEEDED
-        reconstruction_row.capture_session_id = capture_session_row.id
         reconstruction_row.manifest = reconstruction.manifest
         reconstruction_row.manifest_version = reconstruction.manifest_version
         session.add(reconstruction_row)
@@ -549,7 +594,7 @@ def iter_reconstruction_tar(reconstruction_id: UUID, metadata_bytes: bytes) -> I
 
     for key, size in storage.list_objects(settings.reconstructions_bucket, prefix):
         relative = key[len(prefix) :]
-        if not relative or relative == DATABASE_ARTIFACT:
+        if not relative or relative == DATABASE_ARTIFACT or relative.startswith(SHARD_ARTIFACT_PREFIX):
             continue
 
         body = storage.get_object(settings.reconstructions_bucket, key)["Body"]
@@ -581,7 +626,8 @@ router = Router(
         get_reconstructions,
         get_reconstruction,
         get_reconstruction_localization_map,
-        retry_reconstruction,
+        pause_reconstruction,
+        resume_reconstruction,
         get_reconstruction_points,
         get_reconstruction_frame_poses,
         get_reconstruction_metrics,
