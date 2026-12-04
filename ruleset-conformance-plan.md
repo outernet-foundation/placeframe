@@ -71,7 +71,7 @@ Fixable-surface law: at a stop, shape and comment-form fixes apply to the lines 
 
 | # | Phase | Status | Completed |
 |---|---|---|---|
-| 0 | Stripper tool | pending | |
+| 0 | Stripper tool | done | 2026-12-03, 138a62c2 |
 | 1 | gpu-orchestrator rewrite and comments | pending | |
 | 2 | lease-server comments and form | pending | |
 | 3 | api, core, and scripts form pass | pending | |
