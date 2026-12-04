@@ -4,7 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
     "bashrun>=0.8.2.dev91",
-    "boatyard @ git+https://github.com/outernet-foundation/boatyard.git@2b4d59fecdd1a4a25617edcf428152a0217aab54",
+    "boatyard @ git+https://github.com/outernet-foundation/boatyard.git@7e07940d3c168acf5b18d179a50f8997bf1aa64e",
     "openapi-client-codegen>=0.3.4",
     "python-devkit>=0.3.2.dev73",
     "placeframe-core",

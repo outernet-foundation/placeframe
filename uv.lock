@@ -151,7 +151,7 @@ wheels = [
 [[package]]
 name = "boatyard"
 version = "0.0.0.dev0"
-source = { git = "https://github.com/outernet-foundation/boatyard.git?rev=2b4d59fecdd1a4a25617edcf428152a0217aab54#2b4d59fecdd1a4a25617edcf428152a0217aab54" }
+source = { git = "https://github.com/outernet-foundation/boatyard.git?rev=7e07940d3c168acf5b18d179a50f8997bf1aa64e#7e07940d3c168acf5b18d179a50f8997bf1aa64e" }
 dependencies = [
     { name = "bashrun" },
     { name = "build-artifact-registry" },
@@ -3145,7 +3145,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "bashrun", specifier = ">=0.8.2.dev91" },
-    { name = "boatyard", git = "https://github.com/outernet-foundation/boatyard.git?rev=2b4d59fecdd1a4a25617edcf428152a0217aab54" },
+    { name = "boatyard", git = "https://github.com/outernet-foundation/boatyard.git?rev=7e07940d3c168acf5b18d179a50f8997bf1aa64e" },
     { name = "datamodel-code-generator", specifier = ">=0.33.0" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "numpy", specifier = ">=2.1" },
