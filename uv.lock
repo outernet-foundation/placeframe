@@ -114,11 +114,11 @@ wheels = [
 
 [[package]]
 name = "bashrun"
-version = "0.8.2.dev91"
+version = "0.8.2"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/49/19/df4f9ffb6f7454c1e43525c0b993436efa0777fb084cae17cfb91d991ab7/bashrun-0.8.2.dev91.tar.gz", hash = "sha256:cbba894bc7215e5ad1f24b384e0aa26e5b690d3a4273ab01c59adfbb8b607b2c", size = 31212, upload-time = "2026-10-19T22:31:30.923Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4f/2a/6768fc87dc5112704819c73a39a6c3eedf4905f606938d825102457b0fb5/bashrun-0.8.2.tar.gz", hash = "sha256:7a57236465937245d474f9c8d0efa5529304a63d3c54130be7a236f43ae466f4", size = 31184, upload-time = "2026-11-30T23:33:48.252Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d1/99/ebda9db0cf5036ef5fec49dab4828450d1791d1a48d0b964a1e5b4c7ba3f/bashrun-0.8.2.dev91-py3-none-any.whl", hash = "sha256:681d1aa23342b0fdc9c4f75979ff4569dadc242b9f7e7ce8c212278db64a1ad3", size = 7866, upload-time = "2026-10-19T22:31:30.024Z" },
+    { url = "https://files.pythonhosted.org/packages/c3/9e/0b927fa358c5e9825b381ea18f23e5b1456f3c03fd0d286dd2cbff39d915/bashrun-0.8.2-py3-none-any.whl", hash = "sha256:8141b819967c0d8a0ba440b58c950ed02fa9daef782c451d0193a9d737d83448", size = 7675, upload-time = "2026-11-30T23:33:47.416Z" },
 ]
 
 [[package]]
@@ -150,7 +150,7 @@ wheels = [
 
 [[package]]
 name = "boatyard"
-version = "0.9.12"
+version = "0.10.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bashrun" },
@@ -160,9 +160,9 @@ dependencies = [
     { name = "pyyaml" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/92/2c/dcead76abf4d24d7856cf57c9e31a8707d38281ac8b34e92880e0101e2f5/boatyard-0.9.12.tar.gz", hash = "sha256:140ef45418758f4ea5178b8cedc21c12002b4956fedc175becf669538cde4c12", size = 190182, upload-time = "2026-11-23T02:05:25.273Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/50/13/6794aabb916d7d5b9f50a13fa94b96f7d9501616c6bb67160e3f03c48cc3/boatyard-0.10.0.tar.gz", hash = "sha256:b470d63251650ed3793e98c8151275a8af39d24cb933afae5d942120c2e33abd", size = 192865, upload-time = "2026-12-07T00:04:01.688Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3d/1c/ae79e4a6d044adf444f0c12408d6ccb2fd806bf8ab789729661df4a7a33b/boatyard-0.9.12-py3-none-any.whl", hash = "sha256:4d787b6a5749d370a014497b6fce1ecb0eb3f5c7854ad4620248a1f52b22df9f", size = 86105, upload-time = "2026-11-23T02:05:24.321Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/c7/69348cf49980c91ce7ccc3e1de9cd29bd1544c26547dfe520554bb4fc443/boatyard-0.10.0-py3-none-any.whl", hash = "sha256:5c66fa4955dbbe428f79bb941ad7a52d97e758a361126c8ad4a426efb2fc902e", size = 87875, upload-time = "2026-12-07T00:04:00.314Z" },
 ]
 
 [[package]]
@@ -3151,7 +3151,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "bashrun", specifier = ">=0.8.2.dev91" },
-    { name = "boatyard", specifier = ">=0.9.12" },
+    { name = "boatyard", specifier = ">=0.10.0" },
     { name = "datamodel-code-generator", specifier = ">=0.33.0" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "numpy", specifier = ">=2.1" },

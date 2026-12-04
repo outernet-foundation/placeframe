@@ -5,6 +5,8 @@ metadata:
     boatyard/gpu: "true"
     # Hold this container out of boatyard up and let the gpu-orchestrator start it
     boatyard/autostart: "false"
+    # Compose instance pool interpolated from values at up; no default — compose refuses when unset; k8s consumes nothing
+    boatyard/replicas: "${GPU_SLOTS:?GPU_SLOTS must be set in boatyard.values.yaml}"
     boatyard/probe-adapter: python-urllib
 boatyard:
   dockerfile:
