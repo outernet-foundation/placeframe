@@ -37,13 +37,13 @@ def lightglue_match(
     sizes: dict[str, tuple[int, int]],
     batch_size: int,
     device: str,
-    on_progress: Callable[[int], None] | None = None,
+    on_batch: Callable[[int], None],
 ) -> MatchIndices:
     keypoints_tensors = Keypoints({name: from_numpy(kp).to(device) for name, kp in keypoints.items()})
     descriptors_tensors = Descriptors({name: from_numpy(desc).to(device) for name, desc in descriptors.items()})
 
     return lightglue_match_tensors(
-        lightglue, pairs, keypoints_tensors, descriptors_tensors, sizes, batch_size, device, on_progress
+        lightglue, pairs, keypoints_tensors, descriptors_tensors, sizes, batch_size, device, on_batch
     )
 
 
@@ -55,10 +55,13 @@ def lightglue_match_tensors(
     sizes: dict[str, tuple[int, int]],
     batch_size: int,
     device: str,
-    on_progress: Callable[[int], None] | None = None,
+    on_batch: Callable[[int], None],
 ) -> MatchIndices:
     num_batches = (len(pairs) + batch_size - 1) // batch_size
     match_indices: MatchIndices = {}
+
+    # Batch-callback contract: exceptions raised by the callable propagate
+    # unchanged — that is the cancellation channel; the parameter is policy-free.
     for batch_start in range(0, len(pairs), batch_size):
         logger.info("Matching features: batch %d of %d", batch_start // batch_size + 1, num_batches)
         batch_pairs = pairs[batch_start : batch_start + batch_size]
@@ -87,7 +90,6 @@ def lightglue_match_tensors(
             mask: ndarray[tuple[int], dtype[bool_]] = batch_matches >= 0
             match_indices[(image_a, image_b)] = (nonzero(mask)[0], compress(mask, batch_matches))
 
-        if on_progress is not None:
-            on_progress(batch_start + len(batch_pairs))
+        on_batch(batch_start + len(batch_pairs))
 
     return match_indices

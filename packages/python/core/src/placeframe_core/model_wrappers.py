@@ -48,9 +48,9 @@ def make_local_feature_matcher_for_tensors(model: Any, device: str):
         descriptors: Descriptors,
         sizes: dict[str, tuple[int, int]],
         batch_size: int,
-        on_progress: Callable[[int], None] | None = None,
+        on_batch: Callable[[int], None],
     ) -> MatchIndices:
-        return lightglue_match_tensors(model, pairs, keypoints, descriptors, sizes, batch_size, device, on_progress)
+        return lightglue_match_tensors(model, pairs, keypoints, descriptors, sizes, batch_size, device, on_batch)
 
     return match
 
@@ -62,8 +62,8 @@ def make_local_feature_matcher_for_arrays(model: Any, device: str):
         descriptors: DescriptorsArrays,
         sizes: dict[str, tuple[int, int]],
         batch_size: int,
-        on_progress: Callable[[int], None] | None = None,
+        on_batch: Callable[[int], None],
     ) -> MatchIndices:
-        return lightglue_match(model, pairs, keypoints, descriptors, sizes, batch_size, device, on_progress)
+        return lightglue_match(model, pairs, keypoints, descriptors, sizes, batch_size, device, on_batch)
 
     return match

@@ -48,7 +48,7 @@ LOCALIZER_RANDOM_SEED = 0
 global_descriptor_extractor: Callable[[Tensor], TT[RetrievalDim]]
 local_feature_extractor: Callable[[Tensor], LocalFeatureOutput]
 local_feature_matcher: Callable[
-    [list[tuple[str, str]], Keypoints, Descriptors, dict[str, tuple[int, int]], int],
+    [list[tuple[str, str]], Keypoints, Descriptors, dict[str, tuple[int, int]], int, Callable[[int], None]],
     MatchIndices,
 ]
 
@@ -144,10 +144,12 @@ def localize_image_against_reconstruction(
     timings["matching_setup"] = perf_counter() - t
 
     t = perf_counter()
-    # Match features between query and database images
+    # Match features between query and database images — a no-op batch callback: the
+    # single batch holds every pair, so there is no per-batch progress to report and no
+    # cancellation channel to poll
     pairs = [(str(image_id), "query") for image_id in matched_image_ids]
 
-    match_indices = local_feature_matcher(pairs, keypoints, descriptors, sizes, len(pairs))
+    match_indices = local_feature_matcher(pairs, keypoints, descriptors, sizes, len(pairs), lambda _: None)
     _gpu_sync()
     timings["matching"] = perf_counter() - t
 
