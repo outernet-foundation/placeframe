@@ -21,7 +21,9 @@ from lease_server.routers.leases import (
     succeed_lease,
     update_progress,
 )
-from litestar.exceptions import NotFoundException
+from lease_server.routers.reconstructions import pause_reconstruction, resume_reconstruction
+from litestar.exceptions import HTTPException, NotFoundException
+from litestar.status_codes import HTTP_409_CONFLICT
 from placeframe_core.reconstruction_manifest import MANIFEST_VERSION
 from placeframe_core.reconstruction_metrics import ReconstructionMetrics
 from sqlalchemy import Update
@@ -139,7 +141,12 @@ async def _progress_write(session: StubSession, echoed_attempt: int) -> None:
     await update_progress.fn(
         session=session,
         id=RECONSTRUCTION_ID,
-        data=ProgressUpdate(phase=WORKING_PHASE, progress_current=1, progress_total=2, lease_attempt=echoed_attempt),
+        data=ProgressUpdate(
+            phase=WORKING_PHASE,
+            progress_current=1,
+            progress_total=2,
+            lease_attempt=echoed_attempt,
+        ),
     )
 
 
@@ -414,3 +421,137 @@ async def test_reaper_at_cap_fails_preserving_the_last_error(reaper: StubReaperS
     assert "'failed'" in rendered
     assert "coalesce(public.reconstructions.error, 'lease timed out')" in rendered
     assert "error_count + 1" not in rendered
+
+
+PAUSE_ENTRY_STATUSES = (ReconstructionStatus.QUEUED, ReconstructionStatus.WORKING, ReconstructionStatus.PAUSED)
+RESUME_RESET_STATUSES = (ReconstructionStatus.PAUSED, ReconstructionStatus.FAILED)
+
+TransitionCallable = Callable[[StubSession], Awaitable[None]]
+
+
+async def _pause_transition(session: StubSession) -> None:
+    await pause_reconstruction.fn(session=session, id=RECONSTRUCTION_ID)
+
+
+async def _resume_transition(session: StubSession) -> None:
+    await resume_reconstruction.fn(session=session, id=RECONSTRUCTION_ID)
+
+
+TRANSITION_ROUTES: list[tuple[str, TransitionCallable]] = [
+    ("pause", _pause_transition),
+    ("resume", _resume_transition),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", PAUSE_ENTRY_STATUSES)
+async def test_pause_moves_only_the_status(status: ReconstructionStatus) -> None:
+    row = StubRow(status, error_count=2, error="left over from an error report", phase=WORKING_PHASE)
+    session = StubSession(row=row)
+
+    await pause_reconstruction.fn(session=session, id=RECONSTRUCTION_ID)
+
+    assert row.status == ReconstructionStatus.PAUSED
+    assert row.lease_attempt == GRANTED_ATTEMPT
+    assert row.error_count == 2
+    assert row.error == "left over from an error report"
+    assert row.phase == WORKING_PHASE
+    assert row.progress_current == 11
+    assert row.progress_total == 22
+    assert row.progress_attempt == 33
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [ReconstructionStatus.SUCCEEDED, ReconstructionStatus.FAILED])
+async def test_pause_on_terminal_row_is_refused_with_the_exact_detail(status: ReconstructionStatus) -> None:
+    row = StubRow(status, phase=WORKING_PHASE)
+    session = StubSession(row=row)
+
+    with pytest.raises(HTTPException) as refusal:
+        await pause_reconstruction.fn(session=session, id=RECONSTRUCTION_ID)
+
+    assert refusal.value.status_code == HTTP_409_CONFLICT
+    assert refusal.value.detail == (
+        f"Reconstruction with id {RECONSTRUCTION_ID} is in state {status.value} and cannot be paused"
+    )
+    assert row.status == status
+    assert row.phase == WORKING_PHASE
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("name", "transition"), TRANSITION_ROUTES)
+async def test_transition_missing_row_is_not_found(name: str, transition: TransitionCallable) -> None:
+    session = StubSession(row=None)
+
+    with pytest.raises(NotFoundException) as missing:
+        await transition(session)
+
+    assert missing.value.detail == f"Reconstruction with id {RECONSTRUCTION_ID} not found"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", RESUME_RESET_STATUSES)
+async def test_resume_requeues_with_the_budget_reset(status: ReconstructionStatus) -> None:
+    row = StubRow(status, error_count=3, error="boom", phase=WORKING_PHASE)
+    session = StubSession(row=row)
+
+    await resume_reconstruction.fn(session=session, id=RECONSTRUCTION_ID)
+
+    assert row.status == ReconstructionStatus.QUEUED
+    assert row.error_count == 0
+    assert row.error is None
+    assert row.lease_attempt == GRANTED_ATTEMPT
+    assert row.phase == WORKING_PHASE
+    assert row.progress_current == 11
+    assert row.progress_total == 22
+    assert row.progress_attempt == 33
+
+
+@pytest.mark.asyncio
+async def test_resume_on_queued_row_is_a_no_op() -> None:
+    row = StubRow(ReconstructionStatus.QUEUED, error_count=2, error="lease timed out", phase=WORKING_PHASE)
+    session = StubSession(row=row)
+
+    await resume_reconstruction.fn(session=session, id=RECONSTRUCTION_ID)
+
+    assert row.status == ReconstructionStatus.QUEUED
+    assert row.error_count == 2
+    assert row.error == "lease timed out"
+    assert row.lease_attempt == GRANTED_ATTEMPT
+    assert row.phase == WORKING_PHASE
+    assert row.progress_current == 11
+    assert row.progress_total == 22
+    assert row.progress_attempt == 33
+
+
+@pytest.mark.asyncio
+async def test_resume_on_succeeded_row_is_refused_with_the_finished_job_reason() -> None:
+    row = StubRow(ReconstructionStatus.SUCCEEDED, phase=WORKING_PHASE)
+    session = StubSession(row=row)
+
+    with pytest.raises(HTTPException) as refusal:
+        await resume_reconstruction.fn(session=session, id=RECONSTRUCTION_ID)
+
+    assert refusal.value.status_code == HTTP_409_CONFLICT
+    assert refusal.value.detail == (
+        f"Reconstruction with id {RECONSTRUCTION_ID} is in state succeeded and cannot be resumed. "
+        "A finished job is not resumed, so build a new row"
+    )
+    assert row.status == ReconstructionStatus.SUCCEEDED
+    assert row.phase == WORKING_PHASE
+
+
+@pytest.mark.asyncio
+async def test_resume_on_working_row_is_refused() -> None:
+    row = StubRow(ReconstructionStatus.WORKING, phase=WORKING_PHASE)
+    session = StubSession(row=row)
+
+    with pytest.raises(HTTPException) as refusal:
+        await resume_reconstruction.fn(session=session, id=RECONSTRUCTION_ID)
+
+    assert refusal.value.status_code == HTTP_409_CONFLICT
+    assert refusal.value.detail == (
+        f"Reconstruction with id {RECONSTRUCTION_ID} is in state working and cannot be resumed"
+    )
+    assert row.status == ReconstructionStatus.WORKING
+    assert row.phase == WORKING_PHASE

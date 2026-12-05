@@ -13,7 +13,8 @@ CREATE TYPE reconstruction_phase AS ENUM (
   'training_product_quantizer',
   'matching_features',
   'verifying_geometry',
-  'reconstructing'
+  'reconstructing',
+  'resuming'
 );
 
 CREATE TABLE reconstructions(

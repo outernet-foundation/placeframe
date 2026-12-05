@@ -9,7 +9,7 @@ from placeframe_core.reconstruction_manifest import MANIFEST_VERSION, Manifest
 from placeframe_core.reconstruction_metrics import ReconstructionMetrics
 from placeframe_core.reconstruction_options import ReconstructionOptions
 from datamodels.public_tables import Reconstruction, ReconstructionPhase, ReconstructionStatus
-from litestar import Request, Response, Router, get, post
+from litestar import Request, Response, Router, post
 from litestar.datastructures import State
 from litestar.di import Provide
 from litestar.exceptions import HTTPException, NotFoundException
@@ -29,8 +29,6 @@ MAX_ERROR_ATTEMPTS = 5
 TERMINAL_STATUSES = (ReconstructionStatus.SUCCEEDED, ReconstructionStatus.FAILED)
 NON_WORKING_STATUSES = (ReconstructionStatus.QUEUED, ReconstructionStatus.PAUSED, *TERMINAL_STATUSES)
 RefusalReason = Literal["superseded", "paused"]
-# The statuses in_flight excludes, the same set the stale-lease reaper filters on
-NON_ACTIVE_STATUSES = (*TERMINAL_STATUSES, ReconstructionStatus.QUEUED, ReconstructionStatus.PAUSED)
 
 
 class LeaseRefusal(BaseModel):
@@ -79,12 +77,6 @@ class ErrorRequest(BaseModel):
 
 class PreemptRequest(BaseModel):
     lease_attempt: int
-
-
-class QueueState(BaseModel):
-    queued: int
-    in_flight: int
-    paused: int
 
 
 REFUSAL_RESPONSE = ResponseSpec(
@@ -286,26 +278,6 @@ async def preempt_lease(session: AsyncSession, id: UUID, data: PreemptRequest) -
     await session.commit()
 
 
-@get("")
-async def get_queue_state(session: AsyncSession) -> QueueState:
-    queued = (
-        await session.execute(
-            select(func.count()).select_from(Reconstruction).where(Reconstruction.status == ReconstructionStatus.QUEUED)
-        )
-    ).scalar_one()
-    in_flight = (
-        await session.execute(
-            select(func.count()).select_from(Reconstruction).where(~Reconstruction.status.in_(NON_ACTIVE_STATUSES))
-        )
-    ).scalar_one()
-    paused = (
-        await session.execute(
-            select(func.count()).select_from(Reconstruction).where(Reconstruction.status == ReconstructionStatus.PAUSED)
-        )
-    ).scalar_one()
-    return QueueState(queued=queued, in_flight=in_flight, paused=paused)
-
-
 async def _fenced_row(session: AsyncSession, id: UUID, echoed_attempt: int) -> Reconstruction:
     # Load the row and answer 404 when it is missing
     row = await session.get(Reconstruction, id)
@@ -339,11 +311,4 @@ router = Router(
     dependencies={"session": Provide(get_session)},
     route_handlers=[request_lease, update_progress, succeed_lease, fail_lease, error_lease, preempt_lease],
     exception_handlers={LeaseRefusalException: render_lease_refusal},
-)
-
-queue_state_router = Router(
-    path="/queue-state",
-    tags=["QueueState"],
-    dependencies={"session": Provide(get_session)},
-    route_handlers=[get_queue_state],
 )
