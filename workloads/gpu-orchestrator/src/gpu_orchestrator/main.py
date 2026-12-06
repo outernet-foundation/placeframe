@@ -9,7 +9,6 @@ from litestar.exceptions import HTTPException
 from litestar.openapi.config import OpenAPIConfig
 from litestar.openapi.spec import Server
 from placeframe_common.litestar import create_litestar_app
-from placeframe_common.logging_config import configure_logging
 from placeframe_lease_server_client import ApiClient, Configuration, DefaultApi
 from pydantic import BaseModel
 
@@ -34,8 +33,6 @@ from .settings import (
     PROVISION_FLOOR,
     Settings,
 )
-
-configure_logging("gpu-orchestrator")
 
 logger = getLogger(__name__)
 
@@ -226,5 +223,7 @@ def require_managed_pair(client: DockerClient, project: str) -> None:
             raise ValueError(f"no {service_name} container in compose project {project}, run boatyard up")
 
 
-app = create_litestar_app([get_localizer_address, get_state, patch_policy], openapi_config, logging_config=None)
+app = create_litestar_app(
+    [get_localizer_address, get_state, patch_policy], openapi_config, service_name="gpu-orchestrator"
+)
 app.on_startup.append(bootstrap)

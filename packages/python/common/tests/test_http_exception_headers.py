@@ -19,7 +19,7 @@ def masked() -> None:
 
 def make_client() -> TestClient[Litestar]:
     application = create_litestar_app(
-        [unavailable, masked], OpenAPIConfig("placeframe-common test", "0.1.0"), logging_config=None
+        [unavailable, masked], OpenAPIConfig("placeframe-common test", "0.1.0"), service_name="placeframe-common"
     )
     return TestClient(app=application)
 

@@ -1,16 +1,16 @@
 from logging import getLogger
 from typing import Any, Sequence, cast
 
+from placeframe_common.logging_config import configure_logging
 from litestar import Litestar, Request, Response, get
 from litestar.exceptions import HTTPException, ValidationException
 from litestar.handlers import HTTPRouteHandler
-from litestar.logging import BaseLoggingConfig
 from litestar.openapi.config import OpenAPIConfig
 from litestar.openapi.spec import Schema
 from litestar.openapi.spec.enums import OpenAPIFormat, OpenAPIType
 from litestar.plugins import OpenAPISchemaPlugin
 from litestar.response import Redirect
-from litestar.types import ControllerRouterHandler, Method, Middleware, Empty, EmptyType
+from litestar.types import ControllerRouterHandler, Method, Middleware
 from litestar.types.internal_types import PathParameterDefinition
 from litestar.typing import FieldDefinition
 
@@ -91,20 +91,19 @@ def create_litestar_app(
     route_handlers: Sequence[ControllerRouterHandler],
     openapi_config: OpenAPIConfig,
     middleware: Sequence[Middleware] | None = None,
-    # Default Empty preserves Litestar's auto-LoggingConfig behavior for callers
-    # that haven't configured logging themselves (api, localizer). Pass None to
-    # opt out — required when the caller has already called dictConfig() and
-    # would have its handlers clobbered by Litestar's default queue-based setup.
-    logging_config: BaseLoggingConfig | EmptyType | None = Empty,
+    *,
+    service_name: str,
 ) -> Litestar:
     openapi_config.operation_id_creator = use_handler_name
+    configure_logging(service_name, uvicorn_logger_handlers=True)
 
+    # Litestar's auto LoggingConfig would clobber the handlers configure_logging just installed
     return Litestar(
         [root, health_check, *route_handlers],
         openapi_config=openapi_config,
         middleware=middleware,
         request_max_body_size=1024 * 1024 * 1024,
         exception_handlers={HTTPException: log_http_exception, Exception: log_unhandled_exception},
-        logging_config=logging_config,
+        logging_config=None,
         plugins=[FloatFormatPlugin()],
     )

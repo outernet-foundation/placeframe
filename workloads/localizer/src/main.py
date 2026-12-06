@@ -10,7 +10,6 @@ from uuid import UUID
 
 from placeframe_common.boto_clients import create_s3_client
 from placeframe_common.litestar import create_litestar_app
-from placeframe_common.logging_config import configure_logging
 from placeframe_common.multipart_requests import (
     MultipartRequestModel,
     MultipartRequestOperation,
@@ -35,8 +34,6 @@ from .map import Map, load_map
 from .schemas import LoadState, Localization
 from .settings import get_settings
 
-configure_logging("localizer", uvicorn_logger_handlers=True)
-
 logger = logging.getLogger(__name__)
 
 RECONSTRUCTIONS_DIR = Path("/tmp/reconstructions")
@@ -58,15 +55,6 @@ s3_client = create_s3_client(
 
 pipeline_version: str = ""
 calibration: CalibrationArtifact | None = None
-
-if not environ.get("CODEGEN"):
-    from placeframe_core.calibration import load_global_calibration
-    from .localize import load_models
-
-    load_models()
-    pipeline_version = environ["LOCALIZER_SHA"]
-    calibration = load_global_calibration(CALIBRATION_GLOBAL_PATH, pipeline_version)
-    logger.info("Loaded global calibration (pipeline_version=%s…)", pipeline_version[:12])
 
 
 class LocalizationRequest(MultipartRequestModel):
@@ -128,5 +116,13 @@ async def get_localizer_version() -> str:
 
 openapi_config = OpenAPIConfig("Localizer", "0.1.0", servers=[Server(url="http://localhost:8000")])
 
+app = create_litestar_app([localize_image, get_localizer_version], openapi_config, service_name="localizer")
 
-app = create_litestar_app([localize_image, get_localizer_version], openapi_config, logging_config=None)
+if not environ.get("CODEGEN"):
+    from placeframe_core.calibration import load_global_calibration
+    from .localize import load_models
+
+    load_models()
+    pipeline_version = environ["LOCALIZER_SHA"]
+    calibration = load_global_calibration(CALIBRATION_GLOBAL_PATH, pipeline_version)
+    logger.info("Loaded global calibration (pipeline_version=%s…)", pipeline_version[:12])

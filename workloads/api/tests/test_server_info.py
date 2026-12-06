@@ -88,7 +88,7 @@ def _configure(monkeypatch: pytest.MonkeyPatch, keycloak: bool, managed: str) ->
 
 
 def make_client() -> TestClient[Litestar]:
-    app = create_litestar_app([server_info_router], OpenAPIConfig("Placeframe", "0.1.0"), logging_config=None)
+    app = create_litestar_app([server_info_router], OpenAPIConfig("Placeframe", "0.1.0"), service_name="api")
     return TestClient(app=app)
 
 

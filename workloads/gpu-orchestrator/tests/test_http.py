@@ -34,7 +34,7 @@ def make_test_client() -> TestClient[Litestar]:
     application = create_litestar_app(
         [get_localizer_address, get_state, patch_policy],
         OpenAPIConfig("Placeframe GPU Orchestrator", "0.1.0"),
-        logging_config=None,
+        service_name="gpu-orchestrator",
     )
     return TestClient(app=application)
 

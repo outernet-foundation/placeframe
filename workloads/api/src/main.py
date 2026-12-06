@@ -2,7 +2,6 @@ from functools import partial
 from os import environ
 
 from placeframe_common.litestar import create_litestar_app
-from placeframe_common.logging_config import configure_logging
 from litestar.openapi.config import OpenAPIConfig
 from litestar.openapi.plugins import ScalarRenderPlugin
 from litestar.openapi.spec import Components, OAuthFlow, OAuthFlows, SecurityScheme, Server
@@ -19,8 +18,6 @@ from .routers.nodes import router as nodes_router
 from .routers.reconstructions import router as reconstructions_router
 from .routers.server_info import router as server_info_router
 from .settings import get_settings
-
-configure_logging("api")
 
 EXCLUDE_FROM_AUTH = [r"^/$", r"^/health/?$", r"^/schema(?:/.*)?$", r"^/server-info/?$"]
 
@@ -106,5 +103,5 @@ app = create_litestar_app(
     ],
     openapi_config,
     middleware,
-    logging_config=None,
+    service_name="api",
 )
