@@ -82,11 +82,6 @@ class PreemptRequest(BaseModel):
 REFUSAL_RESPONSE = ResponseSpec(
     data_container=LeaseRefusal,
     generate_examples=False,
-    description=(
-        "The write was refused and changed nothing: reason `paused` means an operator paused the job, "
-        "reason `superseded` means the row is terminal or owned by a different lease attempt. "
-        "The worker abandons the job and leaves all artifacts untouched."
-    ),
 )
 
 
