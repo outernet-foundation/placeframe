@@ -10,7 +10,7 @@ from urllib.parse import urlsplit, urlunsplit
 from docker import DockerClient
 from docker.models.containers import Container
 from httpx import HTTPError
-from placeframe_lease_server_client import ApiException, DefaultApi, QueueState
+from placeframe_lease_server_client import ApiException, DefaultApi, Queue
 
 LOCALIZER = "localizer"
 RECONSTRUCTOR = "reconstructor"
@@ -43,7 +43,7 @@ class OrchestratorState:
     boot_reconstructor_provision: int
     boot_idle_window_s: int
     boot_poll_interval_s: int
-    queue_sample: QueueState
+    queue_sample: Queue
     heartbeat_at: float
     last_poll_at: float
     effective_slots: int
@@ -86,7 +86,7 @@ def make_state(
         boot_reconstructor_provision=reconstructor_provision,
         boot_idle_window_s=idle_window_s,
         boot_poll_interval_s=poll_interval_s,
-        queue_sample=QueueState(queued=0, in_flight=0, paused=0),
+        queue_sample=Queue(queued=0, in_flight=0, paused=0),
         heartbeat_at=-inf,
         last_poll_at=-inf,
         effective_slots=1,
@@ -108,11 +108,11 @@ async def run_forever(state: OrchestratorState) -> None:
             if now - state.last_poll_at >= state.poll_interval_s:
                 state.last_poll_at = now
                 try:
-                    state.queue_sample = await state.queue_api.get_queue_state(_request_timeout=QUEUE_POLL_TIMEOUT_S)
+                    state.queue_sample = await state.queue_api.get_queue(_request_timeout=QUEUE_POLL_TIMEOUT_S)
 
                 # Hold the last sample when the poll fails
                 except (ApiException, HTTPError):
-                    logger.info("queue-state poll failed, holding the last sample sample=%s", state.queue_sample)
+                    logger.info("queue poll failed, holding the last sample sample=%s", state.queue_sample)
 
             # Read the localization and reconstruction demand
             localization_demand = localization_demand_active(state)

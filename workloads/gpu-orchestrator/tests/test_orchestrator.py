@@ -17,7 +17,7 @@ from gpu_orchestrator.orchestrator import (
     run_forever,
 )
 from httpx import ConnectError
-from placeframe_lease_server_client import QueueState
+from placeframe_lease_server_client import Queue
 
 from fakes import BlockingStopContainer, FakeContainer, SleepRecorder, boot_the_loop, make_instances
 
@@ -83,7 +83,7 @@ async def test_k1_equivalence_matches_the_shipped_truth_table(
     expected_events: list[str],
 ) -> None:
     events: list[str] = []
-    orchestrator, _, _ = boot_the_loop(events, script=[QueueState(queued=queued, in_flight=in_flight, paused=0)])
+    orchestrator, _, _ = boot_the_loop(events, script=[Queue(queued=queued, in_flight=in_flight, paused=0)])
     if heartbeat:
         simulate_heartbeat(orchestrator)
 
@@ -119,7 +119,7 @@ async def test_k2_decision_cells(
         "reconstructor": make_instances("reconstructor", "exited", events, 2),
     }
     orchestrator, _, _ = boot_the_loop(
-        events, script=[QueueState(queued=queued, in_flight=0, paused=0)], containers=containers, gpu_slots=2
+        events, script=[Queue(queued=queued, in_flight=0, paused=0)], containers=containers, gpu_slots=2
     )
     if heartbeat:
         simulate_heartbeat(orchestrator)
@@ -142,7 +142,7 @@ async def test_k3_provisions_two_one_split_ten_queued() -> None:
     }
     orchestrator, _, _ = boot_the_loop(
         events,
-        script=[QueueState(queued=10, in_flight=0, paused=0)],
+        script=[Queue(queued=10, in_flight=0, paused=0)],
         containers=containers,
         gpu_slots=3,
         localizer_provision=2,
@@ -178,7 +178,7 @@ async def test_a_zero_localizer_provision_pauses_the_class_under_localization_de
 async def test_a_zero_reconstructor_provision_pauses_the_class_under_batch_demand() -> None:
     events: list[str] = []
     orchestrator, _, _ = boot_the_loop(
-        events, script=[QueueState(queued=5, in_flight=0, paused=0)], reconstructor_provision=0
+        events, script=[Queue(queued=5, in_flight=0, paused=0)], reconstructor_provision=0
     )
 
     task = await start_the_loop(orchestrator)
@@ -209,7 +209,7 @@ async def test_a_shrunken_pool_clamps_effective_slots_with_one_error_per_rising_
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     events: list[str] = []
-    orchestrator, _, _ = boot_the_loop(events, script=[QueueState(queued=5, in_flight=0, paused=0)], gpu_slots=2)
+    orchestrator, _, _ = boot_the_loop(events, script=[Queue(queued=5, in_flight=0, paused=0)], gpu_slots=2)
     simulate_heartbeat(orchestrator)
 
     with caplog.at_level(logging.ERROR, logger=LOOP_LOGGER):
@@ -278,7 +278,7 @@ async def test_the_poll_cadence_refetches_the_sample() -> None:
 async def test_a_failed_poll_holds_the_last_sample(caplog: pytest.LogCaptureFixture) -> None:
     events: list[str] = []
     orchestrator, _, clock = boot_the_loop(
-        events, script=[QueueState(queued=2, in_flight=1, paused=0), ConnectError("unreachable")]
+        events, script=[Queue(queued=2, in_flight=1, paused=0), ConnectError("unreachable")]
     )
 
     with caplog.at_level(logging.INFO, logger=LOOP_LOGGER):
@@ -289,8 +289,8 @@ async def test_a_failed_poll_holds_the_last_sample(caplog: pytest.LogCaptureFixt
         finally:
             await stop_the_loop(task)
 
-    assert orchestrator.queue_sample == QueueState(queued=2, in_flight=1, paused=0)
-    assert "queue-state poll failed" in caplog.text
+    assert orchestrator.queue_sample == Queue(queued=2, in_flight=1, paused=0)
+    assert "queue poll failed" in caplog.text
 
 
 @pytest.mark.asyncio
@@ -298,7 +298,7 @@ async def test_localization_demand_beats_queue_demand() -> None:
     events: list[str] = []
     orchestrator, _, _ = boot_the_loop(
         events,
-        script=[QueueState(queued=3, in_flight=0, paused=0)],
+        script=[Queue(queued=3, in_flight=0, paused=0)],
         containers={
             "localizer": [FakeContainer("localizer", "exited", events)],
             "reconstructor": [FakeContainer("reconstructor", "running", events)],
@@ -321,7 +321,7 @@ async def test_localization_demand_beats_queue_demand() -> None:
 async def test_heartbeat_expiry_hands_the_slot_back_to_reconstruction(monkeypatch: pytest.MonkeyPatch) -> None:
     events: list[str] = []
     monkeypatch.setattr(orchestrator_module, "sleep", SleepRecorder(events))
-    busy = QueueState(queued=3, in_flight=0, paused=0)
+    busy = Queue(queued=3, in_flight=0, paused=0)
     orchestrator, _, clock = boot_the_loop(events, script=[busy, busy])
 
     simulate_heartbeat(orchestrator)
@@ -343,7 +343,7 @@ async def test_heartbeat_expiry_hands_the_slot_back_to_reconstruction(monkeypatc
 @pytest.mark.asyncio
 async def test_in_flight_work_keeps_reconstruction_running() -> None:
     events: list[str] = []
-    orchestrator, _, _ = boot_the_loop(events, script=[QueueState(queued=0, in_flight=1, paused=0)])
+    orchestrator, _, _ = boot_the_loop(events, script=[Queue(queued=0, in_flight=1, paused=0)])
 
     task = await start_the_loop(orchestrator)
     try:
@@ -358,7 +358,7 @@ async def test_held_out_hint_logs_once_per_rising_edge(
 ) -> None:
     events: list[str] = []
     monkeypatch.setattr(orchestrator_module, "sleep", SleepRecorder(events))
-    busy = QueueState(queued=2, in_flight=0, paused=0)
+    busy = Queue(queued=2, in_flight=0, paused=0)
     orchestrator, _, clock = boot_the_loop(events, script=[busy, busy])
 
     with caplog.at_level(logging.INFO, logger=LOOP_LOGGER):
@@ -390,7 +390,7 @@ async def test_a_pass_awaits_the_full_transition_before_returning(monkeypatch: p
     reconstructor = FakeContainer("reconstructor", "exited", events)
     orchestrator, _, _ = boot_the_loop(
         events,
-        script=[QueueState(queued=1, in_flight=0, paused=0)],
+        script=[Queue(queued=1, in_flight=0, paused=0)],
         containers={"localizer": [localizer], "reconstructor": [reconstructor]},
     )
 

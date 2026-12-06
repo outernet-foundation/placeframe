@@ -4,7 +4,7 @@ from gpu_orchestrator.orchestrator import (
     localization_demand_active,
     reconstruction_demand_active,
 )
-from placeframe_lease_server_client import QueueState
+from placeframe_lease_server_client import Queue
 
 from fakes import boot_the_loop
 
@@ -25,11 +25,11 @@ def test_localization_demand_expires_with_the_idle_window() -> None:
 
 def test_reconstruction_demand_counts_queued_and_in_flight() -> None:
     orchestrator, _, _ = boot_the_loop([])
-    orchestrator.queue_sample = QueueState(queued=1, in_flight=0, paused=0)
+    orchestrator.queue_sample = Queue(queued=1, in_flight=0, paused=0)
     assert reconstruction_demand_active(orchestrator) is True
-    orchestrator.queue_sample = QueueState(queued=0, in_flight=1, paused=0)
+    orchestrator.queue_sample = Queue(queued=0, in_flight=1, paused=0)
     assert reconstruction_demand_active(orchestrator) is True
-    orchestrator.queue_sample = QueueState(queued=0, in_flight=0, paused=3)
+    orchestrator.queue_sample = Queue(queued=0, in_flight=0, paused=3)
     assert reconstruction_demand_active(orchestrator) is False
-    orchestrator.queue_sample = QueueState(queued=0, in_flight=0, paused=0)
+    orchestrator.queue_sample = Queue(queued=0, in_flight=0, paused=0)
     assert reconstruction_demand_active(orchestrator) is False

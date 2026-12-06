@@ -15,7 +15,7 @@ from gpu_orchestrator.orchestrator import (
     make_state,
 )
 from gpu_orchestrator.settings import Settings
-from placeframe_lease_server_client import QueueState
+from placeframe_lease_server_client import Queue
 
 SERVICE_LABEL_PREFIX = "com.docker.compose.service="
 PROJECT_LABEL_PREFIX = "com.docker.compose.project="
@@ -124,12 +124,12 @@ class BlockingStopContainer(FakeContainer):
 
 
 class FakeQueueApi:
-    def __init__(self, script: list[QueueState | Exception] | None = None) -> None:
+    def __init__(self, script: list[Queue | Exception] | None = None) -> None:
         self.calls = 0
         self.timeouts: list[float | None] = []
         self._script = list(script) if script is not None else []
 
-    async def get_queue_state(self, _request_timeout: float | None = None) -> QueueState:
+    async def get_queue(self, _request_timeout: float | None = None) -> Queue:
         self.calls += 1
         self.timeouts.append(_request_timeout)
         if self._script:
@@ -137,7 +137,7 @@ class FakeQueueApi:
             if isinstance(outcome, Exception):
                 raise outcome
             return outcome
-        return QueueState(queued=0, in_flight=0, paused=0)
+        return Queue(queued=0, in_flight=0, paused=0)
 
 
 class SleepRecorder:
@@ -161,7 +161,7 @@ class FakeClock:
 
 def boot_the_loop(
     events: list[str],
-    script: list[QueueState | Exception] | None = None,
+    script: list[Queue | Exception] | None = None,
     containers: Mapping[str, Sequence[FakeContainer]] | None = None,
     **overrides: object,
 ) -> tuple[OrchestratorState, FakeQueueApi, FakeClock]:

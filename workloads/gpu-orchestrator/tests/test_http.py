@@ -9,7 +9,7 @@ from litestar import Litestar
 from litestar.openapi.config import OpenAPIConfig
 from litestar.testing import TestClient
 from placeframe_common.litestar import create_litestar_app
-from placeframe_lease_server_client import QueueState
+from placeframe_lease_server_client import Queue
 
 from fakes import COMPOSE_PROJECT, FakeDockerClient, FakeContainer, boot_the_loop, install_orchestrator
 
@@ -141,7 +141,7 @@ def test_localizer_address_never_answers_a_starting_replica(monkeypatch: pytest.
 
 
 def test_state_reports_demand_counts_and_boot_against_effective(booted: OrchestratorState) -> None:
-    booted.queue_sample = QueueState(queued=4, in_flight=1, paused=0)
+    booted.queue_sample = Queue(queued=4, in_flight=1, paused=0)
     booted.desired_local = 1
     booted.desired_recon = 0
     booted.effective_slots = 1
