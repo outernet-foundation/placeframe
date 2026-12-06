@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Mapping, NewType, cast
 from uuid import UUID
 
+from placeframe_common.s3 import list_objects
 from placeframe_core.calibration import RawMapMetrics
 from placeframe_core.h5 import FEATURES_FILE, GLOBAL_DESCRIPTORS_FILE, read_features, read_global_descriptors
 from placeframe_core.opq import OPQ_MATRIX_FILE, PQ_QUANTIZER_FILE, read_opq_matrix, read_pq_quantizer
@@ -49,25 +50,23 @@ def load_map(
     reconstructions_dir: Path,
     raw_metrics: ReconstructionMetrics,
 ) -> Map:
-    for page in s3_client.get_paginator("list_objects_v2").paginate(Bucket=reconstruction_bucket, Prefix=f"{id}/"):
-        for obj in page.get("Contents", []):
-            key = obj["Key"]  # type: ignore
-            if not (
-                key.startswith(f"{id}/sfm_model/")
-                or key
-                in {
-                    f"{id}/{GLOBAL_DESCRIPTORS_FILE}",
-                    f"{id}/{FEATURES_FILE}",
-                    f"{id}/{OPQ_MATRIX_FILE}",
-                    f"{id}/{PQ_QUANTIZER_FILE}",
-                }
-            ):
-                continue
+    for key, _size in list_objects(s3_client, reconstruction_bucket, f"{id}/"):
+        if not (
+            key.startswith(f"{id}/sfm_model/")
+            or key
+            in {
+                f"{id}/{GLOBAL_DESCRIPTORS_FILE}",
+                f"{id}/{FEATURES_FILE}",
+                f"{id}/{OPQ_MATRIX_FILE}",
+                f"{id}/{PQ_QUANTIZER_FILE}",
+            }
+        ):
+            continue
 
-            local_path = reconstructions_dir / str(id) / key[len(str(id)) :].lstrip("/")
-            local_path.parent.mkdir(parents=True, exist_ok=True)
-            logger.info("Downloading s3://%s/%s to %s", reconstruction_bucket, key, local_path)
-            s3_client.download_file(reconstruction_bucket, key, str(local_path))
+        local_path = reconstructions_dir / str(id) / key[len(str(id)) :].lstrip("/")
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        logger.info("Downloading s3://%s/%s to %s", reconstruction_bucket, key, local_path)
+        s3_client.download_file(reconstruction_bucket, key, str(local_path))
 
     reconstruction_path = reconstructions_dir / str(id)
     reconstruction = Reconstruction(str(reconstruction_path / "sfm_model"))

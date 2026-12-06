@@ -5,7 +5,9 @@ from typing import IO, Annotated, BinaryIO, cast
 from uuid import UUID
 
 from botocore.exceptions import ReadTimeoutError
+from placeframe_common.boto_clients import create_s3_client
 from placeframe_common.multipart_requests import MultipartRequestModel, MultipartRequestOperation
+from placeframe_common.s3 import delete_prefix, get_object, head_object_size, upload_fileobj
 from placeframe_common.tar import iter_tar_file_members
 from placeframe_core.axis_convention import AxisConvention
 from placeframe_core.capture_session_manifest import CaptureSessionManifest
@@ -41,9 +43,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_session
 from ..settings import get_settings
-from ..storage import get_storage
 
 settings = get_settings()
+
+s3_client = create_s3_client(
+    s3_endpoint_url=settings.s3_endpoint_url,
+    s3_access_key=settings.s3_access_key,
+    s3_secret_key=settings.s3_secret_key,
+)
 
 MIN_TEMPORAL_COVERAGE = 0.5
 
@@ -114,7 +121,8 @@ async def create_capture_session(
     await session.refresh(row)
 
     try:
-        get_storage().upload_fileobj(
+        upload_fileobj(
+            s3_client,
             settings.captures_bucket,
             f"{row.id}.tar",
             cast(BinaryIO, fileobj),
@@ -125,7 +133,7 @@ async def create_capture_session(
     except Exception as e:
         raise InternalServerException(detail="Upload failed") from e
 
-    row.size_bytes = get_storage().head_object_size(settings.captures_bucket, f"{row.id}.tar")
+    row.size_bytes = head_object_size(s3_client, settings.captures_bucket, f"{row.id}.tar")
     await session.flush()
     await session.refresh(row)
 
@@ -344,7 +352,7 @@ async def download_capture_session_tar(session: AsyncSession, id: UUID) -> Strea
         raise NotFoundException(f"Capture session {id} not found")
 
     try:
-        obj = get_storage().get_object(settings.captures_bucket, f"{id}.tar")
+        obj = get_object(s3_client, settings.captures_bucket, f"{id}.tar")
         body = obj["Body"]
     except ReadTimeoutError as e:
         raise HTTPException(status_code=HTTP_504_GATEWAY_TIMEOUT, detail="Download failed: storage timeout") from e
@@ -407,7 +415,7 @@ def _extract_member_bytes(capture_id: UUID, member_name: str) -> bytes:
     # to find the member, so worst case is one full pass per call. A future optimization could
     # store frames.csv + images as separate S3 objects to make these endpoints O(1).
     try:
-        obj = get_storage().get_object(settings.captures_bucket, f"{capture_id}.tar")
+        obj = get_object(s3_client, settings.captures_bucket, f"{capture_id}.tar")
         body = obj["Body"]
     except ReadTimeoutError as e:
         raise HTTPException(status_code=HTTP_504_GATEWAY_TIMEOUT, detail="Download failed: storage timeout") from e

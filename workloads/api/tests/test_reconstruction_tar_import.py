@@ -4,8 +4,9 @@ import io
 import json
 import tarfile
 from asyncio import run
+from collections.abc import Iterator
 from datetime import UTC, datetime
-from typing import BinaryIO, ClassVar
+from typing import ClassVar
 from uuid import UUID, uuid4
 
 import pytest
@@ -37,16 +38,26 @@ ARTIFACTS = {"features.h5": b"features", "sfm_model/frame_poses.npz": b"poses"}
 SYNCED_MAPS: list[UUID] = []
 
 
-class FakeStorage:
+class FakeS3Client:
     uploaded: ClassVar[list[str]] = []
-    deleted_prefixes: ClassVar[list[str]] = []
+    deleted_batches: ClassVar[list[list[dict[str, str]]]] = []
 
-    def upload_fileobj(self, bucket: str, key: str, fileobj: BinaryIO, content_type: str) -> None:
-        fileobj.read()
-        FakeStorage.uploaded.append(key)
+    def upload_fileobj(self, **kwargs: object) -> None:
+        kwargs["Fileobj"].read()
+        FakeS3Client.uploaded.append(kwargs["Key"])
 
-    def delete_prefix(self, bucket: str, prefix: str) -> None:
-        FakeStorage.deleted_prefixes.append(prefix)
+    def get_paginator(self, _operation: str) -> FakePaginator:
+        return FakePaginator()
+
+    def delete_objects(self, **kwargs: object) -> dict[str, list[dict[str, str]]]:
+        delete_request = kwargs["Delete"]
+        FakeS3Client.deleted_batches.append(delete_request["Objects"])
+        return {"Errors": []}
+
+
+class FakePaginator:
+    def paginate(self, **_kwargs: object) -> Iterator[dict[str, list[dict[str, str]]]]:
+        return iter([{}])
 
 
 class FakeSession:
@@ -113,10 +124,10 @@ class UploadedTar:
 
 @pytest.fixture(autouse=True)
 def recording_fakes(monkeypatch: pytest.MonkeyPatch) -> None:
-    FakeStorage.uploaded.clear()
-    FakeStorage.deleted_prefixes.clear()
+    FakeS3Client.uploaded.clear()
+    FakeS3Client.deleted_batches.clear()
     SYNCED_MAPS.clear()
-    monkeypatch.setattr(reconstructions, "get_storage", fake_get_storage)
+    monkeypatch.setattr(reconstructions, "s3_client", FakeS3Client())
     monkeypatch.setattr(reconstructions, "sync_camera_positions", fake_sync_camera_positions)
 
 
@@ -131,7 +142,7 @@ def test_capture_on_this_backend_takes_the_reconstruction() -> None:
     assert result.status == ReconstructionStatus.SUCCEEDED
     assert result.capture_session_id == capture.id
     assert {type(row) for row in session.added} == {Reconstruction}
-    assert sorted(FakeStorage.uploaded) == sorted(f"{reconstruction.id}/{name}" for name in ARTIFACTS)
+    assert sorted(FakeS3Client.uploaded) == sorted(f"{reconstruction.id}/{name}" for name in ARTIFACTS)
     assert SYNCED_MAPS == []
 
 
@@ -161,8 +172,8 @@ def test_missing_capture_is_refused_before_anything_is_written() -> None:
     assert "allow_missing_capture_session=true" in detail
     assert str(named) in detail
     assert session.added == []
-    assert FakeStorage.uploaded == []
-    assert FakeStorage.deleted_prefixes == []
+    assert FakeS3Client.uploaded == []
+    assert FakeS3Client.deleted_batches == []
 
 
 def test_tar_without_capture_session_id_is_malformed() -> None:
@@ -176,8 +187,8 @@ def test_tar_without_capture_session_id_is_malformed() -> None:
     assert excinfo.value.status_code == HTTP_422_UNPROCESSABLE_ENTITY
     assert "Malformed tar metadata" in detail
     assert session.added == []
-    assert FakeStorage.uploaded == []
-    assert FakeStorage.deleted_prefixes == []
+    assert FakeS3Client.uploaded == []
+    assert FakeS3Client.deleted_batches == []
 
 
 def test_allowed_missing_capture_imports_standalone() -> None:
@@ -207,7 +218,7 @@ def test_allowed_missing_capture_imports_standalone() -> None:
         1.0,
     )
     assert [map_row.id] == SYNCED_MAPS
-    assert sorted(FakeStorage.uploaded) == sorted(f"{reconstruction.id}/{name}" for name in ARTIFACTS)
+    assert sorted(FakeS3Client.uploaded) == sorted(f"{reconstruction.id}/{name}" for name in ARTIFACTS)
 
 
 def test_existing_reconstruction_conflicts() -> None:
@@ -222,7 +233,7 @@ def test_existing_reconstruction_conflicts() -> None:
         import_tar(session, reconstruction)
 
     assert excinfo.value.status_code == HTTP_409_CONFLICT
-    assert FakeStorage.uploaded == []
+    assert FakeS3Client.uploaded == []
 
 
 def existing_capture() -> CaptureSession:
@@ -278,10 +289,6 @@ def import_tar(
     return run(
         import_reconstruction_tar.fn(session, upload, allow_missing_capture_session=allow_missing_capture_session)
     )
-
-
-def fake_get_storage() -> FakeStorage:
-    return FakeStorage()
 
 
 async def fake_sync_camera_positions(session: AsyncSession, row: LocalizationMap) -> None:

@@ -6,14 +6,12 @@ from io import BytesIO
 from logging import getLogger
 from struct import pack
 from time import perf_counter
-from typing import TYPE_CHECKING, Annotated, Any, BinaryIO, Optional, cast
+from typing import Annotated, Any, BinaryIO, Optional, cast
 from uuid import UUID
-
-if TYPE_CHECKING:
-    from mypy_boto3_s3.type_defs import ObjectIdentifierTypeDef
 
 from placeframe_common.boto_clients import create_s3_client
 from placeframe_common.multipart_requests import MultipartRequestModel, MultipartRequestOperation
+from placeframe_common.s3 import delete_prefix, get_object, list_objects, upload_fileobj
 from placeframe_common.tar import iter_tar_file_members
 from placeframe_core.axis_convention import (
     AxisConvention,
@@ -56,7 +54,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..camera_positions import sync_camera_positions
 from ..database import get_session
 from ..settings import get_settings
-from ..storage import get_storage
 from itertools import starmap
 
 settings = get_settings()
@@ -184,16 +181,7 @@ async def delete_reconstruction(session: AsyncSession, id: UUID) -> None:
     # Delete S3 objects before the row so a synchronous failure leaves a recoverable state.
     # The row id is the only handle to find these objects in S3.
     prefix = f"{id}/"
-    paginator = s3_client.get_paginator("list_objects_v2")
-    for page in paginator.paginate(Bucket=settings.reconstructions_bucket, Prefix=prefix):
-        objects: list[ObjectIdentifierTypeDef] = [
-            {"Key": key} for obj in page.get("Contents", []) if (key := obj.get("Key")) is not None
-        ]
-        if objects:
-            response = s3_client.delete_objects(Bucket=settings.reconstructions_bucket, Delete={"Objects": objects})
-            errors = response.get("Errors", [])
-            if errors:
-                raise RuntimeError(f"S3 delete failed for {len(errors)} objects under {prefix}")
+    delete_prefix(s3_client, settings.reconstructions_bucket, prefix)
 
     await session.delete(row)
 
@@ -306,7 +294,7 @@ async def get_reconstruction_points(
         raise NotFoundException(f"Reconstruction with id {id} not found")
 
     fetch_start = perf_counter()
-    npz_bytes = s3_client.get_object(Bucket=settings.reconstructions_bucket, Key=f"{row.id}/sfm_model/points3D.npz")[
+    npz_bytes = get_object(s3_client, settings.reconstructions_bucket, f"{row.id}/sfm_model/points3D.npz")[
         "Body"
     ].read()
     fetch_ms = (perf_counter() - fetch_start) * 1000
@@ -351,7 +339,7 @@ async def get_reconstruction_frame_poses(
         raise NotFoundException(f"Reconstruction with id {id} not found")
 
     fetch_start = perf_counter()
-    npz_bytes = s3_client.get_object(Bucket=settings.reconstructions_bucket, Key=f"{row.id}/sfm_model/frame_poses.npz")[
+    npz_bytes = get_object(s3_client, settings.reconstructions_bucket, f"{row.id}/sfm_model/frame_poses.npz")[
         "Body"
     ].read()
     fetch_ms = (perf_counter() - fetch_start) * 1000
@@ -477,15 +465,18 @@ async def import_reconstruction_tar(
 
     # Upload before insert: a row pointing at missing artifacts looks healthy but breaks the localizer,
     # while orphaned artifacts under a known id are recoverable.
-    storage = get_storage()
     prefix = f"{reconstruction_id}/"
     fileobj.seek(0)
     for name, member in iter_tar_file_members(fileobj):
         if name == METADATA_MEMBER:
             continue
 
-        storage.upload_fileobj(
-            settings.reconstructions_bucket, f"{prefix}{name}", cast(BinaryIO, member), "application/octet-stream"
+        upload_fileobj(
+            s3_client,
+            settings.reconstructions_bucket,
+            f"{prefix}{name}",
+            cast(BinaryIO, member),
+            "application/octet-stream",
         )
 
     standalone = capture_session_row is None
@@ -531,7 +522,7 @@ async def import_reconstruction_tar(
         inserted = True
     finally:
         if not inserted:
-            storage.delete_prefix(settings.reconstructions_bucket, prefix)
+            delete_prefix(s3_client, settings.reconstructions_bucket, prefix)
 
     result = await session.execute(select_reconstructions_with_queue().where(Reconstruction.id == reconstruction_id))
     return to_reconstruction_with_queue(*result.one())
@@ -540,17 +531,16 @@ async def import_reconstruction_tar(
 # Frames each member by hand (not tarfile.addfile, which buffers a whole member) so a large artifact
 # never lands in memory. Runs after the request transaction closes: storage only, no DB session.
 def iter_reconstruction_tar(reconstruction_id: UUID, metadata_bytes: bytes) -> Iterator[bytes]:
-    storage = get_storage()
     prefix = f"{reconstruction_id}/"
 
     yield from _tar_member(METADATA_MEMBER, len(metadata_bytes), [metadata_bytes])
 
-    for key, size in storage.list_objects(settings.reconstructions_bucket, prefix):
+    for key, size in list_objects(s3_client, settings.reconstructions_bucket, prefix):
         relative = key[len(prefix) :]
         if not relative or relative == DATABASE_ARTIFACT:
             continue
 
-        body = storage.get_object(settings.reconstructions_bucket, key)["Body"]
+        body = get_object(s3_client, settings.reconstructions_bucket, key)["Body"]
         yield from _tar_member(relative, size, body.iter_chunks(ARTIFACT_CHUNK))
 
     yield b"\x00" * (TAR_BLOCK * 2)
