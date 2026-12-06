@@ -13,7 +13,7 @@ from placeframe_core.opq import OPQ_MATRIX_FILE, PQ_QUANTIZER_FILE, read_opq_mat
 from placeframe_core.reconstruction_metrics import ReconstructionMetrics
 from faiss import OPQMatrix, ProductQuantizer  # type: ignore
 from numpy import dtype, float32, ndarray, stack, uint8
-from numpy.typing import NDArray  # noqa: TID251 — tracked in PLE-233
+from numpy.typing import NDArray  # noqa: TID251
 from pycolmap import Reconstruction
 from pycolmap._core import ImageMap, Point3DMap
 

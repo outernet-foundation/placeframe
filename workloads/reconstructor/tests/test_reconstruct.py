@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 import pytest
 from numpy import arange, float32, float64, intp, stack
 from numpy.random import default_rng
-from numpy.typing import NDArray  # noqa: TID251 — tracked in PLE-233
+from numpy.typing import NDArray  # noqa: TID251
 from placeframe_lease_server_client import ApiException, ProgressUpdate, ReconstructionPhase
 from pycolmap import (
     GeometricVerifierOptions,

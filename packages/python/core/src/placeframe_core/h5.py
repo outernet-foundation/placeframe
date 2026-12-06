@@ -3,7 +3,7 @@ from typing import Iterable, Mapping, cast
 
 from h5py import Dataset, File, Group
 from numpy import asarray, float16, float32, uint8
-from numpy.typing import NDArray  # noqa: TID251 — tracked in PLE-233
+from numpy.typing import NDArray  # noqa: TID251
 
 GLOBAL_DESCRIPTORS_DATASET_NAME = "global_descriptor"
 KEYPOINTS_DATASET_NAME = "keypoints"
