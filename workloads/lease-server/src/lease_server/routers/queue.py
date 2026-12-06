@@ -15,14 +15,14 @@ from .leases import TERMINAL_STATUSES
 NON_ACTIVE_STATUSES = (*TERMINAL_STATUSES, ReconstructionStatus.QUEUED, ReconstructionStatus.PAUSED)
 
 
-class QueueState(BaseModel):
+class Queue(BaseModel):
     queued: int
     in_flight: int
     paused: int
 
 
 @get("")
-async def get_queue_state(session: AsyncSession) -> QueueState:
+async def get_queue(session: AsyncSession) -> Queue:
     queued = (
         await session.execute(
             select(func.count()).select_from(Reconstruction).where(Reconstruction.status == ReconstructionStatus.QUEUED)
@@ -38,12 +38,12 @@ async def get_queue_state(session: AsyncSession) -> QueueState:
             select(func.count()).select_from(Reconstruction).where(Reconstruction.status == ReconstructionStatus.PAUSED)
         )
     ).scalar_one()
-    return QueueState(queued=queued, in_flight=in_flight, paused=paused)
+    return Queue(queued=queued, in_flight=in_flight, paused=paused)
 
 
-queue_state_router = Router(
-    path="/queue-state",
-    tags=["QueueState"],
+queue_router = Router(
+    path="/queue",
+    tags=["Queue"],
     dependencies={"session": Provide(get_session)},
-    route_handlers=[get_queue_state],
+    route_handlers=[get_queue],
 )
