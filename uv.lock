@@ -1876,7 +1876,7 @@ wheels = [
 
 [[package]]
 name = "openapi-client-codegen"
-version = "0.3.4"
+version = "0.3.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bashrun" },
@@ -1885,9 +1885,9 @@ dependencies = [
     { name = "strictyaml" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c7/32/e72de2a51610970dfc50744c3962b2749fc157f59246019ce1a81b672f53/openapi_client_codegen-0.3.4.tar.gz", hash = "sha256:c2050f79d9596d3c2c746ba149ea9401080ed22986c1cf65370813dab6a55ed7", size = 57322, upload-time = "2026-11-23T03:03:49.09Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/03/1d/b6c935d8baa5f36754c38a2fb8f3e65520ddf86da7fa0e9bcf62333971c9/openapi_client_codegen-0.3.5.tar.gz", hash = "sha256:e052680f86137a676ba1420a61fa6a1b6bde884ad26600fc397f22d449ab3960", size = 58339, upload-time = "2026-12-06T06:02:26.082Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9d/46/ec0c7058b3f957562f4edee54afc6b1ec1ea03137b818786719eab5a524f/openapi_client_codegen-0.3.4-py3-none-any.whl", hash = "sha256:edde2ce6ddbb62352c4c41be36c6fa7b0d083b1233a939e5981e0bba3af3312a", size = 24735, upload-time = "2026-11-23T03:03:48.153Z" },
+    { url = "https://files.pythonhosted.org/packages/2d/0c/8dc8a219fc08a48a308d38b50cc9b0511aec3bbeb249dbeae4480634e9d0/openapi_client_codegen-0.3.5-py3-none-any.whl", hash = "sha256:8d3406ed9243d548e9ead0af6020b24ce9fb5fed1f48e9dfbe3d1adfcf78cae9", size = 25423, upload-time = "2026-12-06T06:02:25.4Z" },
 ]
 
 [[package]]
@@ -3157,7 +3157,7 @@ requires-dist = [
     { name = "datamodel-code-generator", specifier = ">=0.33.0" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "numpy", specifier = ">=2.1" },
-    { name = "openapi-client-codegen", specifier = ">=0.3.4" },
+    { name = "openapi-client-codegen", specifier = ">=0.3.5" },
     { name = "placeframe-api-client", editable = "packages/generated/python/api-client" },
     { name = "placeframe-core", editable = "packages/python/core" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2.10" },
