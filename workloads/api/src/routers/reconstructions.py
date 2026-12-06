@@ -6,7 +6,7 @@ from io import BytesIO
 from logging import getLogger
 from struct import pack
 from time import perf_counter
-from typing import Annotated, Any, BinaryIO, Optional, cast
+from typing import Annotated, Any, BinaryIO, NoReturn, Optional, cast
 from uuid import UUID
 
 from placeframe_common.boto_clients import create_s3_client
@@ -21,6 +21,9 @@ from placeframe_core.axis_convention import (
 from placeframe_core.reconstruction_manifest import MANIFEST_VERSION, Manifest
 from placeframe_core.reconstruction_metrics import ReconstructionMetrics
 from placeframe_core.reconstruction_options import ReconstructionOptions
+from placeframe_lease_server_client import ApiClient, ApiException, Configuration
+from placeframe_lease_server_client.api.default_api import DefaultApi
+from httpx import HTTPError
 from datamodels.public_dtos import (
     CaptureSessionCreate,
     LocalizationMapCreate,
@@ -38,14 +41,14 @@ from datamodels.public_tables import (
     Reconstruction,
     ReconstructionStatus,
 )
-from litestar import Request, Router, delete, get, post, put
-from litestar.datastructures import UploadFile
+from litestar import Request, Router, delete, get, post
+from litestar.datastructures import State, UploadFile
 from litestar.di import Provide
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import ClientException, HTTPException, NotFoundException
 from litestar.params import Body, KwargDefinition, Parameter
 from litestar.response import Stream
-from litestar.status_codes import HTTP_409_CONFLICT, HTTP_422_UNPROCESSABLE_ENTITY
+from litestar.status_codes import HTTP_409_CONFLICT, HTTP_422_UNPROCESSABLE_ENTITY, HTTP_503_SERVICE_UNAVAILABLE
 from numpy import ascontiguousarray, float32, load, uint8
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import Select, func, select
@@ -62,19 +65,14 @@ logger = getLogger(__name__)
 TAR_VERSION = 1
 METADATA_MEMBER = "metadata.json"
 DATABASE_ARTIFACT = "database.db"
+SHARD_ARTIFACT_PREFIX = "shards/"
 TAR_BLOCK = 512
 ARTIFACT_CHUNK = 1024 * 1024
+ARBITER_UNREACHABLE_DETAIL = "Lifecycle arbiter unreachable"
 
 
 class ReconstructionDeleteRefusedException(HTTPException):
     status_code = HTTP_409_CONFLICT
-
-
-s3_client = create_s3_client(
-    s3_endpoint_url=settings.s3_endpoint_url,
-    s3_access_key=settings.s3_access_key,
-    s3_secret_key=settings.s3_secret_key,
-)
 
 
 class ReconstructionCreateWithOptions(BaseModel):
@@ -84,15 +82,13 @@ class ReconstructionCreateWithOptions(BaseModel):
     )
 
 
-# Extends the generated row DTO with computed queue fields. The base type is auto-generated
-# from the database schema, so the queue numbers can't live there; they're computed per-read
-# from the queue ordering. Both fields are None when status != QUEUED.
+# Extends the generated row DTO with queue fields, None unless the row is queued
 class ReconstructionReadWithQueue(ReconstructionRead):
     queue_position: int | None = None
     queue_depth: int | None = None
 
 
-# Treat capture_session_id as a reference the import resolves, because the tar carries no capture state
+# Treat capture_session_id as a reference the import resolves
 class ReconstructionTarManifest(BaseModel):
     tar_version: int = TAR_VERSION
     reconstruction: ReconstructionRead
@@ -102,37 +98,17 @@ class ReconstructionTarUploadRequest(MultipartRequestModel):
     data: UploadFile
 
 
-# Single SELECT that returns each Reconstruction row alongside its queue position and depth
-# (NULL when the row isn't queued). Built as a CTE + LEFT JOIN so the queue computation
-# happens in the same round trip as the row fetch and against the same transaction snapshot.
-# Callers add their own .where() clauses; result rows are (Reconstruction, position, depth).
 QueuedReconstructionRow = tuple[Reconstruction, Optional[int], Optional[int]]
 
 
-def select_reconstructions_with_queue() -> Select[QueuedReconstructionRow]:
-    queued = (
-        select(
-            Reconstruction.id.label("id"),
-            func.row_number().over(order_by=Reconstruction.created_at).label("position"),
-            func.count().over().label("depth"),
-        )
-        .where(Reconstruction.status == ReconstructionStatus.QUEUED)
-        .cte("queued")
-    )
-    stmt = select(Reconstruction, queued.c.position, queued.c.depth).outerjoin(queued, queued.c.id == Reconstruction.id)
-    return cast("Select[QueuedReconstructionRow]", stmt)
-
-
-def to_reconstruction_with_queue(
-    row: Reconstruction, queue_position: int | None, queue_depth: int | None
-) -> ReconstructionReadWithQueue:
-    base = reconstruction_to_dto(row)
-    return ReconstructionReadWithQueue(**base.model_dump(), queue_position=queue_position, queue_depth=queue_depth)
+class LeaseRefusalBody(BaseModel):
+    model_config = {"extra": "ignore"}
+    detail: str | None = None
 
 
 @post("")
 async def create_reconstruction(
-    session: AsyncSession, data: ReconstructionCreateWithOptions, request: Request[str, dict[str, Any], Any]
+    session: AsyncSession, data: ReconstructionCreateWithOptions, request: Request[str, dict[str, Any], State]
 ) -> ReconstructionReadWithQueue:
     raw_body = await request.body()
     logger.info(
@@ -141,14 +117,15 @@ async def create_reconstruction(
         data.options.model_dump() if data.options else None,
     )
     # If we were provided an ID, ensure it doesn't already exist
+    existing_row = None
     if data.create.id is not None:
         result = await session.execute(select(Reconstruction).where(Reconstruction.id == data.create.id))
         existing_row = result.scalar_one_or_none()
 
-        if existing_row is not None:
-            raise HTTPException(
-                status_code=HTTP_409_CONFLICT, detail=f"Reconstruction with id {data.create.id} already exists"
-            )
+    if existing_row is not None:
+        raise HTTPException(
+            status_code=HTTP_409_CONFLICT, detail=f"Reconstruction with id {data.create.id} already exists"
+        )
 
     capture_session = await session.get(CaptureSession, data.create.capture_session_id)
     if not capture_session:
@@ -184,8 +161,7 @@ async def delete_reconstruction(session: AsyncSession, id: UUID) -> None:
             detail=f"Reconstruction with id {id} has an associated localization map and cannot be deleted"
         )
 
-    # Delete S3 objects before the row so a synchronous failure leaves a recoverable state.
-    # The row id is the only handle to find these objects in S3.
+    # Delete the S3 objects before the row
     prefix = f"{id}/"
     delete_prefix(s3_client, settings.reconstructions_bucket, prefix)
 
@@ -217,11 +193,15 @@ async def get_reconstructions(
     if capture_session_ids:
         query = query.where(Reconstruction.capture_session_id.in_(capture_session_ids))
 
+    capture_session_row = None
     if capture_session_name:
         result = await session.execute(select(CaptureSession.id).where(CaptureSession.name == capture_session_name))
         capture_session_row = result.scalar_one_or_none()
-        if not capture_session_row:
-            raise NotFoundException(f"Capture session with name {capture_session_name} not found")
+
+    if capture_session_name and capture_session_row is None:
+        raise NotFoundException(f"Capture session with name {capture_session_name} not found")
+
+    if capture_session_row is not None:
         query = query.where(Reconstruction.capture_session_id == capture_session_row)
 
     result = await session.execute(query)
@@ -264,28 +244,31 @@ async def get_reconstruction_localization_map(session: AsyncSession, id: UUID) -
     return localization_map
 
 
-@put("/{id:uuid}/retry")
-async def retry_reconstruction(session: AsyncSession, id: UUID) -> ReconstructionReadWithQueue:
-    row = await session.get(Reconstruction, id)
+@post("/{id:uuid}/pause")
+async def pause_reconstruction(session: AsyncSession, id: UUID) -> ReconstructionReadWithQueue:
+    try:
+        async with ApiClient(Configuration(host=str(settings.lease_server_url))) as api_client:
+            await DefaultApi(api_client).pause_reconstruction(id=id)
+    except ApiException as e:
+        raise_transition_refusal(e, id, f"Reconstruction with id {id} cannot be paused")
+    except HTTPError as e:
+        raise HTTPException(status_code=HTTP_503_SERVICE_UNAVAILABLE, detail=ARBITER_UNREACHABLE_DETAIL) from e
 
-    if not row:
-        raise NotFoundException(f"Reconstruction with id {id} not found")
+    result = await session.execute(select_reconstructions_with_queue().where(Reconstruction.id == id))
+    return to_reconstruction_with_queue(*result.one())
 
-    if row.status not in (ReconstructionStatus.FAILED, ReconstructionStatus.CANCELLED):
-        raise HTTPException(
-            status_code=HTTP_409_CONFLICT,
-            detail=f"Reconstruction with id {id} is in state {row.status.value} and cannot be retried",
-        )
 
-    row.status = ReconstructionStatus.QUEUED
-    row.error = None
-    row.progress_current = None
-    row.progress_total = None
-    row.progress_attempt = None
+@post("/{id:uuid}/resume")
+async def resume_reconstruction(session: AsyncSession, id: UUID) -> ReconstructionReadWithQueue:
+    try:
+        async with ApiClient(Configuration(host=str(settings.lease_server_url))) as api_client:
+            await DefaultApi(api_client).resume_reconstruction(id=id)
+    except ApiException as e:
+        raise_transition_refusal(e, id, f"Reconstruction with id {id} cannot be resumed")
+    except HTTPError as e:
+        raise HTTPException(status_code=HTTP_503_SERVICE_UNAVAILABLE, detail=ARBITER_UNREACHABLE_DETAIL) from e
 
-    await session.flush()
-
-    result = await session.execute(select_reconstructions_with_queue().where(Reconstruction.id == row.id))
+    result = await session.execute(select_reconstructions_with_queue().where(Reconstruction.id == id))
     return to_reconstruction_with_queue(*result.one())
 
 
@@ -379,7 +362,7 @@ async def get_reconstruction_frame_poses(
     return payload
 
 
-# dummy method, just to get ReconstructionMetrics into the OpenAPI schema
+# Dummy route that exists only to put ReconstructionMetrics in the OpenAPI schema
 @get("/{id:uuid}/metrics")
 async def get_reconstruction_metrics(session: AsyncSession, id: UUID) -> ReconstructionMetrics:
     return ReconstructionMetrics()
@@ -457,8 +440,7 @@ async def import_reconstruction_tar(
             status_code=HTTP_409_CONFLICT, detail=f"Reconstruction with id {reconstruction_id} already exists"
         )
 
-    # Refuse a missing capture unless the caller allows a standalone import, because a
-    # reconstruction imported before its capture lands on a stand-in while the counts look right
+    # Refuse a missing capture unless the caller allows a standalone import
     capture_session_row = await session.get(CaptureSession, reconstruction.capture_session_id)
     if capture_session_row is None and not allow_missing_capture_session:
         raise HTTPException(
@@ -469,8 +451,7 @@ async def import_reconstruction_tar(
             ),
         )
 
-    # Upload before insert: a row pointing at missing artifacts looks healthy but breaks the localizer,
-    # while orphaned artifacts under a known id are recoverable.
+    # Upload the artifacts before inserting the rows
     prefix = f"{reconstruction_id}/"
     fileobj.seek(0)
     for name, member in iter_tar_file_members(fileobj):
@@ -490,7 +471,7 @@ async def import_reconstruction_tar(
     inserted = False
     try:
         if capture_session_row is None:
-            # Synthesize a stand-in capture session, because the capture tool lists only reconstructions with one
+            # Synthesize a stand-in capture session
             capture_session_row = capture_session_from_dto(
                 CaptureSessionCreate(name=import_name, device_type=DeviceType.ZED)
             )
@@ -507,7 +488,7 @@ async def import_reconstruction_tar(
         await session.flush()
 
         if standalone:
-            # Synthesize an identity-pose map, because the capture tool offers validation only once a map exists
+            # Synthesize an identity-pose map
             map_row = localization_map_from_dto(
                 LocalizationMapCreate(
                     reconstruction_id=reconstruction_id,
@@ -534,8 +515,43 @@ async def import_reconstruction_tar(
     return to_reconstruction_with_queue(*result.one())
 
 
-# Frames each member by hand (not tarfile.addfile, which buffers a whole member) so a large artifact
-# never lands in memory. Runs after the request transaction closes: storage only, no DB session.
+def select_reconstructions_with_queue() -> Select[QueuedReconstructionRow]:
+    queued = (
+        select(
+            Reconstruction.id.label("id"),
+            func.row_number().over(order_by=Reconstruction.created_at).label("position"),
+            func.count().over().label("depth"),
+        )
+        .where(Reconstruction.status == ReconstructionStatus.QUEUED)
+        .cte("queued")
+    )
+    stmt = select(Reconstruction, queued.c.position, queued.c.depth).outerjoin(queued, queued.c.id == Reconstruction.id)
+    return cast("Select[QueuedReconstructionRow]", stmt)
+
+
+def to_reconstruction_with_queue(
+    row: Reconstruction, queue_position: int | None, queue_depth: int | None
+) -> ReconstructionReadWithQueue:
+    base = reconstruction_to_dto(row)
+    return ReconstructionReadWithQueue(**base.model_dump(), queue_position=queue_position, queue_depth=queue_depth)
+
+
+def raise_transition_refusal(error: ApiException, id: UUID, generic_detail: str) -> NoReturn:
+    status = error.status
+    if status == 404:
+        raise NotFoundException(f"Reconstruction with id {id} not found") from error
+    if status == 409:
+        body = error.body
+        try:
+            parsed_detail = LeaseRefusalBody.model_validate_json(body).detail if body is not None else None
+        except ValidationError:
+            parsed_detail = None
+        detail = parsed_detail if parsed_detail is not None else generic_detail
+        raise HTTPException(status_code=HTTP_409_CONFLICT, detail=detail) from error
+    raise HTTPException(status_code=HTTP_503_SERVICE_UNAVAILABLE, detail=ARBITER_UNREACHABLE_DETAIL) from error
+
+
+# Stream the members without buffering and run after the request transaction closes
 def iter_reconstruction_tar(reconstruction_id: UUID, metadata_bytes: bytes) -> Iterator[bytes]:
     prefix = f"{reconstruction_id}/"
 
@@ -543,7 +559,7 @@ def iter_reconstruction_tar(reconstruction_id: UUID, metadata_bytes: bytes) -> I
 
     for key, size in list_objects(s3_client, settings.reconstructions_bucket, prefix):
         relative = key[len(prefix) :]
-        if not relative or relative == DATABASE_ARTIFACT:
+        if not relative or relative == DATABASE_ARTIFACT or relative.startswith(SHARD_ARTIFACT_PREFIX):
             continue
 
         body = get_object(s3_client, settings.reconstructions_bucket, key)["Body"]
@@ -565,6 +581,13 @@ def _tar_member(name: str, size: int, chunks: Iterable[bytes]) -> Iterator[bytes
         yield b"\x00" * (TAR_BLOCK - remainder)
 
 
+s3_client = create_s3_client(
+    s3_endpoint_url=settings.s3_endpoint_url,
+    s3_access_key=settings.s3_access_key,
+    s3_secret_key=settings.s3_secret_key,
+)
+
+
 router = Router(
     "/reconstructions",
     tags=["Reconstructions"],
@@ -575,7 +598,8 @@ router = Router(
         get_reconstructions,
         get_reconstruction,
         get_reconstruction_localization_map,
-        retry_reconstruction,
+        pause_reconstruction,
+        resume_reconstruction,
         get_reconstruction_points,
         get_reconstruction_frame_poses,
         get_reconstruction_metrics,

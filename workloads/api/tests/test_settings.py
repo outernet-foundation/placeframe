@@ -16,6 +16,7 @@ REQUIRED_ENV = {
     "DATABASE_ORCHESTRATION_USER": "placeframe_orchestration_user",
     "DATABASE_ORCHESTRATION_USER_PASSWORD": "password",
     "LOCALIZER_ROUTER_ADDRESS": "http://gpu-orchestrator:8000",
+    "LEASE_SERVER_URL": "http://lease-server:8000",
     "LOKI_URL": "http://loki:3100",
     "RECONSTRUCTIONS_BUCKET": "dev-reconstructions",
     "CAPTURES_BUCKET": "captures",

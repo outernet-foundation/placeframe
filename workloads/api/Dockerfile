@@ -40,6 +40,7 @@ COPY packages/python/common/ /app/packages/python/common
 COPY packages/python/core/ /app/packages/python/core
 COPY packages/generated/python/datamodels/ /app/packages/generated/python/datamodels
 COPY packages/generated/python/localizer-client/ /app/packages/generated/python/localizer-client
+COPY packages/generated/python/lease-server-client/ /app/packages/generated/python/lease-server-client
 COPY workloads/api /app/workloads/api/
 
 # Copy the entrypoint and make it executable
@@ -55,6 +56,7 @@ RUN uv pip install --no-deps --no-sources \
     -e /app/packages/python/core \
     -e /app/packages/generated/python/datamodels \
     -e /app/packages/generated/python/localizer-client \
+    -e /app/packages/generated/python/lease-server-client \
     -e /app/workloads/api
 
 # Verify that all declared dependencies were installed
@@ -68,6 +70,7 @@ RUN uv pip install --no-deps --no-sources \
     /app/packages/python/core \
     /app/packages/generated/python/datamodels \
     /app/packages/generated/python/localizer-client \
+    /app/packages/generated/python/lease-server-client \
     /app/workloads/api
 
 # Verify that all declared dependencies were installed

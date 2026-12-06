@@ -31,6 +31,7 @@ class Settings(BaseSettings):
 
     localizer_router_managed: bool = False
     localizer_router_address: AnyHttpUrl = Field()
+    lease_server_url: AnyHttpUrl = Field()
     loki_url: AnyHttpUrl = Field()
 
     reconstructions_bucket: str = Field(...)

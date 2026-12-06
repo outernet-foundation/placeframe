@@ -33,6 +33,7 @@ containers:
       DATABASE_ORCHESTRATION_USER_PASSWORD: ${resources.db.orchestration_password}
       LOCALIZER_ROUTER_MANAGED: ${resources.localizer-router.managed}
       LOCALIZER_ROUTER_ADDRESS: ${resources.localizer-router.address}
+      LEASE_SERVER_URL: http://${resources.lease-server.hostname}:${resources.lease-server.port}
       LOKI_URL: ${resources.observability.loki_url}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${resources.observability.otlp_endpoint}
       SERVICE_PORT: ${listeners.http.port}
@@ -63,6 +64,12 @@ resources:
   localizer-router:
     type: localizer-router
     id: placeframe-localizer-router
+  lease-server:
+    type: service-port
+    id: lease-server-http
+    params:
+      workload: lease-server
+      port: http
   config:
     type: placeframe-config
     id: placeframe-config

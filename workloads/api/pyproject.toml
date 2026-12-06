@@ -8,6 +8,7 @@ dependencies = [
     "placeframe-common",
     "datamodels",
     "placeframe-core",
+    "placeframe-lease-server-client",
     "placeframe-localizer-client",
     "uvicorn[standard]>=0.35.0",
     "psycopg[binary]>=3.2.10",
