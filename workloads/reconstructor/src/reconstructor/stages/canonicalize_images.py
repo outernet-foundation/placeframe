@@ -5,7 +5,7 @@ from io import BytesIO
 from placeframe_core.image_preprocess import canonicalize_image
 
 from reconstructor.job_context import JobContext
-from reconstructor.progress_publisher import on_progress, raise_if_lease_lost
+from reconstructor.progress_publisher import on_progress, raise_if_cancelled, raise_if_lease_lost
 from reconstructor.shards import (
     CANONICAL_SHARD_PREFIX,
     CANONICAL_SHARD_SIZE,
@@ -45,6 +45,8 @@ def canonicalize_images(context: JobContext, prepared: PreparedCapture, outcome:
         ]
         shard_files: dict[str, bytes] = {}
         for image_name, camera_config in shard_image_list:
+            # Abort within one image when the lease is paused or the worker is stopping
+            raise_if_cancelled(context.publisher)
             image_progress += 1
             on_progress(context.publisher, image_progress)
             image_path = prepared.capture_session_directory / image_name

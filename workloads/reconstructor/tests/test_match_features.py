@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from asyncio import new_event_loop
 from collections.abc import Callable, Coroutine, Iterator
+from functools import partial
 from hashlib import sha256
 from io import BytesIO
 from json import dumps
@@ -26,12 +27,16 @@ from placeframe_lease_server_client import ProgressUpdate
 from torch import Tensor, from_numpy
 
 from reconstructor.job_context import JobContext
+from reconstructor.stages.match_features import (
+    match_features,
+    on_batch,
+    read_match_shard,
+)
 from reconstructor.stages.generate_pairs import Pair, PairSource
-from reconstructor.progress_publisher import LeaseLostError, PublisherState
+from reconstructor.progress_publisher import LeaseLostError, PublisherState, mark_lease_paused
 from reconstructor.shards import MATCHES_FILE, SHARD_PAIRS_FILE, ShardOutcome
 from reconstructor.stages import match_features as match_features_module
 from reconstructor.stages.extract_features import Features
-from reconstructor.stages.match_features import match_features, read_match_shard
 from reconstructor.uploader import MARKER_FILE_NAME, UploaderState, compute_options_hash, drain, drain_loop
 
 
@@ -238,6 +243,40 @@ def test_on_batch_raising_propagates_from_the_kernel() -> None:
 
     # The callback fires after the batch's matches are collected, so the model ran once
     assert fake_model.call_count == 1
+
+
+def test_match_features_passes_the_offset_aware_cancellation_callback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stub = StubS3Client()
+    flusher = RecordingApi()
+    context = _build_context(tmp_path, stub, flusher, lease_attempt=2)
+    publisher = context.publisher
+    pairs = [Pair(image_a="rig0/camera0/1000.jpg", image_b="rig0/camera0/1001.jpg", source=PairSource.SEQUENTIAL)]
+    features = Features(
+        image_index_by_name={"rig0/camera0/1000.jpg": 0, "rig0/camera0/1001.jpg": 1},
+        keypoints=KeypointsArrays({}),
+        descriptors=DescriptorsArrays({}),
+        global_descriptors={},
+        sizes={},
+    )
+    recorder = MatcherRecorder()
+    # The module-level matcher is a bare annotation until load_matching_models assigns it
+    monkeypatch.setattr(match_features_module, "local_feature_matcher", recorder, raising=False)
+
+    match_features(
+        context, features, pairs, ShardOutcome(first_shard=0, rehydratable_indexes=frozenset(), silent=False)
+    )
+
+    assert recorder.batch_size == match_features_module.LIGHTGLUE_BATCH_SIZE
+    assert recorder.on_batch is not None
+    assert isinstance(recorder.on_batch, partial)
+    assert recorder.on_batch.func is on_batch
+    assert recorder.on_batch.args == (publisher, 0)
+    recorder.on_batch(1)
+    mark_lease_paused(publisher)
+    with pytest.raises(LeaseLostError, match="paused"):
+        recorder.on_batch(1)
 
 
 def test_partial_resume_rehydrates_valid_shards_and_matches_only_the_unmarked_remainder(

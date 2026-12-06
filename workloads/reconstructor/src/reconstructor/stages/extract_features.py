@@ -31,7 +31,7 @@ from pydantic import TypeAdapter
 from torch import Tensor, cuda, from_numpy, inference_mode  # pyright: ignore[reportUnknownVariableType]
 
 from reconstructor.job_context import JobContext
-from reconstructor.progress_publisher import on_progress, raise_if_lease_lost
+from reconstructor.progress_publisher import on_progress, raise_if_cancelled, raise_if_lease_lost
 from reconstructor.shards import (
     FEATURE_SHARD_PREFIX,
     FEATURE_SHARD_SIZE,
@@ -107,6 +107,8 @@ def extract_features(context: JobContext, prepared: PreparedCapture, outcome: Sh
         shard_global_descriptors: dict[str, NDArray[float32]] = {}
         shard_sizes: dict[str, tuple[int, int]] = {}
         for image_name, _camera_config in shard_image_list:
+            # Abort within one image when the lease is paused or the worker is stopping
+            raise_if_cancelled(context.publisher)
             image_progress += 1
             on_progress(context.publisher, image_progress)
             image = PILImage.open(prepared.capture_session_directory / image_name)

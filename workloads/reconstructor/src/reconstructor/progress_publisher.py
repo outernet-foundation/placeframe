@@ -5,6 +5,7 @@ from concurrent.futures import Future
 from dataclasses import dataclass, field
 from functools import partial
 from json import loads
+from threading import Event
 from time import perf_counter
 from uuid import UUID
 
@@ -32,6 +33,8 @@ class PublisherState:
     phase_start: float | None = None
     phase_timings: list[PhaseTiming] = field(default_factory=list)
     lease_lost_reason: str | None = None
+    lease_paused: bool = False
+    stop_event: Event = field(default_factory=Event)
 
 
 def declare(state: PublisherState, phase: ReconstructionPhase, total: int | None, current: int | None) -> None:
@@ -82,8 +85,19 @@ def on_progress(state: PublisherState, current: int, attempt: int = 1) -> None:
 
 
 def raise_if_lease_lost(state: PublisherState) -> None:
+    if state.stop_event.is_set():
+        raise LeaseLostError("worker stopping")
     if state.lease_lost_reason is not None:
         raise LeaseLostError(state.lease_lost_reason)
+
+
+def raise_if_cancelled(state: PublisherState) -> None:
+    # The per-item check: a paused refusal or a stopping worker aborts compute
+    # within about one item, distinct from the shard-boundary lost check
+    if state.lease_paused:
+        raise LeaseLostError("paused")
+    if state.stop_event.is_set():
+        raise LeaseLostError("worker stopping")
 
 
 def close_active_phase(state: PublisherState, now: float) -> None:
@@ -127,8 +141,13 @@ def _handle_flush_result(state: PublisherState, future: Future[None]) -> None:
         _log_flush_failure(exception)
         return
 
-    # Mark the lease lost with the reason from the refusal body
-    mark_lease_lost(state, _reason_from_body(status, exception.body))
+    # Route the refusal: a paused row sets the cancellation flag; every other
+    # refusal marks the lease lost
+    reason = _reason_from_body(status, exception.body)
+    if reason == "paused":
+        mark_lease_paused(state)
+        return
+    mark_lease_lost(state, reason)
 
 
 def _log_flush_failure(exception: BaseException) -> None:
@@ -149,6 +168,13 @@ def _reason_from_body(status_code: int, body: str | None) -> str:
         return str(loads(body)["reason"])
     except (ValueError, KeyError):
         return "refused"
+
+
+def mark_lease_paused(state: PublisherState) -> None:
+    # Record the pause only on the first refusal and echo the pause to the console
+    if not state.lease_paused:
+        state.lease_paused = True
+        print("[lease paused]")
 
 
 def mark_lease_lost(state: PublisherState, reason: str) -> None:

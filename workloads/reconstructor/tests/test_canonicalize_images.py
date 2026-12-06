@@ -22,7 +22,7 @@ from reconstructor.stages.canonicalize_images import canonicalize_images
 from reconstructor.job_context import JobContext
 from reconstructor.options_builder import OptionsBuilder
 from reconstructor.stages.prepare_capture import PreparedCapture
-from reconstructor.progress_publisher import PublisherState
+from reconstructor.progress_publisher import LeaseLostError, PublisherState, mark_lease_paused
 from reconstructor.uploader import MARKER_FILE_NAME, UploaderState, compute_options_hash, drain, drain_loop
 
 CAMERA_CONFIG = PinholeCameraConfig(
@@ -214,6 +214,32 @@ def test_marker_mismatch_recomputes_from_zero(tmp_path: Path, monkeypatch: pytes
     overwritten_marker = loads(stub.objects[f"{reconstruction_id}/shards/canonical/00000/{MARKER_FILE_NAME}"])
     assert overwritten_marker["pipeline_version"] == context.pipeline_version
     assert flusher.updates == []
+
+
+def test_mid_shard_pause_aborts_within_one_item_and_writes_no_marker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(canonicalize_images_module, "CANONICAL_SHARD_SIZE", 2)
+    context, prepared, stub, _flusher = _build_stage(tmp_path)
+    original_canonicalize = canonicalize_images_module.canonicalize_image
+    canonicalized_image_bodies: list[bytes] = []
+
+    def canonicalize_then_pause(image_body: bytes, orientation: str) -> PILImage.Image:
+        canonical_image = original_canonicalize(image_body, orientation)
+        canonicalized_image_bodies.append(image_body)
+        mark_lease_paused(context.publisher)
+        return canonical_image
+
+    monkeypatch.setattr(canonicalize_images_module, "canonicalize_image", canonicalize_then_pause)
+
+    with pytest.raises(LeaseLostError, match="paused"):
+        canonicalize_images(
+            context, prepared, ShardOutcome(first_shard=0, rehydratable_indexes=frozenset(), silent=False)
+        )
+
+    # The abort lands within one item of the pause and the abandoned shard never uploads
+    assert len(canonicalized_image_bodies) == 1
+    assert stub.put_keys == []
 
 
 def _build_stage(tmp_path: Path) -> tuple[JobContext, PreparedCapture, StubS3Client, RecordingApi]:

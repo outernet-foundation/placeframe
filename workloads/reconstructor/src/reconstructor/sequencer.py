@@ -14,16 +14,14 @@ from pycolmap._core import set_random_seed  # noqa: PLC2701
 
 from reconstructor.colmap_database import build_colmap_database
 from reconstructor.job_context import JobContext
-from reconstructor.progress_publisher import PublisherState, close_active_phase, declare, raise_if_lease_lost
+from reconstructor.progress_publisher import (
+    PublisherState,
+    close_active_phase,
+    declare,
+    raise_if_cancelled,
+    raise_if_lease_lost,
+)
 from reconstructor.settings import get_settings
-from reconstructor.stages.canonicalize_images import canonicalize_images
-from reconstructor.stages.extract_features import extract_features
-from reconstructor.stages.match_features import match_features
-from reconstructor.stages.train_opq import train_opq_matrix
-from reconstructor.stages.generate_pairs import generate_pairs
-from reconstructor.stages.prepare_capture import prepare_capture
-from reconstructor.stages.train_pq import train_product_quantizer
-from reconstructor.stages.reconstruct import reconstruct
 from reconstructor.shards import (
     CANONICAL_SHARD_PREFIX,
     CANONICAL_SHARD_SIZE,
@@ -38,6 +36,14 @@ from reconstructor.shards import (
     VERIFICATION_SHARD_PREFIX,
     shard_count,
 )
+from reconstructor.stages.canonicalize_images import canonicalize_images
+from reconstructor.stages.extract_features import extract_features
+from reconstructor.stages.match_features import match_features
+from reconstructor.stages.train_opq import train_opq_matrix
+from reconstructor.stages.generate_pairs import generate_pairs
+from reconstructor.stages.prepare_capture import prepare_capture
+from reconstructor.stages.train_pq import train_product_quantizer
+from reconstructor.stages.reconstruct import reconstruct
 from reconstructor.uploader import UploaderState, compute_options_hash, drain
 from reconstructor.stages.verify_geometry import partition_verification_shards, verify_geometry
 
@@ -73,6 +79,9 @@ def run_reconstruction(
 
     # Prepare the capture
     prepared = prepare_capture(context)
+
+    # Abort at the pre-work boundary when the lease is paused or the worker is stopping
+    raise_if_cancelled(publisher)
 
     # Seed both random generators when the options carry a deterministic seed
     if reconstruction_options.deterministic_seed is not None:

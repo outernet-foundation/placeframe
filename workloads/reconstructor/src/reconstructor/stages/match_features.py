@@ -16,7 +16,7 @@ from torch import cuda, inference_mode
 from reconstructor.stages.extract_features import Features
 from reconstructor.stages.generate_pairs import Pair
 from reconstructor.job_context import JobContext
-from reconstructor.progress_publisher import PublisherState, on_progress, raise_if_lease_lost
+from reconstructor.progress_publisher import PublisherState, on_progress, raise_if_cancelled, raise_if_lease_lost
 from reconstructor.shards import (
     MATCHES_FILE,
     MATCH_SHARD_PREFIX,
@@ -127,7 +127,10 @@ def match_features(context: JobContext, features: Features, pairs: list[Pair], o
 
 
 def on_batch(publisher: PublisherState, pair_offset: int, completed: int) -> None:
-    # The kernel's batch callback: report the completed pairs from the shard's durable offset
+    # The kernel's batch callback: raise when the lease is paused or the worker is
+    # stopping (aborting the kernel at the batch boundary), then report the completed
+    # pairs from the shard's durable offset
+    raise_if_cancelled(publisher)
     on_progress(publisher, pair_offset + completed)
 
 
