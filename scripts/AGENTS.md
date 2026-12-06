@@ -21,8 +21,8 @@ Registered in `scripts/pyproject.toml`:
 | `loki-query` | `loki_query.py` | Run a LogQL query against the local Loki via `docker exec placeframe-loki-1 wget`, formatting each entry as `HH:MM:SS LEVEL [logGroup] message` (plus exception chain when present). Flags: `--limit`, `--direction`, `--since`, `--raw`. Use this instead of hand-rolling URL-encoded `wget` invocations — the URL encoding is fragile (`+`/`%7C`/quote-escapes) and easy to get subtly wrong. |
 | `migrate` | `migrate.py` | Per-incident migrator hazard override: runs the migrator image once against the running stack's postgres (tag via `boatyard tree-tags`, network discovered from the `pf-postgres` container, owner password from `boatyard.values.yaml`). `--allow-hazard <CLASS>` (repeatable) extends the standing list for that one run; with any extension the run is attended — tty attached, `CONFIRM_PROMPT` set — so pg-schema-diff's y/N prompt on the printed plan is the consent. Creation never goes through the migrator (database-manager bootstraps new databases directly), so every migrator run applies the standing list. |
 | `tune-reconstruction` | `tune_reconstruction.py` | Plackett-Burman sweep over `ReconstructionOptions` per capture. One reconstruction per cell. Aggregates map-quality metrics into a JSON report. |
-| `fit-calibration` | `fit_calibration.py` | Algorithm 1: pick held-out frames, build/reuse reconstructions, localize each held-out frame, fit logistic+isotonic for tight/loose success probability, fit Σ_meas `(α, β)`, write `workloads/localizer/calibration/global.json`. |
-| `gpu-policy` | `gpu_policy.py` | Operator surface for the gpu-orchestrator's loopback publish (default `http://127.0.0.1:5687`, overridable via `GPU_ORCHESTRATOR_URL`): `status` pretty-prints `GET /state`; `set --idle-window/--poll-interval` accepts duration spellings (`30m`, `45s`, bare = seconds), normalizes to int seconds, and PATCHes `/policy` (floors enforced orchestrator-side). Exits non-zero on an unreachable orchestrator or a rejected policy. |
+| `fit-calibration` | `fit_calibration.py` | Algorithm 1: pick held-out frames, build/reuse reconstructions, localize each held-out frame, fit logistic+isotonic for tight/loose success probability, fit Σ_meas `(α, β)`, write `images/localizer/calibration/global.json`. |
+| `gpu-policy` | `gpu_policy.py` | Operator surface for the gpu-orchestrator's loopback publish (default `http://127.0.0.1:5687`, overridable via `GPU_ORCHESTRATOR_URL`): `status` pretty-prints `GET /state` (the live pin values, the availability bits, and the running counts); `set` PATCHes `/policy` with four knobs — `--idle-window/--poll-interval` (duration spellings `30m`, `45s`, bare = seconds, normalized to int seconds) and the pin knobs `--pinned-localizers/--pinned-reconstructors` (plain ints; `pinned_localizers`/`pinned_reconstructors` payload keys) — printing the five echoed values, `gpu_slots` included as the immutable boot fact. Timer floors, pin floors, and the pin-sum cap are enforced orchestrator-side. Exits non-zero on an unreachable orchestrator or a rejected policy. |
 
 `api_auth.py` (shared) and `held_out_selection.py` (consumed by `fit-calibration`) are library modules, not entry points.
 
@@ -34,13 +34,13 @@ Registered in `scripts/pyproject.toml`:
       src/scripts/
         generate_datamodels.py                  -- sqlacodegen datamodel generation
         sqlacodegen_generator.py                -- custom sqlacodegen DeclarativeGenerator (enums, passive deletes, ARRAY binding)
-        api_auth.py                             -- async auth: read boatyard.values.yaml, POST Keycloak, default-header inject
+        api_auth.py                             -- async auth: read boatyard.values.yaml, POST Keycloak, yield a DefaultApi or an AsyncClient
         gpu_policy.py                           -- gpu-orchestrator status/policy verb (loopback surface)
         forward_unity_android_debug_port.py     -- adb port forward for Unity debug
         list_debug_targets.py                   -- enumerate docker containers exposing :5678
         tune_reconstruction.py                  -- PB sweep over ReconstructionOptions
-        fit_calibration.py                      -- Algorithm 1 calibration pipeline
-        held_out_selection.py                   -- HeldOutFrameSelector Protocol + stride impl
+        fit_calibration.py                     -- Algorithm 1 calibration pipeline
+        held_out_selection.py                  -- HeldOutFrameSelector Protocol + stride impl
       tests/
         test_fit_calibration.py
         test_score_compose_generation.py        -- bundle-split compose generation (four artifacts)
@@ -69,7 +69,7 @@ The pipeline orchestrates over backend IDs and writes/reads through the API. The
 
           ^                                          ^
           | write evaluations,                       | read corpus,
-          | trigger reconstructions                  | fit, write workloads/localizer/
+          | trigger reconstructions                  | fit, write images/localizer/
                                                      |   calibration/global.json
 
       scripts/tune_reconstruction.py        scripts/fit_calibration.py
@@ -86,7 +86,7 @@ The pipeline orchestrates over backend IDs and writes/reads through the API. The
                                                  - read cache as corpus
                                                  - fit logistic + isotonic
                                                  - fit Sigma_meas (alpha, beta)
-                                                 - write workloads/localizer/calibration/global.json
+                                                 - write images/localizer/calibration/global.json
 
 The two scripts share `api_auth.authenticated_api_client` and the `localization_evaluations`/`reconstructions` API surface, but no code path or intermediate file. `tune-reconstruction` does not write to the calibration cache; `fit-calibration` does not call the PB sweep machinery.
 
@@ -103,7 +103,7 @@ The two scripts share `api_auth.authenticated_api_client` and the `localization_
 The procedure `fit-calibration` runs per capture (`fit_calibration.py` and the reconstructor working in concert):
 
 1. **Hold out frames at map-build time.** `HeldOutFrameSelector` (default stride) picks ~100 timestamps from `frames.csv`. Those go into `ReconstructionOptions.held_out_frame_timestamps`; the reconstructor filters them out of `frames.csv` and skips the matching images. The COLMAP map is built from the remaining frames.
-2. **Reconstructor aligns the map to truth.** The reconstructor pins the first registered frame's COLMAP pose to its `frames.csv` truth pose via single-anchor `Sim3d`; this places the rebuilt map in the capture's truth frame. Separately and only as a diagnostic, the reconstructor solves rigid (no-scale) Procrustes over all registered frames and emits per-capture residuals (`truth_alignment_rms_residual_m`, `truth_alignment_max_residual_m`); these ride the manifest and the operator (or the fit script) uses them to filter unreliable captures. The Procrustes transform itself is not applied to the reconstruction. See `workloads/reconstructor/AGENTS.md`.
+2. **Reconstructor aligns the map to truth.** The reconstructor pins the first registered frame's COLMAP pose to its `frames.csv` truth pose via single-anchor `Sim3d`; this places the rebuilt map in the capture's truth frame. Separately and only as a diagnostic, the reconstructor solves rigid (no-scale) Procrustes over all registered frames and emits per-capture residuals (`truth_alignment_rms_residual_m`, `truth_alignment_max_residual_m`); these ride the manifest and the operator (or the fit script) uses them to filter unreliable captures. The Procrustes transform itself is not applied to the reconstruction. See `images/reconstructor/AGENTS.md`.
 3. **Per held-out frame.** Run the localizer; the map is already in truth-frame so the localizer's `camera_from_map` doubles as `camera_from_world`. Invert to get the estimated camera pose. Compute `err_t = ||truth_position - estimated_position||` and `err_r = || log(R_truth * R_estimated^-1) ||` (degrees, via `scipy.spatial.transform.Rotation.magnitude`). Record `(metrics, map_features, recon_config, loc_config, device, err_t, err_r, se3_residual, pnp_covariance)` to `localization_evaluations`.
 4. **Pool across all captures and configs**, add binary labels: `success_tight = err_t < 5cm AND err_r < 1deg`, `success_loose = err_t < 30cm AND err_r < 5deg`.
 5. **Fit logistic regression** (`LogisticRegression(class_weight='balanced')`) on the 9-feature vector (`log(num_inliers+1)`, `inlier_ratio`, `reproj_err / image_diagonal_pixels`, `inlier_coverage`, `log(num_matches+1)`, `log(map_image_count+1)`, `log(map_point_count+1)`, `map_avg_track_length`, `map_viewpoint_diversity`).
@@ -111,7 +111,7 @@ The procedure `fit-calibration` runs per capture (`fit_calibration.py` and the r
 7. **Fit Σ_meas scaling.** For each held-out localization, compute SE(3) residual `e = log(P_truth_in_map * P_estimated^-1) ∈ R^6`. Solve scalar `α, β` that maximize `sum_i log N(e_i; 0, alpha * PnP_cov_i + beta * I)` via `scipy.optimize.minimize(L-BFGS-B)`. The scalars carry the empirical "actual pose-error spread relative to PnP_cov" signal that PnP_cov alone misses.
 8. **Optional 10% holdout** for Brier score and reliability diagram in fit metadata.
 
-Output: `CalibrationArtifact(tight, loose, sigma_meas_alpha, sigma_meas_beta_rotation, sigma_meas_beta_translation, loose_min, tight_min, ...)` written to `workloads/localizer/calibration/global.json` by default. Schema: `packages/python/core/AGENTS.md` "Calibration".
+Output: `CalibrationArtifact(tight, loose, sigma_meas_alpha, sigma_meas_beta_rotation, sigma_meas_beta_translation, loose_min, tight_min, ...)` written to `images/localizer/calibration/global.json` by default. Schema: `packages/python/core/AGENTS.md` "Calibration".
 
 ### Driver-side localization
 
@@ -150,12 +150,12 @@ Deterministic, scales to capture length, gives even temporal spacing → roughly
 
 **`StrideHeldOutSelector` as the starter.** Deterministic (same `frames.csv` + `target_count` → same selection), scales to capture length, and gives roughly even spatial coverage on smooth capture paths (a continuous-walk operator's temporal stride approximates a spatial stride). Cheaper than computing positions from the CSV and voxel-binning. The Protocol registry exists so smarter strategies (post-build filter, spatial voxel-bin, hybrid) can be added without touching the orchestration loop.
 
-**Single shared auth helper.** `api_auth.authenticated_api_client()` is an async context manager that reads `PUBLIC_URL` from the environment or `boatyard.values.yaml`, fetches a Keycloak token, and yields a `DefaultApi`. Both `fit_calibration` and `tune_reconstruction` use it. The token is injected as a default header rather than via `Configuration(access_token=...)` because the openapi-generator output emits empty `_auth_settings` on every method — the documented `access_token` kwarg has no effect end-to-end. This is a generator-config gap (every consumer of `placeframe_api_client` has the same blind spot), worked around locally because fixing the generator config is out of scope for this directory.
+**Single shared auth helper.** `api_auth.authenticated_api_client()` is an async context manager that reads `PUBLIC_URL` from the environment or `boatyard.values.yaml`, fetches a Keycloak token, and yields a `DefaultApi`. Both `fit_calibration` and `tune_reconstruction` use it; auth resolution stays in this one module. The token is injected as a default header rather than via `Configuration(access_token=...)` because the openapi-generator output emits empty `_auth_settings` on every method — the documented `access_token` kwarg has no effect end-to-end. This is a generator-config gap (every consumer of `placeframe_api_client` has the same blind spot), worked around locally because fixing the generator config is out of scope for this directory.
 
 ## See also
 
 - [`boatyard`](https://github.com/outernet-foundation/boatyard) — the standalone package holding the Docker-stack lifecycle (`up`, `down`, `build`) and the tree-tag helpers, a pinned PyPI dependency of this package (CLI-only; `scripts/` invokes it as `uv run --locked boatyard <verb>` and imports nothing from it).
 - [`unity-devkit`'s `AGENTS.md`](https://github.com/outernet-foundation/unity-devkit/blob/main/AGENTS.md) — the standalone Unity build toolkit, which also hosts the `install` command. `scripts/` no longer imports from it; the dependency was dropped when `install.py` moved.
-- `workloads/localizer/AGENTS.md` — defines the `/version` and `/localize` endpoints that `fit-calibration` consumes and the `pipeline_version` baked into the localizer image.
-- `workloads/reconstructor/AGENTS.md` — defines the single-anchor truth-frame alignment and the Procrustes-residual diagnostic metrics that Algorithm 1 step 2 relies on.
+- `images/localizer/AGENTS.md` — defines the `/version` and `/localize` endpoints that `fit-calibration` consumes and the `pipeline_version` baked into the localizer image.
+- `images/reconstructor/AGENTS.md` — defines the single-anchor truth-frame alignment and the Procrustes-residual diagnostic metrics that Algorithm 1 step 2 relies on.
 - `packages/python/core/AGENTS.md` "Calibration" — schema of `CalibrationArtifact`, `Features`, `ToleranceModel`, `RawMapMetrics`, `RawLocalizationMetrics`.

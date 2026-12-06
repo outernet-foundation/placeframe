@@ -2,11 +2,11 @@
 
 ## What this is
 
-`placeframe_core` is the workspace Python package that holds the vocabulary shared between Placeframe's backend services. It contains the Pydantic schemas that travel over HTTP and through Postgres JSONB columns, the coordinate-frame primitives that bridge OpenCV-space (reconstructor / COLMAP) and Unity-space (phone clients / localizer responses), the image and intrinsics canonicalization used by both the map-builder and the query path, the HDF5 / FAISS-OPQ on-disk artifact formats, and the global confidence-calibration model. The distribution name is `placeframe-core` (published to PyPI under that name; tag ledger `placeframe-core-python-v*`) and every import is `from placeframe_core.<module>`. `docker/api/`, `docker/lease-server/`, `workloads/localizer/`, `workloads/reconstructor/`, and `scripts/` declare it as a workspace dep; the capture repo (placeframe-capture-tool) consumes it from PyPI — it is the cross-repo wire-type home (capture-tar contract). See `workloads/AGENTS.md` for the service mesh that consumes these types.
+`placeframe_core` is the workspace Python package that holds the vocabulary shared between Placeframe's backend services. It contains the Pydantic schemas that travel over HTTP and through Postgres JSONB columns, the coordinate-frame primitives that bridge OpenCV-space (reconstructor / COLMAP) and Unity-space (phone clients / localizer responses), the image and intrinsics canonicalization used by both the map-builder and the query path, the HDF5 / FAISS-OPQ on-disk artifact formats, and the global confidence-calibration model. The distribution name is `placeframe-core` (published to PyPI under that name; tag ledger `placeframe-core-python-v*`) and every import is `from placeframe_core.<module>`. `docker/api/`, `docker/lease-server/`, `images/localizer/`, `images/reconstructor/`, and `scripts/` declare it as a workspace dep; the capture repo (placeframe-capture-tool) consumes it from PyPI — it is the cross-repo wire-type home (capture-tar contract). See `images/AGENTS.md` for the service mesh that consumes these types.
 
 ## Shape
 
-The package is flat: 16 leaf modules under `src/placeframe_core/`, no `__init__.py` re-exports, every consumer imports from a leaf. There are no tests inside `placeframe_core/`; behaviour is exercised end-to-end from the consumer test suites (`workloads/localizer/tests/test_build_metrics.py`, `workloads/reconstructor/tests/test_rig.py`, `scripts/tests/test_fit_calibration.py`).
+The package is flat: 16 leaf modules under `src/placeframe_core/`, no `__init__.py` re-exports, every consumer imports from a leaf. There are no tests inside `placeframe_core/`; behaviour is exercised end-to-end from the consumer test suites (`images/localizer/tests/test_build_metrics.py`, `images/reconstructor/tests/test_rig.py`, `scripts/tests/test_fit_calibration.py`).
 
 ### Modules by role
 
@@ -30,8 +30,8 @@ The package is flat: 16 leaf modules under `src/placeframe_core/`, no `__init__.
 
 **On-disk artifact format.**
 
-- `h5.py` — `GLOBAL_DESCRIPTORS_FILE = "global_descriptors.h5"`, `FEATURES_FILE = "features.h5"`, gzip-compressed chunked writers and image-name-keyed readers. The reconstructor writes; the localizer reads. Dataset names `global_descriptor`, `keypoints`, `pq_codes` are constants here.
-- `opq.py` — FAISS OPQ matrix and product-quantizer training, encoding, decoding, and IO. File names `opq_matrix.tf` and `pq_quantizer.pq` pinned here. `decode_descriptors` L2-normalizes its reconstructed descriptors (with a `+1e-12` float32 denominator to avoid divide-by-zero).
+- `h5.py` — `GLOBAL_DESCRIPTORS_FILE = "global_descriptors.h5"`, `FEATURES_FILE = "features.h5"`, `KEYPOINTS_FILE = "keypoints.h5"`, `DESCRIPTORS_FILE = "descriptors.h5"`, gzip-compressed chunked writers and image-name-keyed readers. The reconstructor writes; the localizer reads. Dataset names `global_descriptor`, `keypoints`, `pq_codes`, `descriptors` are constants here. Descriptors are the largest intermediate and matching quality is insensitive to the precision cut, so they are stored `float16` (`write_descriptors`) and read back to the pipeline's working `float32` (`read_descriptors`).
+- `opq.py` — FAISS OPQ matrix and product-quantizer training, encoding, decoding, and IO. File names `opq_matrix.tf` and `pq_quantizer.pq` pinned here. `__all__` re-exports `OPQMatrix` and `ProductQuantizer` so consumers can type against this module without importing faiss. `decode_descriptors` L2-normalizes its reconstructed descriptors (with a `+1e-12` float32 denominator to avoid divide-by-zero).
 
 **Confidence-calibration model.**
 
@@ -53,7 +53,7 @@ The package is flat: 16 leaf modules under `src/placeframe_core/`, no `__init__.
 Ranked by import volume:
 
     localizer  (30 sites)  -- localize, build_metrics, map, main, schemas, torch_ops, tests
-    reconstructor (22)     -- run_reconstruction, rig, main, metrics_builder, options_builder, tests
+    reconstructor (25)     -- sequencer, main, job_context, options_builder, uploader, stages/{canonicalize_images, extract_features, generate_pairs, match_features, prepare_capture, reconstruct, train_opq, train_pq, verify_geometry}, tests
     api (13)               -- routers/{localization, reconstructions, leases, capture_sessions}
     zed-capture (4)        -- zed/zed.py (manifest writer; capture repo, via PyPI)
     scripts                -- fit_calibration, tune_reconstruction
@@ -81,7 +81,7 @@ Flipping `LOCAL_FEATURE_RESIZE_SHORTER_SIDE`, `RETRIEVAL_TILE_OVERLAP_FRACTION`,
 
 **Pydantic on the schema side, pure numpy/torch on the math side.** Schemas need OpenAPI-generability and JSON round-tripping (they end up in C# via `generate-clients` and in Postgres JSONB via the API). Math functions need numpy-array-in / numpy-array-out so they compose with both the reconstructor's training loop and the localizer's per-query path with no Pydantic overhead. The two halves of the package never wrap each other.
 
-**`AxisConvention` is a tag, not a dispatch.** The enum lives on `CaptureSessionManifest` and labels the producer's coordinate system, but core does not branch on it internally — callers do (the reconstructor's `rig.py` calls `change_basis_opencv_from_unity_pose` when the manifest is `UNITY`). Keeping the dispatch out of core means consumers can localize their own coordinate logic without paying for an indirection on every pose.
+**`AxisConvention` is a tag, not a dispatch.** The enum lives on `CaptureSessionManifest` and labels the producer's coordinate system, but core does not branch on it internally — callers do (the reconstructor's `build_rig` in `images/reconstructor/src/reconstructor/stages/prepare_capture.py` applies the `basis_change_opencv_from_unity` matrix when the manifest is `UNITY`). Keeping the dispatch out of core means consumers can localize their own coordinate logic without paying for an indirection on every pose.
 
 **Quaternion order is xyzw everywhere.** Matches `scipy.spatial.transform.Rotation.from_quat`'s default and the Unity / glTF convention. No `Float4`-with-wxyz ambiguity.
 
@@ -97,6 +97,6 @@ Flipping `LOCAL_FEATURE_RESIZE_SHORTER_SIDE`, `RETRIEVAL_TILE_OVERLAP_FRACTION`,
 
 ## See also
 
-- `workloads/AGENTS.md` -- the service mesh that consumes these types. Core is the vocabulary on the arrows between services; that doc describes the arrows.
-- `scripts/src/scripts/fit_calibration.py` -- the producer of `workloads/localizer/calibration/global.json`. Reads `placeframe_core.calibration`, `placeframe_core.capture_session_manifest`, and `placeframe_core.localization_metrics`'s defaults.
+- `images/AGENTS.md` -- the service mesh that consumes these types. Core is the vocabulary on the arrows between services; that doc describes the arrows.
+- `scripts/src/scripts/fit_calibration.py` -- the producer of `images/localizer/calibration/global.json`. Reads `placeframe_core.calibration`, `placeframe_core.capture_session_manifest`, and `placeframe_core.localization_metrics`'s defaults.
 - `packages/generated/` -- the OpenAPI client packages (Python and C#) generated from API routes that respond with `placeframe_core` schemas. A schema change here requires running `generate-clients`.

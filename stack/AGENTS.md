@@ -1,18 +1,18 @@
-# stack/
+# deploy/
 
 ## What this is
 
 The score tier: one authored description per service, compiled into two renderings —
-four Docker compose artifacts under `stack/generated/compose/` (one per assembly unit:
+four Docker compose artifacts under `deploy/generated/compose/` (one per assembly unit:
 the core bundle split per GPU variant, the keycloak bundle, the relay) and
-`stack/generated/k8s/manifests.yaml` (Kubernetes, one monolithic artifact). Coverage is
-the full stack — the hand compose files are deleted; `stack/score/` holds the authored
-sources, `stack/generated/` the committed artifacts, and the repo's `boatyard.yml`
+`deploy/generated/k8s/manifests.yaml` (Kubernetes, one monolithic artifact). Coverage is
+the full stack — the hand compose files are deleted; `deploy/score/` holds the authored
+sources, `deploy/generated/` the committed artifacts, and the repo's `boatyard.yml`
 root `services:` vocabulary plus the `bundles:` selector in `boatyard.values.yaml` assemble
 the artifacts at `up`/`down`, with boatyard emitting the gateway (caddy) from the routes
 the workload annotations declare.
 
-    stack/score/            authored
+    deploy/score/            authored
       api.yaml              workload contracts (tier-neutral), image sources declared as
       lease-server.yaml     boatyard annotations (dockerfile: or lock:); the image
                             line itself is never authored — generate-score injects the
@@ -31,7 +31,7 @@ the workload annotations declare.
                             group), base images, the k8s section
     boatyard.k8s-pins.yml   deploy record written only by `boatyard bump` (the k8s artifact's
                             image-tag pins); absent until the first certified bump
-    stack/generated/        committed artifacts, never hand-edited
+    deploy/generated/        committed artifacts, never hand-edited
       compose/compose.{core-cuda,core-rocm}.yaml         core bundle per GPU variant
       compose/compose.auth-keycloak.yaml                  the OIDC provider bundle
       compose/compose.tunnel-ngrok.yaml                   the relay artifact
@@ -78,7 +78,7 @@ This checkout carries ignored dirt under the allowlist (`__pycache__`, `build/`,
 run from this tree mints tags only this machine can reproduce, and CI's
 `generate-score --check` (clean checkout) fails against them. Regenerate for commit from
 a clean clone of the branch tip (`git clone --branch <branch> . /tmp/clean && cd /tmp/clean`,
-run the verb there, copy `stack/generated/**` back); a regeneration run from the dirty
+run the verb there, copy `deploy/generated/**` back); a regeneration run from the dirty
 tree is for local `up` only — its tags name daemon-local bits.
 
 The score tools (score-compose 0.42.0, score-k8s 0.15.0, helm 3.22.1) are pinned and
@@ -111,7 +111,7 @@ in the artifacts — the dev overlay is unbuilt, trigger-gated design in boatyar
 `design/dev-overlay.md`.
 External consumers (Make-it-Sing) declare the published OCI bundles as `ref: oci://`
 entries instead, or point a `path_overrides:` entry at a sibling checkout's
-`stack/generated/compose/` output.
+`deploy/generated/compose/` output.
 
 The gateway is emitted by boatyard from per-service route claims — never authored in
 `boatyard.yml`: `gateway_port: 8443` (an integer in `boatyard.yml`)
@@ -147,9 +147,9 @@ carries one.
 
 ```bash
 docker compose --project-directory . \
-  -f stack/generated/compose/compose.core-cuda.yaml \
-  -f stack/generated/compose/compose.auth-keycloak.yaml \
-  -f stack/generated/compose/compose.tunnel-ngrok.yaml up -d
+  -f deploy/generated/compose/compose.core-cuda.yaml \
+  -f deploy/generated/compose/compose.auth-keycloak.yaml \
+  -f deploy/generated/compose/compose.tunnel-ngrok.yaml up -d
 # teardown: same command with `down --remove-orphans`
 # slots fill from the shell you invoke this in; `up`'s per-run env file (values + lock
 # fans) is the sanctioned materialization and rides in the OS temp dir
@@ -173,7 +173,7 @@ the anonymous core never sees it). Reach the api through the edge at
 ## Deploy: Kubernetes
 
 ```bash
-kubectl apply -f stack/generated/k8s/manifests.yaml
+kubectl apply -f deploy/generated/k8s/manifests.yaml
 ```
 
 The cluster is a precondition. On the real cluster Argo CD applies this file (see the infra
@@ -186,7 +186,7 @@ Keycloak CR, no operator, and no ExternalName alias, so `keycloak:8080` resolves
 on both tiers.
 
 Against a local cluster (k3d), generate with `--local`: it selects the `local-path` storage
-class and writes to the gitignored `stack/generated/k8s/manifests.local.yaml`, leaving the
+class and writes to the gitignored `deploy/generated/k8s/manifests.local.yaml`, leaving the
 committed artifact untouched — `local-path` reaching the real cluster leaves the Postgres and
 SeaweedFS volumes unbindable on the next rebuild. Create the cluster with
 `k3d cluster create score-poc --no-lb --k3s-arg "--disable=traefik@server:0"`. Install KEDA
@@ -194,7 +194,7 @@ next — the operator is cluster tier (infra's Pulumi release on the real cluste
 rides the artifact): `kubectl apply -f https://github.com/kedacore/keda/releases/download/v2.20.2/keda-2.20.2-core.yaml`
 — without its CRDs the artifact's ScaledObject does not apply, and without the operator the
 reconstructor sits at zero replicas. With no Pulumi locally, mint the Secret
-first: every key in the generated mint list `stack/generated/secrets.txt` must exist on the
+first: every key in the generated mint list `deploy/generated/secrets.txt` must exist on the
 `placeframe-secrets` Secret (random hex for the credentials, real values or empty strings
 for the passthroughs like `PUBLIC_URL` and the `AUTH_*` block). For OIDC mode mint
 `AUTH_JWKS_URL` as `http://keycloak:8080/realms/placeframe-dev/protocol/openid-connect/certs`
@@ -269,15 +269,15 @@ proliferate.
   provisioners' single digest source: they have no runtime env-file, so no compose-style
   `${VAR}` slot is available there.
 - **K8s config content arrives by inclusion, never hand mirrors.** The alloy ConfigMap
-  body is `include: workloads/alloy/config.alloy`; the loki chart's entire config is the
-  committed `workloads/loki/config.yaml` through the `structuredConfig` full-override in
+  body is `include: images/alloy/config.alloy`; the loki chart's entire config is the
+  committed `images/loki/config.yaml` through the `structuredConfig` full-override in
   `values/loki.yaml` (the chart's templated config is blanked; the chart validator still
   demands a structured `schema_config`, which is why the override rides `structuredConfig`
   rather than the `loki.config` string); grafana's datasources ride `include-yaml:`. One
   committed file feeds both renderings — no standing copy to keep in sync.
 - **The mint list is derived, never authored.** generate-score walks the generated k8s
   artifact's `secretKeyRef`s into `placeframe-secrets` and writes
-  `stack/generated/secrets.txt` — the exact key set that Secret must contain; a
+  `deploy/generated/secrets.txt` — the exact key set that Secret must contain; a
   compose-only rendering mints an empty list. No secrets vocabulary is declared anywhere.
 - **Compose artifacts are hermetic: zero host-filesystem references.** score-compose
   materializes workload `files:` as binds into its state dir; boatyard's post-pass
@@ -296,7 +296,7 @@ proliferate.
   so non-secret config rides the same Secret. Both artifacts are safe to commit.
 - **`AUTH_JWKS_URL` is a config-provisioner passthrough in both renderings**, never a baked
   keycloak URL: the api boots anonymous mode only when the issuer is empty *and* every auth
-  endpoint is empty (`check_auth_config` in `workloads/api/src/settings.py`); a baked JWKS
+  endpoint is empty (`check_auth_config` in `images/api/src/settings.py`); a baked JWKS
   URL would crash anonymous boots. It moved onto `placeframe-config` with the bundle split —
   the core artifact carries no oidc-issuer provisioner, so no workload in it may hang auth
   wiring off that resource type.
@@ -314,7 +314,7 @@ proliferate.
   stay in agreement.
 - **The realm is converged post-boot by the configurator in both tiers.** The
   auth-initializer image waits for keycloak's admin API, then creates or updates the
-  realm from `workloads/auth-initializer/realm-export/placeframe.json` — substituting the
+  realm from `images/auth-initializer/realm-export/placeframe.json` — substituting the
   `${KEYCLOAK_*}` and `${PUBLIC_URL}` slots from its env (compose env-file slots, k8s
   `secretKeyRef`s; the mint list carries the three lifespan keys). The file-import path
   is dead: the realm-configurator Job is a bare Job, and KeycloakRealmImport cannot
@@ -325,7 +325,7 @@ proliferate.
   `KEYCLOAK_ADMIN_PASSWORD` is consumed by both renderings.
 - **The realm name and the magic uids are load-bearing constants — named here, not
   linted.** The keycloak realm `placeframe-dev` is baked into
-  `workloads/auth-initializer/realm-export/placeframe.json` and every OIDC path derives
+  `images/auth-initializer/realm-export/placeframe.json` and every OIDC path derives
   from it. It is declared in the two oidc-issuer provisioner states and the compose
   observability state (bodies template `{{ .State.realm }}`); it never leaves the
   bundle — the door does no token validation, and the eventual oauth2-proxy validator
@@ -421,12 +421,12 @@ proliferate.
   at all — variables take `${listeners.<name>.port}` directly. The orchestrator's
   `LOCALIZER_URL`/`LEASE_SERVER_URL` are service-ports too. The api's localizer wiring does not use a service-port: it
   declares the `localizer-router` resource (`type: localizer-router`,
-  `stack/score/api.yaml`) and consumes two outputs — `address` (`LOCALIZER_ROUTER_ADDRESS`)
+  `deploy/score/api.yaml`) and consumes two outputs — `address` (`LOCALIZER_ROUTER_ADDRESS`)
   and `managed` (`LOCALIZER_ROUTER_MANAGED`). The provisioner pair is outputs-only on both
-  tiers: compose (`stack/score/compose/localizer-router.yaml`) templates the orchestrator's
+  tiers: compose (`deploy/score/compose/localizer-router.yaml`) templates the orchestrator's
   listener through `{listener: gpu-orchestrator.http}` state and outputs
   `http://gpu-orchestrator:8000` / `true`; k8s
-  (`stack/score/k8s/localizer-router.yaml`) includes the localizer workload itself and
+  (`deploy/score/k8s/localizer-router.yaml`) includes the localizer workload itself and
   outputs `http://localizer:8000` / `false`. The gpu-orchestrator is a compose-only
   workload (absent from the k8s list, like the relay), carrying the
   `boatyard/docker-socket` annotation for its container control; it gates on the
@@ -436,13 +436,33 @@ proliferate.
   the patch templates its one reader). A workload carrying the autostart annotation is
   created stopped by `boatyard up` (`docker compose up -d --no-start`, then `docker compose
   start` of everything unheld — the selective-start is `up` logic, not a patch template)
-  and is left for the gpu-orchestrator's reconcile loop: its first tick starts what the
-  demand policy wants — exactly one GPU container under contention, both when
-  uncontended — so the orchestrator is always the starter in every deployment. Any
+  and is left for the gpu-orchestrator's reconcile loop: its first tick starts the
+  count-allocation policy's desired container counts — so the orchestrator is always the
+  starter in every deployment. Any
   service can carry the annotation, gpu or not; removing it
   restores auto-start. The caveat: raw `docker compose up` (the pressure valve) starts
-  both GPU containers — the dual-start returns; use `boatyard up` or start services
-  selectively.
+  every pool container of both GPU classes — the dual-start returns; use `boatyard up` or
+  start services selectively.
+- **The GPU container pool size rides `boatyard/replicas` as a values-interpolated marker** —
+  the localizer and reconstructor workloads carry
+  `boatyard/replicas: "${GPU_SLOTS:?GPU_SLOTS must be set in boatyard.values.yaml}"`. The
+  annotation value is never an authored count: the workload lens validates it as a positive
+  integer or a `${...}` slot spelling, the patch template carries the marker as the service
+  label (score-compose's typed output model refuses a non-int `replicas` value), and the
+  artifact stops there — `deploy.replicas` is written only into `up`'s per-bundle override
+  document, resolved from the same values table that writes the per-run env file (a
+  published bundle must decode without interpolation, and compose's publish encoder
+  refuses a templated typed field). Docker compose interpolates `${GPU_SLOTS}` from the
+  per-run env file at
+  `up` — no default exists anywhere in the chain, and the `:?` required-variable form makes
+  `up` refuse hard when values do not set `GPU_SLOTS`, so the pool size lives only in
+  `boatyard.values.yaml` and the container count is invocation state, never
+  baked truth. `up -d --no-start` creates K stopped containers of the class (the
+  gpu-orchestrator's pool — see `images/gpu-orchestrator/AGENTS.md`). Consumption is
+  compose-only, like the docker-socket bind: the k8s rendering accepts the annotation into
+  the workload vocabulary and consumes nothing — the raw `${...}` marker text rides the k8s
+  pod-template annotations inertly, and activation there stays KEDA for the reconstructor
+  and always-on for the localizer.
 - **KEDA scale-to-zero is declared as a workload resource** (`type: keda-scaled-object`): the
   k8s provisioner renders the ScaledObject (postgres trigger on queued reconstructions,
   300 s cooldown, `maxReplicaCount: 8` baked — per-cloud node caps stay in the ASG/MIG/CAS
@@ -465,7 +485,7 @@ proliferate.
   never `{{ .State.x }}` templates: templated values render after the compile's yaml dump,
   where no escaping can apply.
 - **The generated k8s mechanics are test-locked** — `scripts/tests/test_score_k8s_generation.py`
-  asserts against the committed `stack/generated/k8s/manifests.yaml`: the GPU patches, the
+  asserts against the committed `deploy/generated/k8s/manifests.yaml`: the GPU patches, the
   service-port URLs, and the KEDA CRs — and that no KEDA operator documents ride the
   artifact. The compose bundle split has its twin in
   `scripts/tests/test_score_compose_generation.py`, asserting the committed artifacts:
@@ -479,4 +499,4 @@ proliferate.
 
 - [`boatyard's `AGENTS.md`](https://github.com/outernet-foundation/boatyard/blob/main/AGENTS.md)
   — `generate-score` internals (placeholder expansion, bind inlining, determinism suite).
-- `workloads/AGENTS.md` — the running stack's service inventory, data flow, auth model.
+- `images/AGENTS.md` — the running stack's service inventory, data flow, auth model.
