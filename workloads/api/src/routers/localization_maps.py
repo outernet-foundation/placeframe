@@ -75,61 +75,6 @@ async def delete_localization_maps(
     return None
 
 
-async def fetch_localization_maps(
-    session: AsyncSession,
-    ids: list[UUID] | None = None,
-    reconstruction_ids: list[UUID] | None = None,
-    position_x: float | None = None,
-    position_y: float | None = None,
-    position_z: float | None = None,
-    radius: float | None = None,
-) -> list[LocalizationMapRead]:
-    spatial_params = [position_x, position_y, position_z, radius]
-    has_spatial = any(p is not None for p in spatial_params)
-    if has_spatial and not all(p is not None for p in spatial_params):
-        raise ClientException(
-            "Cannot provide partial spatial parameters; position_x, position_y, position_z, and radius must all be provided together"
-        )
-
-    if has_spatial and (ids or reconstruction_ids):
-        raise ClientException("Cannot combine spatial filter with ids or reconstruction_ids")
-
-    if ids and reconstruction_ids:
-        raise ClientException("Cannot filter by both ids and reconstruction_ids")
-
-    query = select(LocalizationMap)
-
-    if ids:
-        query = query.where(LocalizationMap.id.in_(ids))
-
-    if reconstruction_ids:
-        query = query.where(LocalizationMap.reconstruction_id.in_(reconstruction_ids))
-
-    if has_spatial:
-        query = query.where(
-            exists(
-                select(1)
-                .select_from(text("localization_map_camera_positions cp"))
-                .where(text("cp.localization_map_id = localization_maps.id"))
-                .where(
-                    func.ST_3DDWithin(
-                        func.ST_MakePoint(text("cp.position_x"), text("cp.position_y"), text("cp.position_z")),
-                        func.ST_MakePoint(position_x, position_y, position_z),
-                        radius,
-                    )
-                )
-            )
-        )
-
-    result = await session.execute(query)
-    rows = result.scalars().all()
-
-    # if (ids and len(ids) != len(rows)) or (reconstruction_ids and len(reconstruction_ids) != len(rows)):
-    #     raise NotFoundException("One or more LocalizationMaps not found")
-
-    return [localization_map_to_dto(row) for row in rows]
-
-
 @get("")
 async def get_localization_maps(
     session: AsyncSession,
@@ -196,6 +141,61 @@ async def update_localization_maps(
             await sync_camera_positions(session, row)
 
     return [localization_map_to_dto(r) for r, _ in rows]
+
+
+async def fetch_localization_maps(
+    session: AsyncSession,
+    ids: list[UUID] | None = None,
+    reconstruction_ids: list[UUID] | None = None,
+    position_x: float | None = None,
+    position_y: float | None = None,
+    position_z: float | None = None,
+    radius: float | None = None,
+) -> list[LocalizationMapRead]:
+    spatial_params = [position_x, position_y, position_z, radius]
+    has_spatial = any(p is not None for p in spatial_params)
+    if has_spatial and not all(p is not None for p in spatial_params):
+        raise ClientException(
+            "Cannot provide partial spatial parameters; position_x, position_y, position_z, and radius must all be provided together"
+        )
+
+    if has_spatial and (ids or reconstruction_ids):
+        raise ClientException("Cannot combine spatial filter with ids or reconstruction_ids")
+
+    if ids and reconstruction_ids:
+        raise ClientException("Cannot filter by both ids and reconstruction_ids")
+
+    query = select(LocalizationMap)
+
+    if ids:
+        query = query.where(LocalizationMap.id.in_(ids))
+
+    if reconstruction_ids:
+        query = query.where(LocalizationMap.reconstruction_id.in_(reconstruction_ids))
+
+    if has_spatial:
+        query = query.where(
+            exists(
+                select(1)
+                .select_from(text("localization_map_camera_positions cp"))
+                .where(text("cp.localization_map_id = localization_maps.id"))
+                .where(
+                    func.ST_3DDWithin(
+                        func.ST_MakePoint(text("cp.position_x"), text("cp.position_y"), text("cp.position_z")),
+                        func.ST_MakePoint(position_x, position_y, position_z),
+                        radius,
+                    )
+                )
+            )
+        )
+
+    result = await session.execute(query)
+    rows = result.scalars().all()
+
+    # if (ids and len(ids) != len(rows)) or (reconstruction_ids and len(reconstruction_ids) != len(rows)):
+    #     raise NotFoundException("One or more LocalizationMaps not found")
+
+    return [localization_map_to_dto(row) for row in rows]
 
 
 router = Router(

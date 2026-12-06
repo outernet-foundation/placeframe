@@ -22,19 +22,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..database import get_session
 
 
-async def _delete_group_recursive(session: AsyncSession, group: Group) -> None:
-    # Delete child nodes
-    await session.execute(sql_delete(Node).where(Node.parent_id == group.id))
-
-    # Recursively delete child groups
-    result = await session.execute(select(Group).where(Group.parent_id == group.id))
-    for child in result.scalars().all():
-        await _delete_group_recursive(session, child)
-
-    # Delete the group itself
-    await session.delete(group)
-
-
 @post("")
 async def create_group(session: AsyncSession, data: GroupCreate) -> GroupRead:
     if data.parent_id is not None:
@@ -137,6 +124,19 @@ async def update_groups(
     for row in rows:
         await session.refresh(row)
     return [group_to_dto(r) for r in rows]
+
+
+async def _delete_group_recursive(session: AsyncSession, group: Group) -> None:
+    # Delete child nodes
+    await session.execute(sql_delete(Node).where(Node.parent_id == group.id))
+
+    # Recursively delete child groups
+    result = await session.execute(select(Group).where(Group.parent_id == group.id))
+    for child in result.scalars().all():
+        await _delete_group_recursive(session, child)
+
+    # Delete the group itself
+    await session.delete(group)
 
 
 router = Router(

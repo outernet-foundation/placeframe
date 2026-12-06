@@ -55,16 +55,30 @@ s3_client = create_s3_client(
 MIN_TEMPORAL_COVERAGE = 0.5
 
 
-class CaptureDeleteRefusedException(HTTPException):
-    status_code = HTTP_409_CONFLICT
-
-
 class CaptureSessionUploadRequest(MultipartRequestModel):
     device_type: DeviceType
     data: UploadFile
     name: str
     id: UUID | None = None
     recorded_at: AwareDatetime | None = None
+
+
+class ExpandedReconstruction(BaseModel):
+    reconstruction: ReconstructionReadWithQueue
+    localization_map_id: UUID | None = None
+
+
+class ExpandedCaptureSession(BaseModel):
+    capture_session: CaptureSessionRead
+    reconstructions: list[ExpandedReconstruction]
+
+
+class CaptureSessionsExpanded(BaseModel):
+    capture_sessions: list[ExpandedCaptureSession]
+
+
+class CaptureDeleteRefusedException(HTTPException):
+    status_code = HTTP_409_CONFLICT
 
 
 @post("", operation_class=MultipartRequestOperation)
@@ -188,20 +202,6 @@ async def get_capture_sessions(
 
     results = [capture_session_to_dto(row) for row in result.scalars().all()]
     return results
-
-
-class ExpandedReconstruction(BaseModel):
-    reconstruction: ReconstructionReadWithQueue
-    localization_map_id: UUID | None = None
-
-
-class ExpandedCaptureSession(BaseModel):
-    capture_session: CaptureSessionRead
-    reconstructions: list[ExpandedReconstruction]
-
-
-class CaptureSessionsExpanded(BaseModel):
-    capture_sessions: list[ExpandedCaptureSession]
 
 
 @get("/expanded")
@@ -396,23 +396,6 @@ async def get_capture_session_image(session: AsyncSession, id: UUID, frame_times
     return Stream(iter([contents]), media_type="image/jpeg")
 
 
-def _extract_member_bytes(capture_id: UUID, member_name: str) -> bytes:
-    try:
-        obj = get_object(s3_client, settings.captures_bucket, f"{capture_id}.tar")
-        body = obj["Body"]
-    except ReadTimeoutError as e:
-        raise HTTPException(status_code=HTTP_504_GATEWAY_TIMEOUT, detail="Download failed: storage timeout") from e
-    except Exception as e:
-        raise InternalServerException("Download failed") from e
-
-    contents = next(
-        (member.read() for name, member in iter_tar_file_members(cast(IO[bytes], body)) if name == member_name), None
-    )
-    if contents is None:
-        raise NotFoundException(f"{member_name} not found in capture {capture_id} tar")
-    return contents
-
-
 # Dummy route that exists only to put RigConfig in the OpenAPI schema
 @get("/{id:uuid}/rig_config")
 async def get_capture_session_rig_config(session: AsyncSession, id: UUID) -> CaptureSessionManifest:
@@ -448,6 +431,23 @@ async def _create_capture(session: AsyncSession, capture: CaptureSessionCreate, 
 
     capture_session_from_dto_overwrite(existing_row, capture)
     return existing_row
+
+
+def _extract_member_bytes(capture_id: UUID, member_name: str) -> bytes:
+    try:
+        obj = get_object(s3_client, settings.captures_bucket, f"{capture_id}.tar")
+        body = obj["Body"]
+    except ReadTimeoutError as e:
+        raise HTTPException(status_code=HTTP_504_GATEWAY_TIMEOUT, detail="Download failed: storage timeout") from e
+    except Exception as e:
+        raise InternalServerException("Download failed") from e
+
+    contents = next(
+        (member.read() for name, member in iter_tar_file_members(cast(IO[bytes], body)) if name == member_name), None
+    )
+    if contents is None:
+        raise NotFoundException(f"{member_name} not found in capture {capture_id} tar")
+    return contents
 
 
 router = Router(

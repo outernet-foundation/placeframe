@@ -219,14 +219,6 @@ async def get_reconstruction(session: AsyncSession, id: UUID) -> ReconstructionR
     return to_reconstruction_with_queue(*result)
 
 
-async def fetch_reconstruction_status(session: AsyncSession, id: UUID) -> ReconstructionStatus:
-    row = await session.get(Reconstruction, id)
-
-    if not row:
-        raise NotFoundException(f"Reconstruction with id {id} not found")
-    return row.status
-
-
 @get("/{id:uuid}/localization_map")
 async def get_reconstruction_localization_map(session: AsyncSession, id: UUID) -> UUID:
     row = await session.get(Reconstruction, id)
@@ -534,6 +526,14 @@ def to_reconstruction_with_queue(
 ) -> ReconstructionReadWithQueue:
     base = reconstruction_to_dto(row)
     return ReconstructionReadWithQueue(**base.model_dump(), queue_position=queue_position, queue_depth=queue_depth)
+
+
+async def fetch_reconstruction_status(session: AsyncSession, id: UUID) -> ReconstructionStatus:
+    row = await session.get(Reconstruction, id)
+
+    if not row:
+        raise NotFoundException(f"Reconstruction with id {id} not found")
+    return row.status
 
 
 def raise_transition_refusal(error: ApiException, id: UUID, generic_detail: str) -> NoReturn:
