@@ -1,15 +1,19 @@
 CREATE TYPE reconstruction_status AS ENUM (
   'queued',
-  'extracting_features',
-  'matching_features',
-  'training_opq_matrix',
-  'training_product_quantizer',
-  'verifying_geometry',
-  'verifying_rig_geometry',
-  'reconstructing',
+  'working',
   'succeeded',
   'failed',
-  'cancelled'
+  'paused'
+);
+
+CREATE TYPE reconstruction_phase AS ENUM (
+  'canonicalizing_images',
+  'extracting_features',
+  'training_opq_matrix',
+  'training_product_quantizer',
+  'matching_features',
+  'verifying_geometry',
+  'reconstructing'
 );
 
 CREATE TABLE reconstructions(
@@ -31,14 +35,20 @@ CREATE TABLE reconstructions(
   status reconstruction_status
     NOT NULL
     DEFAULT 'queued',
+  phase reconstruction_phase,
   error text,
   progress_current integer,
   progress_total integer,
   progress_attempt integer,
 
-  requeue_count integer
+  error_count integer
     NOT NULL
     DEFAULT 0,
+
+  lease_attempt integer
+    NOT NULL
+    DEFAULT 0,
+  lease_heartbeat_at timestamptz,
 
   manifest jsonb NOT NULL,
   manifest_version smallint NOT NULL,

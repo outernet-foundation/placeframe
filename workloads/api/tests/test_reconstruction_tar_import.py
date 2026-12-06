@@ -77,8 +77,12 @@ class FakeSession:
             if row.created_at is None:
                 row.created_at = NOW
                 row.updated_at = NOW
-            if isinstance(row, Reconstruction) and row.requeue_count is None:
-                row.requeue_count = 0
+            if not isinstance(row, Reconstruction):
+                continue
+            if row.error_count is None:
+                row.error_count = 0
+            if row.lease_attempt is None:
+                row.lease_attempt = 0
 
     async def execute(self, statement: Select[QueuedReconstructionRow]) -> FakeResult:
         row = next(instance for instance in self.added if isinstance(instance, Reconstruction))
@@ -239,7 +243,8 @@ def build_reconstruction(*, capture_session_id: UUID) -> ReconstructionRead:
         created_at=NOW,
         updated_at=NOW,
         status=ReconstructionStatus.SUCCEEDED,
-        requeue_count=0,
+        error_count=0,
+        lease_attempt=0,
         manifest=manifest.model_dump(mode="json"),
         manifest_version=MANIFEST_VERSION,
         id=uuid4(),
