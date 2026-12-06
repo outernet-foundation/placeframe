@@ -1,4 +1,4 @@
-from typing import Annotated, cast
+from typing import Annotated
 from uuid import UUID
 
 from placeframe_common.multipart_requests import (
@@ -114,7 +114,7 @@ async def localize_image(
             ]
 
         except ApiException as e:
-            status = cast(int | None, e.status)
+            status = e.status
             if status == 422:
                 raise HTTPException(status_code=HTTP_422_UNPROCESSABLE_ENTITY) from e
             raise HTTPException(status_code=HTTP_503_SERVICE_UNAVAILABLE, detail=UNAVAILABLE_DETAIL) from e
