@@ -29,4 +29,4 @@ async def get_server_info() -> ServerInfo:
     )
 
 
-router = Router("/server-info", tags=["ServerInfo"], route_handlers=[get_server_info])
+router = Router("/server-info", tags=["Server Info"], route_handlers=[get_server_info])

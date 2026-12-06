@@ -94,4 +94,4 @@ async def create_graph(session: AsyncSession, data: CreateGraphRequest) -> Creat
     )
 
 
-router = Router("/graph", tags=["graph"], dependencies={"session": Provide(get_session)}, route_handlers=[create_graph])
+router = Router("/graph", tags=["Graph"], dependencies={"session": Provide(get_session)}, route_handlers=[create_graph])
