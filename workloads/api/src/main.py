@@ -8,13 +8,9 @@ from litestar.openapi.spec import Components, OAuthFlow, OAuthFlows, SecuritySch
 
 from .auth import AuthMiddleware
 from .routers.capture_sessions import router as capture_sessions_router
-from .routers.graph import router as graph_router
-from .routers.groups import router as groups_router
-from .routers.layers import router as layers_router
 from .routers.localization import router as localization_router
 from .routers.localization_evaluations import router as localization_evaluations_router
 from .routers.localization_maps import router as localization_maps_router
-from .routers.nodes import router as nodes_router
 from .routers.reconstructions import router as reconstructions_router
 from .routers.server_info import router as server_info_router
 from .settings import get_settings
@@ -95,10 +91,6 @@ app = create_litestar_app(
         localization_maps_router,
         localization_evaluations_router,
         localization_router,
-        groups_router,
-        layers_router,
-        nodes_router,
-        graph_router,
         server_info_router,
     ],
     openapi_config,
