@@ -25,12 +25,12 @@ from placeframe_lease_server_client import (
 )
 from placeframe_lease_server_client.models.reconstruction_metrics import ReconstructionMetrics
 
-from reconstructor.progress_publisher import LeaseLostError, PublisherState, declare, flush, raise_if_lease_lost
+from reconstructor.progress_publisher import LeaseLostError, PublisherState, declare, flush
 from reconstructor.sequencer import run_reconstruction
 from reconstructor.settings import get_settings
 from reconstructor.stages.extract_features import load_extraction_models
 from reconstructor.stages.match_features import load_matching_models
-from reconstructor.uploader import UploaderState, compute_options_hash, delete_shard_prefix, drain, drain_loop
+from reconstructor.uploader import UploaderState, compute_options_hash, delete_shard_record, drain, drain_loop
 
 configure_logging("reconstructor")
 logger = getLogger(__name__)
@@ -40,12 +40,12 @@ STOP_WAKE_SECONDS = 1.0
 settings = get_settings()
 
 
-@dataclass
-class WorkerState:
-    active_lease_id: UUID | None = None
-    active_lease_attempt: int | None = None
-    active_uploader: UploaderState | None = None
-    active_job: asyncio.Future[CoreReconstructionMetrics] | None = None
+@dataclass(frozen=True)
+class _ActiveJob:
+    lease_id: UUID
+    lease_attempt: int
+    uploader: UploaderState
+    job: asyncio.Future[CoreReconstructionMetrics]
 
 
 def main() -> None:
@@ -68,34 +68,39 @@ async def _run_worker() -> None:
     async with ApiClient(configuration) as api_client:
         api = DefaultApi(api_client)
         loop = asyncio.get_running_loop()
-        state = WorkerState()
+        active: _ActiveJob | None = None
         stop_event = Event()
         loop.add_signal_handler(SIGTERM, stop_event.set)
 
-        # Claim a lease or wait out the poll interval
+        # While the container is not stopping
         while not stop_event.is_set():
+            # Request a job lease
             lease: Lease | None = None
             try:
                 response = await api.request_lease()
                 lease = response.lease
             except (ApiException, HTTPError) as e:
                 logger.info("request_lease failed: %s", e)
+
+            # If there are no jobs, wait and try again
             if lease is None:
                 await sleep(POLL_INTERVAL_SECONDS)
                 continue
 
-            # A grant racing the stop event is preempted inline and never run
+            # If the container began stopping while we were awaiting a lease
             if stop_event.is_set():
+                # Give the lease back to the lease server
                 logger.info("Preempting racing grant reconstruction_id=%s", lease.reconstruction_id)
                 try:
                     await api.preempt_lease(lease.reconstruction_id, PreemptRequest(lease_attempt=lease.lease_attempt))
                 except (ApiException, HTTPError) as e:
-                    # Every refusal reason proves the grant is not ours to return
                     logger.info("Racing-grant preempt refused reconstruction_id=%s: %s", lease.reconstruction_id, e)
                 break
 
-            # Build the job's uploader with its drain thread, publisher, and heartbeat
+            # Get the reconstruction options for this job
             reconstruction_options = CoreReconstructionOptions.model_validate(lease.options.model_dump())
+
+            # Create the artifact uploader for this job
             uploader = UploaderState(
                 s3_client=create_s3_client(
                     s3_endpoint_url=settings.s3_endpoint_url,
@@ -113,6 +118,8 @@ async def _run_worker() -> None:
                 name=f"artifact-uploader-{lease.reconstruction_id}",
                 daemon=True,
             ).start()
+
+            # Create the progress reporter for this job
             publisher = PublisherState(
                 api=api,
                 loop=loop,
@@ -120,19 +127,19 @@ async def _run_worker() -> None:
                 lease_attempt=lease.lease_attempt,
                 stop_event=stop_event,
             )
-            # A remembered phase means a resume: declare the resuming window over the
-            # remembered numbers; a fresh job declares nothing until its first stage
+
+            # If this job has saved progress from an earlier run
             if lease.phase is not None:
+                # Mark the job as resuming in the progress reporter
                 declare(publisher, ReconstructionPhase.RESUMING, lease.progress_total, lease.progress_current)
+
+            # Start the job heartbeat
             heartbeat_task = loop.create_task(_lease_heartbeat(publisher))
 
-            # Run the reconstruction on a worker thread as the in-flight job
+            # Start the job on a background thread
             metrics: CoreReconstructionMetrics | None = None
             error_text: str | None = None
             try:
-                state.active_uploader = uploader
-                state.active_lease_id = lease.reconstruction_id
-                state.active_lease_attempt = lease.lease_attempt
                 job = loop.run_in_executor(
                     None,
                     run_reconstruction,
@@ -141,48 +148,45 @@ async def _run_worker() -> None:
                     publisher,
                     uploader,
                 )
-                state.active_job = job
+                active = _ActiveJob(lease.reconstruction_id, lease.lease_attempt, uploader, job)
 
-                # Wake at a short cadence so the stop event is observed even mid-uninterruptible-stage
+                # Wait for the job to complete
                 while not job.done() and not stop_event.is_set():
                     await wait({job}, timeout=STOP_WAKE_SECONDS)
                 if job.done():
                     metrics = await job
+
+            # If we lost our job lease for a reason other than the container stopping (the job was paused, cancelled, or superseded due to this job timing out)
             except LeaseLostError as e:
-                # Break out of the poll loop when the stop aborted the pipeline
-                if stop_event.is_set():
-                    logger.info("Stop aborted the pipeline reconstruction_id=%s", lease.reconstruction_id)
-                    break
-                # Abandon the job without reporting a result; the lost lease is not ours to return
-                logger.info("Lease lost, abandoning job reconstruction_id=%s: %s", lease.reconstruction_id, e)
-                state.active_uploader = None
-                state.active_lease_id = None
-                state.active_lease_attempt = None
-                state.active_job = None
-                heartbeat_task.cancel()
-                continue
+                if not stop_event.is_set():
+                    # Abandon the job without reporting a result
+                    logger.info("Lease lost, abandoning job reconstruction_id=%s: %s", lease.reconstruction_id, e)
+                    active = None
+                    heartbeat_task.cancel()
+                    continue
+
             except Exception as e:
                 # Capture the raised exception as the error report
                 error_text = str(e)
 
-            # Skip result routing: a run completed while stopping preempts, and the re-run resumes from markers
+            # If the container is stopping
             if stop_event.is_set():
+                logger.info("Evicting before reporting result reconstruction_id=%s", lease.reconstruction_id)
                 break
 
             try:
-                # Abandon the lost lease before reporting
-                raise_if_lease_lost(publisher)
-
-                # Report the raised exception on the error route
+                # If the job raised an error
                 if error_text is not None:
+                    # return the job lease as errored
                     logger.info("Reconstruction raised reconstruction_id=%s: %s", lease.reconstruction_id, error_text)
                     await api.error_lease(lease.reconstruction_id, lease.lease_attempt, ErrorRequest(error=error_text))
                     continue
 
-                # Report the unsuccessful run on the fail route
+                # If the job completed but failed to produce a reconstruction
                 assert metrics is not None
                 client_metrics = ReconstructionMetrics.model_validate(metrics.model_dump())
                 if not metrics.successful:
+                    # Return the job lease as failed
                     error = "Reconstruction produced no model"
                     logger.info("Reconstruction failed reconstruction_id=%s: %s", lease.reconstruction_id, error)
                     await api.fail_lease(
@@ -190,71 +194,60 @@ async def _run_worker() -> None:
                         lease.lease_attempt,
                         FailLeaseRequest(error=error, metrics=client_metrics),
                     )
+
+                    # Delete the job's shards
+                    await delete_shard_record(lease.reconstruction_id)
                     continue
 
                 # Report the successful run on the succeed route
                 logger.info("Reconstruction succeeded reconstruction_id=%s", lease.reconstruction_id)
                 await api.succeed_lease(lease.reconstruction_id, lease.lease_attempt, client_metrics)
 
-                # Delete the job's shards after the accepted succeed
-                logger.info("Deleting shard artifacts reconstruction_id=%s", lease.reconstruction_id)
-                s3_client = create_s3_client(
-                    s3_endpoint_url=settings.s3_endpoint_url,
-                    s3_access_key=settings.s3_access_key,
-                    s3_secret_key=settings.s3_secret_key,
-                )
-                try:
-                    await loop.run_in_executor(
-                        None, delete_shard_prefix, s3_client, settings.reconstructions_bucket, lease.reconstruction_id
+                # Delete the job's shards
+                await delete_shard_record(lease.reconstruction_id)
+            except ApiException as e:
+                # If we lost our job lease (the lease server return a 'not found' or 'conflict' status code)
+                if e.status in {404, 409}:
+                    logger.info("Lease lost, abandoning job reconstruction_id=%s: %s", lease.reconstruction_id, e)
+                # Something else went wrong server-side; log it and keep polling
+                else:
+                    logger.info(
+                        "Failed to report reconstruction result reconstruction_id=%s: %s", lease.reconstruction_id, e
                     )
-                except Exception as e:
-                    # Log a failed shard cleanup and keep polling
-                    logger.info("Shard cleanup failed reconstruction_id=%s: %s", lease.reconstruction_id, e)
-            except LeaseLostError as e:
-                # Abandon the job without reporting a result
-                logger.info("Lease lost, abandoning job reconstruction_id=%s: %s", lease.reconstruction_id, e)
-            except (ApiException, HTTPError) as e:
-                # Log a failed report and keep polling
+            except HTTPError as e:
                 logger.info(
                     "Failed to report reconstruction result reconstruction_id=%s: %s", lease.reconstruction_id, e
                 )
             finally:
                 # Clear the in-scope lease and stop the heartbeat once result routing releases it
-                state.active_uploader = None
-                state.active_lease_id = None
-                state.active_lease_attempt = None
-                state.active_job = None
+                active = None
                 heartbeat_task.cancel()
 
-        # The exit sequence: unwind within the drain budget, preempt from in-scope state, return
-        if (
-            state.active_lease_id is None
-            or state.active_lease_attempt is None
-            or state.active_uploader is None
-            or state.active_job is None
-        ):
-            # Idle exit: no lease in scope
+        # If no job is in progress
+        if active is None:
+            # Just exit
             return
 
-        # Wait out the pipeline unwind on the shared drain budget
+        # Wait up to for the sigterm timeout period for the reconstruction thread to finish whatever step it is in the middle of
         deadline = loop.time() + SIGTERM_DRAIN_TIMEOUT_SECONDS
-        await wait({state.active_job}, timeout=SIGTERM_DRAIN_TIMEOUT_SECONDS)
+        await wait({active.job}, timeout=SIGTERM_DRAIN_TIMEOUT_SECONDS)
         remaining = deadline - loop.time()
 
-        # Drain the uploader on the budget's remainder
-        drain_completed = await loop.run_in_executor(None, drain, state.active_uploader, remaining)
+        # Wait for pending uploads to finish, within whatever is left of the sigterm timeout period
+        drain_completed = await loop.run_in_executor(None, drain, active.uploader, remaining)
+        # If uploads do not finish in time, log that (we can still resume, but will redo more work)
         if not drain_completed:
             logger.info("Uploader drain timed out, exiting with unwritten shard markers")
 
-        # Preempt the in-scope lease back to the queue
+        # Return the job lease as a preemption
         try:
-            await api.preempt_lease(state.active_lease_id, PreemptRequest(lease_attempt=state.active_lease_attempt))
+            await api.preempt_lease(active.lease_id, PreemptRequest(lease_attempt=active.lease_attempt))
         except (ApiException, HTTPError) as e:
-            # Every refusal reason proves the lease is not ours to return
-            logger.info("Preempt on eviction did not complete reconstruction_id=%s: %s", state.active_lease_id, e)
+            # If that failed, someone already owns the job: fine
+            logger.info("Preempt on eviction did not complete reconstruction_id=%s: %s", active.lease_id, e)
 
-        # The uninterruptible-stage fallback: the executor thread would block an ordinary exit
-        if not state.active_job.done():
+        # If the reconstruction thread is still running, hard exit
+        if not active.job.done():
             os._exit(0)
 
 

@@ -1,18 +1,25 @@
 from __future__ import annotations
 
+from asyncio import get_running_loop
 from dataclasses import dataclass, field
 from hashlib import sha256
 from json import dumps
+from logging import getLogger
 from queue import Queue
 from time import monotonic, sleep
 from typing import TYPE_CHECKING
 from uuid import UUID
 
+from placeframe_common.boto_clients import create_s3_client
 from placeframe_common.s3 import delete_prefix
 from placeframe_core.reconstruction_options import ReconstructionOptions
 
+from reconstructor.settings import get_settings
+
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
+
+logger = getLogger(__name__)
 
 QUEUE_MAX_SIZE = 64
 RETRY_BACKOFF_INITIAL_SECONDS = 1.0
@@ -94,6 +101,24 @@ def compute_options_hash(reconstruction_options: ReconstructionOptions) -> str:
     # Hash the canonical JSON dump of the options
     canonical_options = dumps(reconstruction_options.model_dump(mode="json"), sort_keys=True)
     return sha256(canonical_options.encode("utf-8")).hexdigest()
+
+
+async def delete_shard_record(reconstruction_id: UUID) -> None:
+    # Delete the job's shard resume record on a worker thread
+    logger.info("Deleting shard artifacts reconstruction_id=%s", reconstruction_id)
+    settings = get_settings()
+    s3_client = create_s3_client(
+        s3_endpoint_url=settings.s3_endpoint_url,
+        s3_access_key=settings.s3_access_key,
+        s3_secret_key=settings.s3_secret_key,
+    )
+    try:
+        await get_running_loop().run_in_executor(
+            None, delete_shard_prefix, s3_client, settings.reconstructions_bucket, reconstruction_id
+        )
+    except Exception as e:
+        # Log a failed shard cleanup; the orphaned shards are reclaimed when the row is deleted
+        logger.info("Shard cleanup failed reconstruction_id=%s: %s", reconstruction_id, e)
 
 
 def delete_shard_prefix(s3_client: S3Client, bucket: str, reconstruction_id: UUID) -> None:

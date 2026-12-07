@@ -7,7 +7,7 @@ from importlib import import_module
 from threading import Event
 from time import sleep
 from types import ModuleType
-from typing import TYPE_CHECKING, ClassVar, NoReturn
+from typing import ClassVar, NoReturn
 from uuid import UUID, uuid4
 
 import pytest
@@ -28,9 +28,6 @@ from placeframe_lease_server_client import (
 
 from reconstructor.progress_publisher import LeaseLostError, PublisherState, declare
 from reconstructor.uploader import UploaderState
-
-if TYPE_CHECKING:
-    from mypy_boto3_s3 import S3Client
 
 STOP_WAKE_SECONDS = 0.05
 POLL_INTERVAL_SECONDS = 0.01
@@ -210,10 +207,10 @@ class ExitStub:
 
 class ShardPrefixGcRecorder:
     def __init__(self) -> None:
-        self.calls: list[tuple[str, UUID]] = []
+        self.calls: list[UUID] = []
 
-    def __call__(self, s3_client: S3Client, bucket: str, reconstruction_id: UUID) -> None:
-        self.calls.append((bucket, reconstruction_id))
+    async def __call__(self, reconstruction_id: UUID) -> None:
+        self.calls.append(reconstruction_id)
 
 
 def captured_stop_event() -> CapturingEvent:
@@ -398,7 +395,7 @@ def test_no_stop_run_succeeds_reports_and_gcs_shards(worker: ModuleType, monkeyp
     )
     pipeline = SucceedingPipeline()
     shard_gc = ShardPrefixGcRecorder()
-    monkeypatch.setattr(worker, "delete_shard_prefix", shard_gc)
+    monkeypatch.setattr(worker, "delete_shard_record", shard_gc)
     exit_stub = install_worker_harness(
         monkeypatch,
         worker,
@@ -412,7 +409,37 @@ def test_no_stop_run_succeeds_reports_and_gcs_shards(worker: ModuleType, monkeyp
     run_worker_loop(worker)
 
     assert recording_api.succeeds == [(reconstruction_id, 1)]
-    assert shard_gc.calls == [("reconstructions", reconstruction_id)]
+    assert shard_gc.calls == [reconstruction_id]
+    assert recording_api.request_calls == 2
+    assert exit_stub.calls == []
+
+
+def test_failed_run_reports_and_gcs_shards(worker: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    reconstruction_id = uuid4()
+    capture_session_id = uuid4()
+    lease = build_lease(reconstruction_id, capture_session_id, lease_attempt=1)
+    timeline: list[str] = []
+    recording_api = RecordingApi(
+        [LeaseOutcome(lease=lease), LeaseOutcome(lease=None, set_stop=True)],
+        timeline,
+    )
+    pipeline = StagePublishingPipeline()
+    shard_gc = ShardPrefixGcRecorder()
+    monkeypatch.setattr(worker, "delete_shard_record", shard_gc)
+    exit_stub = install_worker_harness(
+        monkeypatch,
+        worker,
+        recording_api,
+        pipeline,
+        timeline,
+        drain_timeout_seconds=GENEROUS_DRAIN_SECONDS,
+        exit_release=None,
+    )
+
+    run_worker_loop(worker)
+
+    assert recording_api.fails == [(reconstruction_id, 1)]
+    assert shard_gc.calls == [reconstruction_id]
     assert recording_api.request_calls == 2
     assert exit_stub.calls == []
 

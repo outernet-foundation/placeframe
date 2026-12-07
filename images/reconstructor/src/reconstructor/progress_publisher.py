@@ -132,22 +132,24 @@ def _handle_flush_result(state: PublisherState, future: Future[None]) -> None:
     if exception is None:
         return
 
-    # Log the exception unless it is a lease refusal
-    if not isinstance(exception, ApiException):
+    # Route a refusal to the pause/lost flags; log every other failure as a flush failure
+    reason = refusal_reason(exception)
+    if reason is None:
         _log_flush_failure(exception)
         return
-    status = exception.status
-    if status not in REFUSAL_STATUSES:
-        _log_flush_failure(exception)
-        return
-
-    # Route the refusal: a paused row sets the cancellation flag; every other
-    # refusal marks the lease lost
-    reason = _reason_from_body(status, exception.body)
     if reason == "paused":
         mark_lease_paused(state)
         return
     mark_lease_lost(state, reason)
+
+
+def refusal_reason(exception: BaseException) -> str | None:
+    # Read the refusal reason from a lease-server exception; None means the failure was not a refusal
+    if not isinstance(exception, ApiException):
+        return None
+    if exception.status not in REFUSAL_STATUSES:
+        return None
+    return _reason_from_body(exception.status, exception.body)
 
 
 def _log_flush_failure(exception: BaseException) -> None:
