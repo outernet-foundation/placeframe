@@ -28,6 +28,7 @@ services:
       DEBUG_API: 'false'
       DEBUG_WAIT_API: 'false'
       DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-development}
+      LEASE_SERVER_URL: http://lease-server:8000
       LOCALIZER_ROUTER_ADDRESS: http://gpu-orchestrator:8000
       LOCALIZER_ROUTER_MANAGED: 'true'
       LOKI_URL: http://loki:3100
@@ -69,6 +70,8 @@ services:
       DEBUG_LEASE_SERVER: 'false'
       DEBUG_WAIT_LEASE_SERVER: 'false'
       DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-development}
+      LEASE_HEARTBEAT_CADENCE_S: ${LEASE_HEARTBEAT_CADENCE_S:-60}
+      LEASE_TIMEOUT_S: ${LEASE_TIMEOUT_S:-1800}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4317
       POSTGRES_HOST: pf-postgres
       RELOAD: 'false'
@@ -94,7 +97,10 @@ services:
     annotations:
       boatyard/autostart: 'false'
       boatyard/gpu: 'true'
+      boatyard/replicas: ${GPU_SLOTS:?GPU_SLOTS must be set in boatyard.values.yaml}
       compose.score.dev/workload-name: reconstructor
+    labels:
+      boatyard/replicas: ${GPU_SLOTS:?GPU_SLOTS must be set in boatyard.values.yaml}
     devices:
     - source: /dev/kfd
       target: /dev/kfd
@@ -103,6 +109,7 @@ services:
     environment:
       CAPTURES_BUCKET: captures
       DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-development}
+      LEASE_HEARTBEAT_CADENCE_S: ${LEASE_HEARTBEAT_CADENCE_S:-60}
       LEASE_SERVER_URL: http://lease-server:8000
       OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4317
       RECONSTRUCTIONS_BUCKET: reconstructions
@@ -125,7 +132,10 @@ services:
       boatyard/gpu: 'true'
       boatyard/listeners: http:8000
       boatyard/probe-adapter: python-urllib
+      boatyard/replicas: ${GPU_SLOTS:?GPU_SLOTS must be set in boatyard.values.yaml}
       compose.score.dev/workload-name: localizer
+    labels:
+      boatyard/replicas: ${GPU_SLOTS:?GPU_SLOTS must be set in boatyard.values.yaml}
     devices:
     - source: /dev/kfd
       target: /dev/kfd
@@ -172,12 +182,15 @@ services:
       compose.score.dev/workload-name: gpu-orchestrator
     environment:
       COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-}
-      GPU_CONTENDED: ${GPU_CONTENDED:-true}
       GPU_IDLE_WINDOW_S: ${GPU_IDLE_WINDOW_S:-600}
       GPU_POLL_INTERVAL_S: ${GPU_POLL_INTERVAL_S:-15}
       GPU_RETRY_AFTER_SECONDS: ${GPU_RETRY_AFTER_SECONDS:-60}
+      GPU_SLOTS: ${GPU_SLOTS}
       LEASE_SERVER_URL: http://lease-server:8000
       LOCALIZER_URL: http://localizer:8000
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4317
+      PINNED_LOCALIZERS: ${PINNED_LOCALIZERS:-0}
+      PINNED_RECONSTRUCTORS: ${PINNED_RECONSTRUCTORS:-0}
       SERVICE_PORT: '8000'
     hostname: gpu-orchestrator
     healthcheck:
