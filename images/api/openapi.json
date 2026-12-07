@@ -476,6 +476,88 @@
             "description": "Request fulfilled, nothing follows",
             "headers": {}
           },
+          "409": {
+            "description": "Request conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array",
+                          "items": {}
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Capture Delete Refused Exception",
+                  "example": {
+                    "status_code": 409,
+                    "detail": "Conflict",
+                    "extra": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing matches the given URI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array",
+                          "items": {}
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Not Found Exception",
+                  "example": {
+                    "status_code": 404,
+                    "detail": "Not Found",
+                    "extra": {}
+                  }
+                }
+              }
+            }
+          },
           "400": {
             "description": "Bad request syntax or unsupported method",
             "content": {
@@ -1367,6 +1449,88 @@
             "description": "Request fulfilled, nothing follows",
             "headers": {}
           },
+          "409": {
+            "description": "Request conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array",
+                          "items": {}
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Reconstruction Delete Refused Exception",
+                  "example": {
+                    "status_code": 409,
+                    "detail": "Conflict",
+                    "extra": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing matches the given URI",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array",
+                          "items": {}
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Not Found Exception",
+                  "example": {
+                    "status_code": 404,
+                    "detail": "Not Found",
+                    "extra": {}
+                  }
+                }
+              }
+            }
+          },
           "400": {
             "description": "Bad request syntax or unsupported method",
             "content": {
@@ -1489,13 +1653,13 @@
         "deprecated": false
       }
     },
-    "/reconstructions/{id}/retry": {
-      "put": {
+    "/reconstructions/{id}/pause": {
+      "post": {
         "tags": [
           "Reconstructions"
         ],
-        "summary": "RetryReconstruction",
-        "operationId": "retry_reconstruction",
+        "summary": "PauseReconstruction",
+        "operationId": "pause_reconstruction",
         "parameters": [
           {
             "name": "id",
@@ -1509,8 +1673,84 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Request fulfilled, document follows",
+          "201": {
+            "description": "Document created, URL follows",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconstructionReadWithQueue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request syntax or unsupported method",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status_code": {
+                      "type": "integer"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "extra": {
+                      "additionalProperties": {},
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "array",
+                          "items": {}
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "detail",
+                    "status_code"
+                  ],
+                  "description": "Validation Exception",
+                  "example": {
+                    "status_code": 400,
+                    "detail": "Bad Request",
+                    "extra": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    },
+    "/reconstructions/{id}/resume": {
+      "post": {
+        "tags": [
+          "Reconstructions"
+        ],
+        "summary": "ResumeReconstruction",
+        "operationId": "resume_reconstruction",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "deprecated": false
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Document created, URL follows",
             "headers": {},
             "content": {
               "application/json": {
@@ -2897,1285 +3137,10 @@
         "deprecated": false
       }
     },
-    "/groups": {
-      "get": {
-        "tags": [
-          "Groups"
-        ],
-        "summary": "GetGroups",
-        "operationId": "get_groups",
-        "parameters": [
-          {
-            "name": "ids",
-            "in": "query",
-            "schema": {
-              "description": "Optional list of Ids to filter by",
-              "nullable": true,
-              "items": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "type": "array"
-            },
-            "description": "Optional list of Ids to filter by",
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Request fulfilled, document follows",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/GroupRead"
-                  },
-                  "type": "array"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "anyOf": [
-                        {
-                          "type": "object"
-                        },
-                        {
-                          "type": "array",
-                          "items": {}
-                        }
-                      ],
-                      "nullable": true
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "example": {
-                    "status_code": 400,
-                    "detail": "Bad Request",
-                    "extra": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      },
-      "post": {
-        "tags": [
-          "Groups"
-        ],
-        "summary": "CreateGroup",
-        "operationId": "create_group",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GroupCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Document created, URL follows",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GroupRead"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "anyOf": [
-                        {
-                          "type": "object"
-                        },
-                        {
-                          "type": "array",
-                          "items": {}
-                        }
-                      ],
-                      "nullable": true
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "example": {
-                    "status_code": 400,
-                    "detail": "Bad Request",
-                    "extra": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      },
-      "delete": {
-        "tags": [
-          "Groups"
-        ],
-        "summary": "DeleteGroups",
-        "operationId": "delete_groups",
-        "parameters": [
-          {
-            "name": "ids",
-            "in": "query",
-            "schema": {
-              "items": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "type": "array",
-              "description": "List of Ids to delete"
-            },
-            "description": "List of Ids to delete",
-            "required": true,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
-            "name": "cascade",
-            "in": "query",
-            "schema": {
-              "type": "boolean",
-              "description": "If true, recursively delete children.",
-              "default": false
-            },
-            "description": "If true, recursively delete children.",
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Request fulfilled, nothing follows",
-            "headers": {}
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "anyOf": [
-                        {
-                          "type": "object"
-                        },
-                        {
-                          "type": "array",
-                          "items": {}
-                        }
-                      ],
-                      "nullable": true
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "example": {
-                    "status_code": 400,
-                    "detail": "Bad Request",
-                    "extra": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      },
-      "patch": {
-        "tags": [
-          "Groups"
-        ],
-        "summary": "UpdateGroups",
-        "operationId": "update_groups",
-        "parameters": [
-          {
-            "name": "allow_missing",
-            "in": "query",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "items": {
-                  "$ref": "#/components/schemas/GroupBatchUpdate"
-                },
-                "type": "array"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Request fulfilled, document follows",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/GroupRead"
-                  },
-                  "type": "array"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "anyOf": [
-                        {
-                          "type": "object"
-                        },
-                        {
-                          "type": "array",
-                          "items": {}
-                        }
-                      ],
-                      "nullable": true
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "example": {
-                    "status_code": 400,
-                    "detail": "Bad Request",
-                    "extra": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      }
-    },
-    "/groups/batch": {
-      "post": {
-        "tags": [
-          "Groups"
-        ],
-        "summary": "CreateGroupsBatch",
-        "operationId": "create_groups_batch",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "items": {
-                  "$ref": "#/components/schemas/GroupCreate"
-                },
-                "type": "array"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Document created, URL follows",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/GroupRead"
-                  },
-                  "type": "array"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "anyOf": [
-                        {
-                          "type": "object"
-                        },
-                        {
-                          "type": "array",
-                          "items": {}
-                        }
-                      ],
-                      "nullable": true
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "example": {
-                    "status_code": 400,
-                    "detail": "Bad Request",
-                    "extra": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      }
-    },
-    "/layers": {
-      "get": {
-        "tags": [
-          "Layers"
-        ],
-        "summary": "GetLayers",
-        "operationId": "get_layers",
-        "parameters": [
-          {
-            "name": "ids",
-            "in": "query",
-            "schema": {
-              "description": "Optional list of Ids to filter by",
-              "nullable": true,
-              "items": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "type": "array"
-            },
-            "description": "Optional list of Ids to filter by",
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Request fulfilled, document follows",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LayerRead"
-                  },
-                  "type": "array"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "anyOf": [
-                        {
-                          "type": "object"
-                        },
-                        {
-                          "type": "array",
-                          "items": {}
-                        }
-                      ],
-                      "nullable": true
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "example": {
-                    "status_code": 400,
-                    "detail": "Bad Request",
-                    "extra": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      },
-      "post": {
-        "tags": [
-          "Layers"
-        ],
-        "summary": "CreateLayer",
-        "operationId": "create_layer",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LayerCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Document created, URL follows",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LayerRead"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "anyOf": [
-                        {
-                          "type": "object"
-                        },
-                        {
-                          "type": "array",
-                          "items": {}
-                        }
-                      ],
-                      "nullable": true
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "example": {
-                    "status_code": 400,
-                    "detail": "Bad Request",
-                    "extra": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      },
-      "delete": {
-        "tags": [
-          "Layers"
-        ],
-        "summary": "DeleteLayers",
-        "operationId": "delete_layers",
-        "parameters": [
-          {
-            "name": "ids",
-            "in": "query",
-            "schema": {
-              "items": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "type": "array",
-              "description": "List of Ids to delete"
-            },
-            "description": "List of Ids to delete",
-            "required": true,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Request fulfilled, nothing follows",
-            "headers": {}
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "anyOf": [
-                        {
-                          "type": "object"
-                        },
-                        {
-                          "type": "array",
-                          "items": {}
-                        }
-                      ],
-                      "nullable": true
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "example": {
-                    "status_code": 400,
-                    "detail": "Bad Request",
-                    "extra": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      },
-      "patch": {
-        "tags": [
-          "Layers"
-        ],
-        "summary": "UpdateLayers",
-        "operationId": "update_layers",
-        "parameters": [
-          {
-            "name": "allow_missing",
-            "in": "query",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "items": {
-                  "$ref": "#/components/schemas/LayerBatchUpdate"
-                },
-                "type": "array"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Request fulfilled, document follows",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LayerRead"
-                  },
-                  "type": "array"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "anyOf": [
-                        {
-                          "type": "object"
-                        },
-                        {
-                          "type": "array",
-                          "items": {}
-                        }
-                      ],
-                      "nullable": true
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "example": {
-                    "status_code": 400,
-                    "detail": "Bad Request",
-                    "extra": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      }
-    },
-    "/nodes": {
-      "get": {
-        "tags": [
-          "Nodes"
-        ],
-        "summary": "GetNodes",
-        "operationId": "get_nodes",
-        "parameters": [
-          {
-            "name": "ids",
-            "in": "query",
-            "schema": {
-              "description": "Optional list of Ids to filter by",
-              "nullable": true,
-              "items": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "type": "array"
-            },
-            "description": "Optional list of Ids to filter by",
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
-            "name": "position_x",
-            "in": "query",
-            "schema": {
-              "nullable": true,
-              "type": "number",
-              "format": "double"
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
-            "name": "position_y",
-            "in": "query",
-            "schema": {
-              "nullable": true,
-              "type": "number",
-              "format": "double"
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
-            "name": "position_z",
-            "in": "query",
-            "schema": {
-              "nullable": true,
-              "type": "number",
-              "format": "double"
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          },
-          {
-            "name": "radius",
-            "in": "query",
-            "schema": {
-              "nullable": true,
-              "type": "number",
-              "format": "double"
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Request fulfilled, document follows",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/NodeRead"
-                  },
-                  "type": "array"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "anyOf": [
-                        {
-                          "type": "object"
-                        },
-                        {
-                          "type": "array",
-                          "items": {}
-                        }
-                      ],
-                      "nullable": true
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "example": {
-                    "status_code": 400,
-                    "detail": "Bad Request",
-                    "extra": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      },
-      "post": {
-        "tags": [
-          "Nodes"
-        ],
-        "summary": "CreateNode",
-        "operationId": "create_node",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NodeCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Document created, URL follows",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NodeRead"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "anyOf": [
-                        {
-                          "type": "object"
-                        },
-                        {
-                          "type": "array",
-                          "items": {}
-                        }
-                      ],
-                      "nullable": true
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "example": {
-                    "status_code": 400,
-                    "detail": "Bad Request",
-                    "extra": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      },
-      "delete": {
-        "tags": [
-          "Nodes"
-        ],
-        "summary": "DeleteNodes",
-        "operationId": "delete_nodes",
-        "parameters": [
-          {
-            "name": "ids",
-            "in": "query",
-            "schema": {
-              "items": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "type": "array",
-              "description": "List of Ids to delete"
-            },
-            "description": "List of Ids to delete",
-            "required": true,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Request fulfilled, nothing follows",
-            "headers": {}
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "anyOf": [
-                        {
-                          "type": "object"
-                        },
-                        {
-                          "type": "array",
-                          "items": {}
-                        }
-                      ],
-                      "nullable": true
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "example": {
-                    "status_code": 400,
-                    "detail": "Bad Request",
-                    "extra": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      },
-      "patch": {
-        "tags": [
-          "Nodes"
-        ],
-        "summary": "UpdateNodes",
-        "operationId": "update_nodes",
-        "parameters": [
-          {
-            "name": "allow_missing",
-            "in": "query",
-            "schema": {
-              "type": "boolean",
-              "default": false
-            },
-            "required": false,
-            "deprecated": false,
-            "allowEmptyValue": false,
-            "allowReserved": false
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "items": {
-                  "$ref": "#/components/schemas/NodeBatchUpdate"
-                },
-                "type": "array"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Request fulfilled, document follows",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/NodeRead"
-                  },
-                  "type": "array"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "anyOf": [
-                        {
-                          "type": "object"
-                        },
-                        {
-                          "type": "array",
-                          "items": {}
-                        }
-                      ],
-                      "nullable": true
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "example": {
-                    "status_code": 400,
-                    "detail": "Bad Request",
-                    "extra": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      }
-    },
-    "/nodes/batch": {
-      "post": {
-        "tags": [
-          "Nodes"
-        ],
-        "summary": "CreateNodesBatch",
-        "operationId": "create_nodes_batch",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "items": {
-                  "$ref": "#/components/schemas/NodeCreate"
-                },
-                "type": "array"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Document created, URL follows",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/NodeRead"
-                  },
-                  "type": "array"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "anyOf": [
-                        {
-                          "type": "object"
-                        },
-                        {
-                          "type": "array",
-                          "items": {}
-                        }
-                      ],
-                      "nullable": true
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "example": {
-                    "status_code": 400,
-                    "detail": "Bad Request",
-                    "extra": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      }
-    },
-    "/graph": {
-      "post": {
-        "tags": [
-          "graph"
-        ],
-        "summary": "CreateGraph",
-        "operationId": "create_graph",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateGraphRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Document created, URL follows",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateGraphResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "anyOf": [
-                        {
-                          "type": "object"
-                        },
-                        {
-                          "type": "array",
-                          "items": {}
-                        }
-                      ],
-                      "nullable": true
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "example": {
-                    "status_code": 400,
-                    "detail": "Bad Request",
-                    "extra": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      }
-    },
     "/server-info": {
       "get": {
         "tags": [
-          "ServerInfo"
+          "Server Info"
         ],
         "summary": "GetServerInfo",
         "operationId": "get_server_info",
@@ -4426,47 +3391,6 @@
         ],
         "title": "CaptureSessionsExpanded"
       },
-      "CreateGraphRequest": {
-        "properties": {
-          "groups": {
-            "items": {
-              "$ref": "#/components/schemas/GroupBatchCreate"
-            },
-            "type": "array"
-          },
-          "nodes": {
-            "items": {
-              "$ref": "#/components/schemas/NodeBatchCreate"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object",
-        "required": [],
-        "title": "CreateGraphRequest"
-      },
-      "CreateGraphResponse": {
-        "properties": {
-          "groups": {
-            "items": {
-              "$ref": "#/components/schemas/GroupRead"
-            },
-            "type": "array"
-          },
-          "nodes": {
-            "items": {
-              "$ref": "#/components/schemas/NodeRead"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object",
-        "required": [
-          "groups",
-          "nodes"
-        ],
-        "title": "CreateGraphResponse"
-      },
       "DeviceType": {
         "type": "string",
         "enum": [
@@ -4561,210 +3485,6 @@
           "z"
         ],
         "title": "Float4"
-      },
-      "GroupBatchCreate": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "parent_id": {
-            "title": "Parent Id",
-            "nullable": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "GroupBatchCreate"
-      },
-      "GroupBatchUpdate": {
-        "properties": {
-          "name": {
-            "title": "Name",
-            "nullable": true,
-            "type": "string"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "parent_id": {
-            "title": "Parent Id",
-            "nullable": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id"
-        ],
-        "title": "GroupBatchUpdate"
-      },
-      "GroupCreate": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "id": {
-            "title": "Id",
-            "nullable": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          "parent_id": {
-            "title": "Parent Id",
-            "nullable": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name"
-        ],
-        "title": "GroupCreate"
-      },
-      "GroupRead": {
-        "properties": {
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At",
-            "description": "datetime with the constraint that the value must have timezone info"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At",
-            "description": "datetime with the constraint that the value must have timezone info"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "parent_id": {
-            "title": "Parent Id",
-            "nullable": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "type": "object",
-        "required": [
-          "created_at",
-          "id",
-          "name",
-          "updated_at"
-        ],
-        "title": "GroupRead"
-      },
-      "LabelType": {
-        "type": "string",
-        "enum": [
-          "automatic",
-          "text",
-          "image"
-        ],
-        "title": "LabelType"
-      },
-      "LayerBatchUpdate": {
-        "properties": {
-          "name": {
-            "title": "Name",
-            "nullable": true,
-            "type": "string"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id"
-        ],
-        "title": "LayerBatchUpdate"
-      },
-      "LayerCreate": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "id": {
-            "title": "Id",
-            "nullable": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name"
-        ],
-        "title": "LayerCreate"
-      },
-      "LayerRead": {
-        "properties": {
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At",
-            "description": "datetime with the constraint that the value must have timezone info"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At",
-            "description": "datetime with the constraint that the value must have timezone info"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          }
-        },
-        "type": "object",
-        "required": [
-          "created_at",
-          "id",
-          "name",
-          "updated_at"
-        ],
-        "title": "LayerRead"
-      },
-      "LinkType": {
-        "type": "string",
-        "enum": [
-          "none",
-          "address",
-          "annotation",
-          "image_list"
-        ],
-        "title": "LinkType"
       },
       "LocalizationEvaluationCreate": {
         "properties": {
@@ -5471,476 +4191,6 @@
         ],
         "title": "MapLocalization"
       },
-      "NodeBatchCreate": {
-        "properties": {
-          "active": {
-            "title": "Active",
-            "nullable": true,
-            "type": "boolean"
-          },
-          "position_x": {
-            "type": "number",
-            "format": "double",
-            "title": "Position X"
-          },
-          "position_y": {
-            "type": "number",
-            "format": "double",
-            "title": "Position Y"
-          },
-          "position_z": {
-            "type": "number",
-            "format": "double",
-            "title": "Position Z"
-          },
-          "rotation_x": {
-            "type": "number",
-            "format": "double",
-            "title": "Rotation X"
-          },
-          "rotation_y": {
-            "type": "number",
-            "format": "double",
-            "title": "Rotation Y"
-          },
-          "rotation_z": {
-            "type": "number",
-            "format": "double",
-            "title": "Rotation Z"
-          },
-          "rotation_w": {
-            "type": "number",
-            "format": "double",
-            "title": "Rotation W"
-          },
-          "label_type": {
-            "$ref": "#/components/schemas/LabelType"
-          },
-          "link_type": {
-            "$ref": "#/components/schemas/LinkType"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "name": {
-            "title": "Name",
-            "nullable": true,
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "nullable": true,
-            "type": "string"
-          },
-          "link": {
-            "title": "Link",
-            "nullable": true,
-            "type": "string"
-          },
-          "label_scale": {
-            "title": "Label Scale",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "label_width": {
-            "title": "Label Width",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "label_height": {
-            "title": "Label Height",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "parent_id": {
-            "title": "Parent Id",
-            "nullable": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          "layer_id": {
-            "title": "Layer Id",
-            "nullable": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "label_type",
-          "link_type",
-          "position_x",
-          "position_y",
-          "position_z",
-          "rotation_w",
-          "rotation_x",
-          "rotation_y",
-          "rotation_z"
-        ],
-        "title": "NodeBatchCreate"
-      },
-      "NodeBatchUpdate": {
-        "properties": {
-          "active": {
-            "title": "Active",
-            "nullable": true,
-            "type": "boolean"
-          },
-          "position_x": {
-            "title": "Position X",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "position_y": {
-            "title": "Position Y",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "position_z": {
-            "title": "Position Z",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "rotation_x": {
-            "title": "Rotation X",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "rotation_y": {
-            "title": "Rotation Y",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "rotation_z": {
-            "title": "Rotation Z",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "rotation_w": {
-            "title": "Rotation W",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "label_type": {
-            "nullable": true,
-            "$ref": "#/components/schemas/LabelType"
-          },
-          "link_type": {
-            "nullable": true,
-            "$ref": "#/components/schemas/LinkType"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "name": {
-            "title": "Name",
-            "nullable": true,
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "nullable": true,
-            "type": "string"
-          },
-          "link": {
-            "title": "Link",
-            "nullable": true,
-            "type": "string"
-          },
-          "label_scale": {
-            "title": "Label Scale",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "label_width": {
-            "title": "Label Width",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "label_height": {
-            "title": "Label Height",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "parent_id": {
-            "title": "Parent Id",
-            "nullable": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          "layer_id": {
-            "title": "Layer Id",
-            "nullable": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id"
-        ],
-        "title": "NodeBatchUpdate"
-      },
-      "NodeCreate": {
-        "properties": {
-          "active": {
-            "title": "Active",
-            "nullable": true,
-            "type": "boolean"
-          },
-          "position_x": {
-            "type": "number",
-            "format": "double",
-            "title": "Position X"
-          },
-          "position_y": {
-            "type": "number",
-            "format": "double",
-            "title": "Position Y"
-          },
-          "position_z": {
-            "type": "number",
-            "format": "double",
-            "title": "Position Z"
-          },
-          "rotation_x": {
-            "type": "number",
-            "format": "double",
-            "title": "Rotation X"
-          },
-          "rotation_y": {
-            "type": "number",
-            "format": "double",
-            "title": "Rotation Y"
-          },
-          "rotation_z": {
-            "type": "number",
-            "format": "double",
-            "title": "Rotation Z"
-          },
-          "rotation_w": {
-            "type": "number",
-            "format": "double",
-            "title": "Rotation W"
-          },
-          "label_type": {
-            "$ref": "#/components/schemas/LabelType"
-          },
-          "link_type": {
-            "$ref": "#/components/schemas/LinkType"
-          },
-          "id": {
-            "title": "Id",
-            "nullable": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "title": "Name",
-            "nullable": true,
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "nullable": true,
-            "type": "string"
-          },
-          "link": {
-            "title": "Link",
-            "nullable": true,
-            "type": "string"
-          },
-          "label_scale": {
-            "title": "Label Scale",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "label_width": {
-            "title": "Label Width",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "label_height": {
-            "title": "Label Height",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "parent_id": {
-            "title": "Parent Id",
-            "nullable": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          "layer_id": {
-            "title": "Layer Id",
-            "nullable": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "type": "object",
-        "required": [
-          "label_type",
-          "link_type",
-          "position_x",
-          "position_y",
-          "position_z",
-          "rotation_w",
-          "rotation_x",
-          "rotation_y",
-          "rotation_z"
-        ],
-        "title": "NodeCreate"
-      },
-      "NodeRead": {
-        "properties": {
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At",
-            "description": "datetime with the constraint that the value must have timezone info"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At",
-            "description": "datetime with the constraint that the value must have timezone info"
-          },
-          "active": {
-            "type": "boolean",
-            "title": "Active"
-          },
-          "position_x": {
-            "type": "number",
-            "format": "double",
-            "title": "Position X"
-          },
-          "position_y": {
-            "type": "number",
-            "format": "double",
-            "title": "Position Y"
-          },
-          "position_z": {
-            "type": "number",
-            "format": "double",
-            "title": "Position Z"
-          },
-          "rotation_x": {
-            "type": "number",
-            "format": "double",
-            "title": "Rotation X"
-          },
-          "rotation_y": {
-            "type": "number",
-            "format": "double",
-            "title": "Rotation Y"
-          },
-          "rotation_z": {
-            "type": "number",
-            "format": "double",
-            "title": "Rotation Z"
-          },
-          "rotation_w": {
-            "type": "number",
-            "format": "double",
-            "title": "Rotation W"
-          },
-          "label_type": {
-            "$ref": "#/components/schemas/LabelType"
-          },
-          "link_type": {
-            "$ref": "#/components/schemas/LinkType"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "name": {
-            "title": "Name",
-            "nullable": true,
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "nullable": true,
-            "type": "string"
-          },
-          "link": {
-            "title": "Link",
-            "nullable": true,
-            "type": "string"
-          },
-          "label_scale": {
-            "title": "Label Scale",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "label_width": {
-            "title": "Label Width",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "label_height": {
-            "title": "Label Height",
-            "nullable": true,
-            "type": "number",
-            "format": "double"
-          },
-          "parent_id": {
-            "title": "Parent Id",
-            "nullable": true,
-            "type": "string",
-            "format": "uuid"
-          },
-          "layer_id": {
-            "title": "Layer Id",
-            "nullable": true,
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "type": "object",
-        "required": [
-          "active",
-          "created_at",
-          "id",
-          "label_type",
-          "link_type",
-          "position_x",
-          "position_y",
-          "position_z",
-          "rotation_w",
-          "rotation_x",
-          "rotation_y",
-          "rotation_z",
-          "updated_at"
-        ],
-        "title": "NodeRead"
-      },
       "PhaseTiming": {
         "properties": {
           "phase": {
@@ -6012,8 +4262,18 @@
       },
       "ReconstructionCreate": {
         "properties": {
-          "requeue_count": {
-            "title": "Requeue Count",
+          "capture_session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Capture Session Id"
+          },
+          "error_count": {
+            "title": "Error Count",
+            "nullable": true,
+            "type": "integer"
+          },
+          "lease_attempt": {
+            "title": "Lease Attempt",
             "nullable": true,
             "type": "integer"
           },
@@ -6023,15 +4283,18 @@
             "type": "string",
             "format": "uuid"
           },
-          "capture_session_id": {
-            "title": "Capture Session Id",
+          "lease_heartbeat_at": {
+            "title": "Lease Heartbeat At",
             "nullable": true,
             "type": "string",
-            "format": "uuid"
+            "format": "date-time",
+            "description": "datetime with the constraint that the value must have timezone info"
           }
         },
         "type": "object",
-        "required": [],
+        "required": [
+          "capture_session_id"
+        ],
         "title": "ReconstructionCreate"
       },
       "ReconstructionCreateWithOptions": {
@@ -6297,6 +4560,20 @@
         "required": [],
         "title": "ReconstructionOptions"
       },
+      "ReconstructionPhase": {
+        "type": "string",
+        "enum": [
+          "canonicalizing_images",
+          "extracting_features",
+          "training_opq_matrix",
+          "training_product_quantizer",
+          "matching_features",
+          "verifying_geometry",
+          "reconstructing",
+          "resuming"
+        ],
+        "title": "ReconstructionPhase"
+      },
       "ReconstructionReadWithQueue": {
         "properties": {
           "created_at": {
@@ -6311,12 +4588,21 @@
             "title": "Created At",
             "description": "datetime with the constraint that the value must have timezone info"
           },
+          "capture_session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Capture Session Id"
+          },
           "status": {
             "$ref": "#/components/schemas/ReconstructionStatus"
           },
-          "requeue_count": {
+          "error_count": {
             "type": "integer",
-            "title": "Requeue Count"
+            "title": "Error Count"
+          },
+          "lease_attempt": {
+            "type": "integer",
+            "title": "Lease Attempt"
           },
           "manifest": {
             "additionalProperties": {},
@@ -6332,11 +4618,9 @@
             "format": "uuid",
             "title": "Id"
           },
-          "capture_session_id": {
-            "title": "Capture Session Id",
+          "phase": {
             "nullable": true,
-            "type": "string",
-            "format": "uuid"
+            "$ref": "#/components/schemas/ReconstructionPhase"
           },
           "error": {
             "title": "Error",
@@ -6358,6 +4642,13 @@
             "nullable": true,
             "type": "integer"
           },
+          "lease_heartbeat_at": {
+            "title": "Lease Heartbeat At",
+            "nullable": true,
+            "type": "string",
+            "format": "date-time",
+            "description": "datetime with the constraint that the value must have timezone info"
+          },
           "queue_position": {
             "nullable": true,
             "type": "integer"
@@ -6365,15 +4656,21 @@
           "queue_depth": {
             "nullable": true,
             "type": "integer"
+          },
+          "scheduler_blocked": {
+            "nullable": true,
+            "type": "boolean"
           }
         },
         "type": "object",
         "required": [
+          "capture_session_id",
           "created_at",
+          "error_count",
           "id",
+          "lease_attempt",
           "manifest",
           "manifest_version",
-          "requeue_count",
           "status",
           "updated_at"
         ],
@@ -6383,16 +4680,10 @@
         "type": "string",
         "enum": [
           "queued",
-          "extracting_features",
-          "matching_features",
-          "training_opq_matrix",
-          "training_product_quantizer",
-          "verifying_geometry",
-          "verifying_rig_geometry",
-          "reconstructing",
+          "working",
           "succeeded",
           "failed",
-          "cancelled"
+          "paused"
         ],
         "title": "ReconstructionStatus"
       },

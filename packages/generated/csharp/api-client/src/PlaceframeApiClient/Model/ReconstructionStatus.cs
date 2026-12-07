@@ -38,64 +38,28 @@ namespace PlaceframeApiClient.Model
         Queued = 1,
 
         /// <summary>
-        /// Enum ExtractingFeatures for value: extracting_features
+        /// Enum Working for value: working
         /// </summary>
-        [EnumMember(Value = "extracting_features")]
-        ExtractingFeatures = 2,
-
-        /// <summary>
-        /// Enum MatchingFeatures for value: matching_features
-        /// </summary>
-        [EnumMember(Value = "matching_features")]
-        MatchingFeatures = 3,
-
-        /// <summary>
-        /// Enum TrainingOpqMatrix for value: training_opq_matrix
-        /// </summary>
-        [EnumMember(Value = "training_opq_matrix")]
-        TrainingOpqMatrix = 4,
-
-        /// <summary>
-        /// Enum TrainingProductQuantizer for value: training_product_quantizer
-        /// </summary>
-        [EnumMember(Value = "training_product_quantizer")]
-        TrainingProductQuantizer = 5,
-
-        /// <summary>
-        /// Enum VerifyingGeometry for value: verifying_geometry
-        /// </summary>
-        [EnumMember(Value = "verifying_geometry")]
-        VerifyingGeometry = 6,
-
-        /// <summary>
-        /// Enum VerifyingRigGeometry for value: verifying_rig_geometry
-        /// </summary>
-        [EnumMember(Value = "verifying_rig_geometry")]
-        VerifyingRigGeometry = 7,
-
-        /// <summary>
-        /// Enum Reconstructing for value: reconstructing
-        /// </summary>
-        [EnumMember(Value = "reconstructing")]
-        Reconstructing = 8,
+        [EnumMember(Value = "working")]
+        Working = 2,
 
         /// <summary>
         /// Enum Succeeded for value: succeeded
         /// </summary>
         [EnumMember(Value = "succeeded")]
-        Succeeded = 9,
+        Succeeded = 3,
 
         /// <summary>
         /// Enum Failed for value: failed
         /// </summary>
         [EnumMember(Value = "failed")]
-        Failed = 10,
+        Failed = 4,
 
         /// <summary>
-        /// Enum Cancelled for value: cancelled
+        /// Enum Paused for value: paused
         /// </summary>
-        [EnumMember(Value = "cancelled")]
-        Cancelled = 11
+        [EnumMember(Value = "paused")]
+        Paused = 5
     }
 
 }

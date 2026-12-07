@@ -49,15 +49,20 @@ import {
     CaptureSessionsExpandedToJSON,
 } from '../models/CaptureSessionsExpanded';
 import {
-    type CreateGraphRequest,
-    CreateGraphRequestFromJSON,
-    CreateGraphRequestToJSON,
-} from '../models/CreateGraphRequest';
+    type DeleteCaptureSession404Response,
+    DeleteCaptureSession404ResponseFromJSON,
+    DeleteCaptureSession404ResponseToJSON,
+} from '../models/DeleteCaptureSession404Response';
 import {
-    type CreateGraphResponse,
-    CreateGraphResponseFromJSON,
-    CreateGraphResponseToJSON,
-} from '../models/CreateGraphResponse';
+    type DeleteCaptureSession409Response,
+    DeleteCaptureSession409ResponseFromJSON,
+    DeleteCaptureSession409ResponseToJSON,
+} from '../models/DeleteCaptureSession409Response';
+import {
+    type DeleteReconstruction409Response,
+    DeleteReconstruction409ResponseFromJSON,
+    DeleteReconstruction409ResponseToJSON,
+} from '../models/DeleteReconstruction409Response';
 import {
     type DeviceType,
     DeviceTypeFromJSON,
@@ -68,36 +73,6 @@ import {
     GetCaptureSessions400ResponseFromJSON,
     GetCaptureSessions400ResponseToJSON,
 } from '../models/GetCaptureSessions400Response';
-import {
-    type GroupBatchUpdate,
-    GroupBatchUpdateFromJSON,
-    GroupBatchUpdateToJSON,
-} from '../models/GroupBatchUpdate';
-import {
-    type GroupCreate,
-    GroupCreateFromJSON,
-    GroupCreateToJSON,
-} from '../models/GroupCreate';
-import {
-    type GroupRead,
-    GroupReadFromJSON,
-    GroupReadToJSON,
-} from '../models/GroupRead';
-import {
-    type LayerBatchUpdate,
-    LayerBatchUpdateFromJSON,
-    LayerBatchUpdateToJSON,
-} from '../models/LayerBatchUpdate';
-import {
-    type LayerCreate,
-    LayerCreateFromJSON,
-    LayerCreateToJSON,
-} from '../models/LayerCreate';
-import {
-    type LayerRead,
-    LayerReadFromJSON,
-    LayerReadToJSON,
-} from '../models/LayerRead';
 import {
     type LocalizationEvaluationCreate,
     LocalizationEvaluationCreateFromJSON,
@@ -133,21 +108,6 @@ import {
     MapLocalizationFromJSON,
     MapLocalizationToJSON,
 } from '../models/MapLocalization';
-import {
-    type NodeBatchUpdate,
-    NodeBatchUpdateFromJSON,
-    NodeBatchUpdateToJSON,
-} from '../models/NodeBatchUpdate';
-import {
-    type NodeCreate,
-    NodeCreateFromJSON,
-    NodeCreateToJSON,
-} from '../models/NodeCreate';
-import {
-    type NodeRead,
-    NodeReadFromJSON,
-    NodeReadToJSON,
-} from '../models/NodeRead';
 import {
     type PinholeCameraConfig,
     PinholeCameraConfigFromJSON,
@@ -187,32 +147,8 @@ export interface CreateCaptureSessionsRequest {
     overwrite?: boolean;
 }
 
-export interface CreateGraphOperationRequest {
-    createGraphRequest: CreateGraphRequest;
-}
-
-export interface CreateGroupRequest {
-    groupCreate: GroupCreate;
-}
-
-export interface CreateGroupsBatchRequest {
-    groupCreate: Array<GroupCreate>;
-}
-
-export interface CreateLayerRequest {
-    layerCreate: LayerCreate;
-}
-
 export interface CreateLocalizationMapRequest {
     localizationMapCreate: LocalizationMapCreate;
-}
-
-export interface CreateNodeRequest {
-    nodeCreate: NodeCreate;
-}
-
-export interface CreateNodesBatchRequest {
-    nodeCreate: Array<NodeCreate>;
 }
 
 export interface CreateReconstructionRequest {
@@ -223,24 +159,11 @@ export interface DeleteCaptureSessionRequest {
     id: string;
 }
 
-export interface DeleteGroupsRequest {
-    ids: Array<string>;
-    cascade?: boolean;
-}
-
-export interface DeleteLayersRequest {
-    ids: Array<string>;
-}
-
 export interface DeleteLocalizationMapRequest {
     id: string;
 }
 
 export interface DeleteLocalizationMapsRequest {
-    ids: Array<string>;
-}
-
-export interface DeleteNodesRequest {
     ids: Array<string>;
 }
 
@@ -285,14 +208,6 @@ export interface GetCaptureSessionsRequest {
     ids?: Array<string> | null;
 }
 
-export interface GetGroupsRequest {
-    ids?: Array<string> | null;
-}
-
-export interface GetLayersRequest {
-    ids?: Array<string> | null;
-}
-
 export interface GetLocalizationMapRequest {
     id: string;
 }
@@ -300,14 +215,6 @@ export interface GetLocalizationMapRequest {
 export interface GetLocalizationMapsRequest {
     ids?: Array<string> | null;
     reconstructionIds?: Array<string> | null;
-    positionX?: number | null;
-    positionY?: number | null;
-    positionZ?: number | null;
-    radius?: number | null;
-}
-
-export interface GetNodesRequest {
-    ids?: Array<string> | null;
     positionX?: number | null;
     positionY?: number | null;
     positionZ?: number | null;
@@ -361,7 +268,11 @@ export interface LocalizeImageRequest {
     ransacThreshold?: number | null;
 }
 
-export interface RetryReconstructionRequest {
+export interface PauseReconstructionRequest {
+    id: string;
+}
+
+export interface ResumeReconstructionRequest {
     id: string;
 }
 
@@ -375,16 +286,6 @@ export interface UpdateCaptureSessionsRequest {
     allowMissing?: boolean;
 }
 
-export interface UpdateGroupsRequest {
-    groupBatchUpdate: Array<GroupBatchUpdate>;
-    allowMissing?: boolean;
-}
-
-export interface UpdateLayersRequest {
-    layerBatchUpdate: Array<LayerBatchUpdate>;
-    allowMissing?: boolean;
-}
-
 export interface UpdateLocalizationMapRequest {
     id: string;
     localizationMapUpdate: LocalizationMapUpdate;
@@ -392,11 +293,6 @@ export interface UpdateLocalizationMapRequest {
 
 export interface UpdateLocalizationMapsRequest {
     localizationMapBatchUpdate: Array<LocalizationMapBatchUpdate>;
-    allowMissing?: boolean;
-}
-
-export interface UpdateNodesRequest {
-    nodeBatchUpdate: Array<NodeBatchUpdate>;
     allowMissing?: boolean;
 }
 
@@ -557,194 +453,6 @@ export class DefaultApi extends runtime.BaseAPI {
     }
 
     /**
-     * Creates request options for createGraph without sending the request
-     */
-    async createGraphRequestOpts(requestParameters: CreateGraphOperationRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['createGraphRequest'] == null) {
-            throw new runtime.RequiredError(
-                'createGraphRequest',
-                'Required parameter "createGraphRequest" was null or undefined when calling createGraph().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        headerParameters['Content-Type'] = 'application/json';
-
-
-        let urlPath = `/graph`;
-
-        return {
-            path: urlPath,
-            method: 'POST',
-            headers: headerParameters,
-            query: queryParameters,
-            body: CreateGraphRequestToJSON(requestParameters['createGraphRequest']),
-        };
-    }
-
-    /**
-     * CreateGraph
-     */
-    async createGraphRaw(requestParameters: CreateGraphOperationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<CreateGraphResponse>> {
-        const requestOptions = await this.createGraphRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => CreateGraphResponseFromJSON(jsonValue));
-    }
-
-    /**
-     * CreateGraph
-     */
-    async createGraph(requestParameters: CreateGraphOperationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<CreateGraphResponse> {
-        const response = await this.createGraphRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for createGroup without sending the request
-     */
-    async createGroupRequestOpts(requestParameters: CreateGroupRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['groupCreate'] == null) {
-            throw new runtime.RequiredError(
-                'groupCreate',
-                'Required parameter "groupCreate" was null or undefined when calling createGroup().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        headerParameters['Content-Type'] = 'application/json';
-
-
-        let urlPath = `/groups`;
-
-        return {
-            path: urlPath,
-            method: 'POST',
-            headers: headerParameters,
-            query: queryParameters,
-            body: GroupCreateToJSON(requestParameters['groupCreate']),
-        };
-    }
-
-    /**
-     * CreateGroup
-     */
-    async createGroupRaw(requestParameters: CreateGroupRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<GroupRead>> {
-        const requestOptions = await this.createGroupRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => GroupReadFromJSON(jsonValue));
-    }
-
-    /**
-     * CreateGroup
-     */
-    async createGroup(requestParameters: CreateGroupRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<GroupRead> {
-        const response = await this.createGroupRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for createGroupsBatch without sending the request
-     */
-    async createGroupsBatchRequestOpts(requestParameters: CreateGroupsBatchRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['groupCreate'] == null) {
-            throw new runtime.RequiredError(
-                'groupCreate',
-                'Required parameter "groupCreate" was null or undefined when calling createGroupsBatch().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        headerParameters['Content-Type'] = 'application/json';
-
-
-        let urlPath = `/groups/batch`;
-
-        return {
-            path: urlPath,
-            method: 'POST',
-            headers: headerParameters,
-            query: queryParameters,
-            body: requestParameters['groupCreate']!.map(GroupCreateToJSON),
-        };
-    }
-
-    /**
-     * CreateGroupsBatch
-     */
-    async createGroupsBatchRaw(requestParameters: CreateGroupsBatchRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<GroupRead>>> {
-        const requestOptions = await this.createGroupsBatchRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(GroupReadFromJSON));
-    }
-
-    /**
-     * CreateGroupsBatch
-     */
-    async createGroupsBatch(requestParameters: CreateGroupsBatchRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<GroupRead>> {
-        const response = await this.createGroupsBatchRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for createLayer without sending the request
-     */
-    async createLayerRequestOpts(requestParameters: CreateLayerRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['layerCreate'] == null) {
-            throw new runtime.RequiredError(
-                'layerCreate',
-                'Required parameter "layerCreate" was null or undefined when calling createLayer().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        headerParameters['Content-Type'] = 'application/json';
-
-
-        let urlPath = `/layers`;
-
-        return {
-            path: urlPath,
-            method: 'POST',
-            headers: headerParameters,
-            query: queryParameters,
-            body: LayerCreateToJSON(requestParameters['layerCreate']),
-        };
-    }
-
-    /**
-     * CreateLayer
-     */
-    async createLayerRaw(requestParameters: CreateLayerRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<LayerRead>> {
-        const requestOptions = await this.createLayerRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => LayerReadFromJSON(jsonValue));
-    }
-
-    /**
-     * CreateLayer
-     */
-    async createLayer(requestParameters: CreateLayerRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<LayerRead> {
-        const response = await this.createLayerRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
      * Creates request options for createLocalizationMap without sending the request
      */
     async createLocalizationMapRequestOpts(requestParameters: CreateLocalizationMapRequest): Promise<runtime.RequestOpts> {
@@ -788,100 +496,6 @@ export class DefaultApi extends runtime.BaseAPI {
      */
     async createLocalizationMap(requestParameters: CreateLocalizationMapRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<LocalizationMapRead> {
         const response = await this.createLocalizationMapRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for createNode without sending the request
-     */
-    async createNodeRequestOpts(requestParameters: CreateNodeRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['nodeCreate'] == null) {
-            throw new runtime.RequiredError(
-                'nodeCreate',
-                'Required parameter "nodeCreate" was null or undefined when calling createNode().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        headerParameters['Content-Type'] = 'application/json';
-
-
-        let urlPath = `/nodes`;
-
-        return {
-            path: urlPath,
-            method: 'POST',
-            headers: headerParameters,
-            query: queryParameters,
-            body: NodeCreateToJSON(requestParameters['nodeCreate']),
-        };
-    }
-
-    /**
-     * CreateNode
-     */
-    async createNodeRaw(requestParameters: CreateNodeRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<NodeRead>> {
-        const requestOptions = await this.createNodeRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => NodeReadFromJSON(jsonValue));
-    }
-
-    /**
-     * CreateNode
-     */
-    async createNode(requestParameters: CreateNodeRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<NodeRead> {
-        const response = await this.createNodeRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for createNodesBatch without sending the request
-     */
-    async createNodesBatchRequestOpts(requestParameters: CreateNodesBatchRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['nodeCreate'] == null) {
-            throw new runtime.RequiredError(
-                'nodeCreate',
-                'Required parameter "nodeCreate" was null or undefined when calling createNodesBatch().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        headerParameters['Content-Type'] = 'application/json';
-
-
-        let urlPath = `/nodes/batch`;
-
-        return {
-            path: urlPath,
-            method: 'POST',
-            headers: headerParameters,
-            query: queryParameters,
-            body: requestParameters['nodeCreate']!.map(NodeCreateToJSON),
-        };
-    }
-
-    /**
-     * CreateNodesBatch
-     */
-    async createNodesBatchRaw(requestParameters: CreateNodesBatchRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<NodeRead>>> {
-        const requestOptions = await this.createNodesBatchRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(NodeReadFromJSON));
-    }
-
-    /**
-     * CreateNodesBatch
-     */
-    async createNodesBatch(requestParameters: CreateNodesBatchRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<NodeRead>> {
-        const response = await this.createNodesBatchRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -977,104 +591,6 @@ export class DefaultApi extends runtime.BaseAPI {
     }
 
     /**
-     * Creates request options for deleteGroups without sending the request
-     */
-    async deleteGroupsRequestOpts(requestParameters: DeleteGroupsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['ids'] == null) {
-            throw new runtime.RequiredError(
-                'ids',
-                'Required parameter "ids" was null or undefined when calling deleteGroups().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        if (requestParameters['ids'] != null) {
-            queryParameters['ids'] = requestParameters['ids'];
-        }
-
-        if (requestParameters['cascade'] != null) {
-            queryParameters['cascade'] = requestParameters['cascade'];
-        }
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-
-        let urlPath = `/groups`;
-
-        return {
-            path: urlPath,
-            method: 'DELETE',
-            headers: headerParameters,
-            query: queryParameters,
-        };
-    }
-
-    /**
-     * DeleteGroups
-     */
-    async deleteGroupsRaw(requestParameters: DeleteGroupsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
-        const requestOptions = await this.deleteGroupsRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.VoidApiResponse(response);
-    }
-
-    /**
-     * DeleteGroups
-     */
-    async deleteGroups(requestParameters: DeleteGroupsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
-        await this.deleteGroupsRaw(requestParameters, initOverrides);
-    }
-
-    /**
-     * Creates request options for deleteLayers without sending the request
-     */
-    async deleteLayersRequestOpts(requestParameters: DeleteLayersRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['ids'] == null) {
-            throw new runtime.RequiredError(
-                'ids',
-                'Required parameter "ids" was null or undefined when calling deleteLayers().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        if (requestParameters['ids'] != null) {
-            queryParameters['ids'] = requestParameters['ids'];
-        }
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-
-        let urlPath = `/layers`;
-
-        return {
-            path: urlPath,
-            method: 'DELETE',
-            headers: headerParameters,
-            query: queryParameters,
-        };
-    }
-
-    /**
-     * DeleteLayers
-     */
-    async deleteLayersRaw(requestParameters: DeleteLayersRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
-        const requestOptions = await this.deleteLayersRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.VoidApiResponse(response);
-    }
-
-    /**
-     * DeleteLayers
-     */
-    async deleteLayers(requestParameters: DeleteLayersRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
-        await this.deleteLayersRaw(requestParameters, initOverrides);
-    }
-
-    /**
      * Creates request options for deleteLocalizationMap without sending the request
      */
     async deleteLocalizationMapRequestOpts(requestParameters: DeleteLocalizationMapRequest): Promise<runtime.RequestOpts> {
@@ -1163,53 +679,6 @@ export class DefaultApi extends runtime.BaseAPI {
      */
     async deleteLocalizationMaps(requestParameters: DeleteLocalizationMapsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.deleteLocalizationMapsRaw(requestParameters, initOverrides);
-    }
-
-    /**
-     * Creates request options for deleteNodes without sending the request
-     */
-    async deleteNodesRequestOpts(requestParameters: DeleteNodesRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['ids'] == null) {
-            throw new runtime.RequiredError(
-                'ids',
-                'Required parameter "ids" was null or undefined when calling deleteNodes().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        if (requestParameters['ids'] != null) {
-            queryParameters['ids'] = requestParameters['ids'];
-        }
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-
-        let urlPath = `/nodes`;
-
-        return {
-            path: urlPath,
-            method: 'DELETE',
-            headers: headerParameters,
-            query: queryParameters,
-        };
-    }
-
-    /**
-     * DeleteNodes
-     */
-    async deleteNodesRaw(requestParameters: DeleteNodesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
-        const requestOptions = await this.deleteNodesRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.VoidApiResponse(response);
-    }
-
-    /**
-     * DeleteNodes
-     */
-    async deleteNodes(requestParameters: DeleteNodesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
-        await this.deleteNodesRaw(requestParameters, initOverrides);
     }
 
     /**
@@ -1703,88 +1172,6 @@ export class DefaultApi extends runtime.BaseAPI {
     }
 
     /**
-     * Creates request options for getGroups without sending the request
-     */
-    async getGroupsRequestOpts(requestParameters: GetGroupsRequest): Promise<runtime.RequestOpts> {
-        const queryParameters: any = {};
-
-        if (requestParameters['ids'] != null) {
-            queryParameters['ids'] = requestParameters['ids'];
-        }
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-
-        let urlPath = `/groups`;
-
-        return {
-            path: urlPath,
-            method: 'GET',
-            headers: headerParameters,
-            query: queryParameters,
-        };
-    }
-
-    /**
-     * GetGroups
-     */
-    async getGroupsRaw(requestParameters: GetGroupsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<GroupRead>>> {
-        const requestOptions = await this.getGroupsRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(GroupReadFromJSON));
-    }
-
-    /**
-     * GetGroups
-     */
-    async getGroups(requestParameters: GetGroupsRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<GroupRead>> {
-        const response = await this.getGroupsRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for getLayers without sending the request
-     */
-    async getLayersRequestOpts(requestParameters: GetLayersRequest): Promise<runtime.RequestOpts> {
-        const queryParameters: any = {};
-
-        if (requestParameters['ids'] != null) {
-            queryParameters['ids'] = requestParameters['ids'];
-        }
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-
-        let urlPath = `/layers`;
-
-        return {
-            path: urlPath,
-            method: 'GET',
-            headers: headerParameters,
-            query: queryParameters,
-        };
-    }
-
-    /**
-     * GetLayers
-     */
-    async getLayersRaw(requestParameters: GetLayersRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<LayerRead>>> {
-        const requestOptions = await this.getLayersRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(LayerReadFromJSON));
-    }
-
-    /**
-     * GetLayers
-     */
-    async getLayers(requestParameters: GetLayersRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<LayerRead>> {
-        const response = await this.getLayersRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
      * Creates request options for getLocalizationMap without sending the request
      */
     async getLocalizationMapRequestOpts(requestParameters: GetLocalizationMapRequest): Promise<runtime.RequestOpts> {
@@ -1928,63 +1315,6 @@ export class DefaultApi extends runtime.BaseAPI {
      */
     async getLocalizerVersion(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<string> {
         const response = await this.getLocalizerVersionRaw(initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for getNodes without sending the request
-     */
-    async getNodesRequestOpts(requestParameters: GetNodesRequest): Promise<runtime.RequestOpts> {
-        const queryParameters: any = {};
-
-        if (requestParameters['ids'] != null) {
-            queryParameters['ids'] = requestParameters['ids'];
-        }
-
-        if (requestParameters['positionX'] != null) {
-            queryParameters['position_x'] = requestParameters['positionX'];
-        }
-
-        if (requestParameters['positionY'] != null) {
-            queryParameters['position_y'] = requestParameters['positionY'];
-        }
-
-        if (requestParameters['positionZ'] != null) {
-            queryParameters['position_z'] = requestParameters['positionZ'];
-        }
-
-        if (requestParameters['radius'] != null) {
-            queryParameters['radius'] = requestParameters['radius'];
-        }
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-
-        let urlPath = `/nodes`;
-
-        return {
-            path: urlPath,
-            method: 'GET',
-            headers: headerParameters,
-            query: queryParameters,
-        };
-    }
-
-    /**
-     * GetNodes
-     */
-    async getNodesRaw(requestParameters: GetNodesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<NodeRead>>> {
-        const requestOptions = await this.getNodesRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(NodeReadFromJSON));
-    }
-
-    /**
-     * GetNodes
-     */
-    async getNodes(requestParameters: GetNodesRequest = {}, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<NodeRead>> {
-        const response = await this.getNodesRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -2550,13 +1880,13 @@ export class DefaultApi extends runtime.BaseAPI {
     }
 
     /**
-     * Creates request options for retryReconstruction without sending the request
+     * Creates request options for pauseReconstruction without sending the request
      */
-    async retryReconstructionRequestOpts(requestParameters: RetryReconstructionRequest): Promise<runtime.RequestOpts> {
+    async pauseReconstructionRequestOpts(requestParameters: PauseReconstructionRequest): Promise<runtime.RequestOpts> {
         if (requestParameters['id'] == null) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling retryReconstruction().'
+                'Required parameter "id" was null or undefined when calling pauseReconstruction().'
             );
         }
 
@@ -2565,32 +1895,77 @@ export class DefaultApi extends runtime.BaseAPI {
         const headerParameters: runtime.HTTPHeaders = {};
 
 
-        let urlPath = `/reconstructions/{id}/retry`;
+        let urlPath = `/reconstructions/{id}/pause`;
         urlPath = urlPath.replace('{id}', encodeURIComponent(String(requestParameters['id'])));
 
         return {
             path: urlPath,
-            method: 'PUT',
+            method: 'POST',
             headers: headerParameters,
             query: queryParameters,
         };
     }
 
     /**
-     * RetryReconstruction
+     * PauseReconstruction
      */
-    async retryReconstructionRaw(requestParameters: RetryReconstructionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<ReconstructionReadWithQueue>> {
-        const requestOptions = await this.retryReconstructionRequestOpts(requestParameters);
+    async pauseReconstructionRaw(requestParameters: PauseReconstructionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<ReconstructionReadWithQueue>> {
+        const requestOptions = await this.pauseReconstructionRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
         return new runtime.JSONApiResponse(response, (jsonValue) => ReconstructionReadWithQueueFromJSON(jsonValue));
     }
 
     /**
-     * RetryReconstruction
+     * PauseReconstruction
      */
-    async retryReconstruction(requestParameters: RetryReconstructionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ReconstructionReadWithQueue> {
-        const response = await this.retryReconstructionRaw(requestParameters, initOverrides);
+    async pauseReconstruction(requestParameters: PauseReconstructionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ReconstructionReadWithQueue> {
+        const response = await this.pauseReconstructionRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for resumeReconstruction without sending the request
+     */
+    async resumeReconstructionRequestOpts(requestParameters: ResumeReconstructionRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['id'] == null) {
+            throw new runtime.RequiredError(
+                'id',
+                'Required parameter "id" was null or undefined when calling resumeReconstruction().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/reconstructions/{id}/resume`;
+        urlPath = urlPath.replace('{id}', encodeURIComponent(String(requestParameters['id'])));
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * ResumeReconstruction
+     */
+    async resumeReconstructionRaw(requestParameters: ResumeReconstructionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<ReconstructionReadWithQueue>> {
+        const requestOptions = await this.resumeReconstructionRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => ReconstructionReadWithQueueFromJSON(jsonValue));
+    }
+
+    /**
+     * ResumeReconstruction
+     */
+    async resumeReconstruction(requestParameters: ResumeReconstructionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<ReconstructionReadWithQueue> {
+        const response = await this.resumeReconstructionRaw(requestParameters, initOverrides);
         return await response.value();
     }
 
@@ -2701,108 +2076,6 @@ export class DefaultApi extends runtime.BaseAPI {
     }
 
     /**
-     * Creates request options for updateGroups without sending the request
-     */
-    async updateGroupsRequestOpts(requestParameters: UpdateGroupsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['groupBatchUpdate'] == null) {
-            throw new runtime.RequiredError(
-                'groupBatchUpdate',
-                'Required parameter "groupBatchUpdate" was null or undefined when calling updateGroups().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        if (requestParameters['allowMissing'] != null) {
-            queryParameters['allow_missing'] = requestParameters['allowMissing'];
-        }
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        headerParameters['Content-Type'] = 'application/json';
-
-
-        let urlPath = `/groups`;
-
-        return {
-            path: urlPath,
-            method: 'PATCH',
-            headers: headerParameters,
-            query: queryParameters,
-            body: requestParameters['groupBatchUpdate']!.map(GroupBatchUpdateToJSON),
-        };
-    }
-
-    /**
-     * UpdateGroups
-     */
-    async updateGroupsRaw(requestParameters: UpdateGroupsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<GroupRead>>> {
-        const requestOptions = await this.updateGroupsRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(GroupReadFromJSON));
-    }
-
-    /**
-     * UpdateGroups
-     */
-    async updateGroups(requestParameters: UpdateGroupsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<GroupRead>> {
-        const response = await this.updateGroupsRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for updateLayers without sending the request
-     */
-    async updateLayersRequestOpts(requestParameters: UpdateLayersRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['layerBatchUpdate'] == null) {
-            throw new runtime.RequiredError(
-                'layerBatchUpdate',
-                'Required parameter "layerBatchUpdate" was null or undefined when calling updateLayers().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        if (requestParameters['allowMissing'] != null) {
-            queryParameters['allow_missing'] = requestParameters['allowMissing'];
-        }
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        headerParameters['Content-Type'] = 'application/json';
-
-
-        let urlPath = `/layers`;
-
-        return {
-            path: urlPath,
-            method: 'PATCH',
-            headers: headerParameters,
-            query: queryParameters,
-            body: requestParameters['layerBatchUpdate']!.map(LayerBatchUpdateToJSON),
-        };
-    }
-
-    /**
-     * UpdateLayers
-     */
-    async updateLayersRaw(requestParameters: UpdateLayersRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<LayerRead>>> {
-        const requestOptions = await this.updateLayersRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(LayerReadFromJSON));
-    }
-
-    /**
-     * UpdateLayers
-     */
-    async updateLayers(requestParameters: UpdateLayersRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<LayerRead>> {
-        const response = await this.updateLayersRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
      * Creates request options for updateLocalizationMap without sending the request
      */
     async updateLocalizationMapRequestOpts(requestParameters: UpdateLocalizationMapRequest): Promise<runtime.RequestOpts> {
@@ -2905,57 +2178,6 @@ export class DefaultApi extends runtime.BaseAPI {
      */
     async updateLocalizationMaps(requestParameters: UpdateLocalizationMapsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<LocalizationMapRead>> {
         const response = await this.updateLocalizationMapsRaw(requestParameters, initOverrides);
-        return await response.value();
-    }
-
-    /**
-     * Creates request options for updateNodes without sending the request
-     */
-    async updateNodesRequestOpts(requestParameters: UpdateNodesRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['nodeBatchUpdate'] == null) {
-            throw new runtime.RequiredError(
-                'nodeBatchUpdate',
-                'Required parameter "nodeBatchUpdate" was null or undefined when calling updateNodes().'
-            );
-        }
-
-        const queryParameters: any = {};
-
-        if (requestParameters['allowMissing'] != null) {
-            queryParameters['allow_missing'] = requestParameters['allowMissing'];
-        }
-
-        const headerParameters: runtime.HTTPHeaders = {};
-
-        headerParameters['Content-Type'] = 'application/json';
-
-
-        let urlPath = `/nodes`;
-
-        return {
-            path: urlPath,
-            method: 'PATCH',
-            headers: headerParameters,
-            query: queryParameters,
-            body: requestParameters['nodeBatchUpdate']!.map(NodeBatchUpdateToJSON),
-        };
-    }
-
-    /**
-     * UpdateNodes
-     */
-    async updateNodesRaw(requestParameters: UpdateNodesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<NodeRead>>> {
-        const requestOptions = await this.updateNodesRequestOpts(requestParameters);
-        const response = await this.request(requestOptions, initOverrides);
-
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(NodeReadFromJSON));
-    }
-
-    /**
-     * UpdateNodes
-     */
-    async updateNodes(requestParameters: UpdateNodesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<NodeRead>> {
-        const response = await this.updateNodesRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

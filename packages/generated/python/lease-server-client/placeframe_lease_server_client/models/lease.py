@@ -17,10 +17,11 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict
-from typing import Any, ClassVar, Dict, List
+from pydantic import BaseModel, ConfigDict, StrictInt
+from typing import Any, ClassVar, Dict, List, Optional
 from uuid import UUID
 from placeframe_lease_server_client.models.reconstruction_options import ReconstructionOptions
+from placeframe_lease_server_client.models.reconstruction_phase import ReconstructionPhase
 from typing import Optional, Set
 from typing_extensions import Self
 from pydantic_core import to_jsonable_python
@@ -32,8 +33,12 @@ class Lease(BaseModel):
     reconstruction_id: UUID
     capture_session_id: UUID
     options: ReconstructionOptions
+    lease_attempt: StrictInt
+    phase: Optional[ReconstructionPhase] = None
+    progress_current: Optional[StrictInt] = None
+    progress_total: Optional[StrictInt] = None
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["reconstruction_id", "capture_session_id", "options"]
+    __properties: ClassVar[List[str]] = ["reconstruction_id", "capture_session_id", "options", "lease_attempt", "phase", "progress_current", "progress_total"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -84,6 +89,16 @@ class Lease(BaseModel):
             for _key, _value in self.additional_properties.items():
                 _dict[_key] = _value
 
+        # set to None if progress_current (nullable) is None
+        # and model_fields_set contains the field
+        if self.progress_current is None and "progress_current" in self.model_fields_set:
+            _dict['progress_current'] = None
+
+        # set to None if progress_total (nullable) is None
+        # and model_fields_set contains the field
+        if self.progress_total is None and "progress_total" in self.model_fields_set:
+            _dict['progress_total'] = None
+
         return _dict
 
     @classmethod
@@ -98,7 +113,11 @@ class Lease(BaseModel):
         _obj = cls.model_validate({
             "reconstruction_id": obj.get("reconstruction_id"),
             "capture_session_id": obj.get("capture_session_id"),
-            "options": ReconstructionOptions.from_dict(obj["options"]) if obj.get("options") is not None else None
+            "options": ReconstructionOptions.from_dict(obj["options"]) if obj.get("options") is not None else None,
+            "lease_attempt": obj.get("lease_attempt"),
+            "phase": obj.get("phase"),
+            "progress_current": obj.get("progress_current"),
+            "progress_total": obj.get("progress_total")
         })
         # store additional fields in additional_properties
         for _key in obj.keys():

@@ -19,16 +19,10 @@
  */
 export const ReconstructionStatus = {
     Queued: 'queued',
-    ExtractingFeatures: 'extracting_features',
-    MatchingFeatures: 'matching_features',
-    TrainingOpqMatrix: 'training_opq_matrix',
-    TrainingProductQuantizer: 'training_product_quantizer',
-    VerifyingGeometry: 'verifying_geometry',
-    VerifyingRigGeometry: 'verifying_rig_geometry',
-    Reconstructing: 'reconstructing',
+    Working: 'working',
     Succeeded: 'succeeded',
     Failed: 'failed',
-    Cancelled: 'cancelled'
+    Paused: 'paused'
 } as const;
 export type ReconstructionStatus = typeof ReconstructionStatus[keyof typeof ReconstructionStatus];
 

@@ -21,10 +21,22 @@ import { mapValues } from '../runtime';
 export interface ReconstructionCreate {
     /**
      * 
+     * @type {string}
+     * @memberof ReconstructionCreate
+     */
+    captureSessionId: string;
+    /**
+     * 
      * @type {number}
      * @memberof ReconstructionCreate
      */
-    requeueCount?: number | null;
+    errorCount?: number | null;
+    /**
+     * 
+     * @type {number}
+     * @memberof ReconstructionCreate
+     */
+    leaseAttempt?: number | null;
     /**
      * 
      * @type {string}
@@ -32,17 +44,18 @@ export interface ReconstructionCreate {
      */
     id?: string | null;
     /**
-     * 
-     * @type {string}
+     * datetime with the constraint that the value must have timezone info
+     * @type {Date}
      * @memberof ReconstructionCreate
      */
-    captureSessionId?: string | null;
+    leaseHeartbeatAt?: Date | null;
 }
 
 /**
  * Check if a given object implements the ReconstructionCreate interface.
  */
 export function instanceOfReconstructionCreate(value: object): value is ReconstructionCreate {
+    if (!('captureSessionId' in value) || value['captureSessionId'] === undefined) return false;
     return true;
 }
 
@@ -56,9 +69,11 @@ export function ReconstructionCreateFromJSONTyped(json: any, ignoreDiscriminator
     }
     return {
         
-        'requeueCount': json['requeue_count'] == null ? undefined : json['requeue_count'],
+        'captureSessionId': json['capture_session_id'],
+        'errorCount': json['error_count'] == null ? undefined : json['error_count'],
+        'leaseAttempt': json['lease_attempt'] == null ? undefined : json['lease_attempt'],
         'id': json['id'] == null ? undefined : json['id'],
-        'captureSessionId': json['capture_session_id'] == null ? undefined : json['capture_session_id'],
+        'leaseHeartbeatAt': json['lease_heartbeat_at'] == null ? undefined : (new Date(json['lease_heartbeat_at'])),
     };
 }
 
@@ -73,9 +88,11 @@ export function ReconstructionCreateToJSONTyped(value?: ReconstructionCreate | n
 
     return {
         
-        'requeue_count': value['requeueCount'],
-        'id': value['id'],
         'capture_session_id': value['captureSessionId'],
+        'error_count': value['errorCount'],
+        'lease_attempt': value['leaseAttempt'],
+        'id': value['id'],
+        'lease_heartbeat_at': value['leaseHeartbeatAt'] == null ? value['leaseHeartbeatAt'] : value['leaseHeartbeatAt'].toISOString(),
     };
 }
 

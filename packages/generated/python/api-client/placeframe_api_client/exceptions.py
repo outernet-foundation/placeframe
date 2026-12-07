@@ -104,16 +104,16 @@ class ApiException(OpenApiException):
 
     def __init__(
         self, 
-        status=None, 
+        status: int | None = None, 
         reason=None, 
         http_resp=None,
         *,
-        body: Optional[str] = None,
+        body: str | None = None,
         data: Optional[Any] = None,
     ) -> None:
-        self.status = status
+        self.status: int | None = status
         self.reason = reason
-        self.body = body
+        self.body: str | None = body
         self.data = data
         self.headers = None
 
