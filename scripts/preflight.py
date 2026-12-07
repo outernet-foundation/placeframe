@@ -64,8 +64,8 @@ def main() -> None:
         f" ghcr.io/outernet-foundation/placeframe/database-migrator:{migrator_tag}"
     )
 
-    # Score staleness gate disabled: generated stack/ output embeds per-service tree-tag image
-    # tags, so every dependency-lock bump re-stales it (see stack/AGENTS.md).
+    # Score staleness gate disabled: generated deploy/ output embeds per-service tree-tag image
+    # tags, so every dependency-lock bump re-stales it (see deploy/AGENTS.md).
     _check_generated("datamodels", "uv run generate-datamodels", "packages/generated/python/datamodels/")
 
     bash("uv run --locked generate-clients --config openapi-client-codegen.yaml --check")

@@ -9,11 +9,11 @@ typescript_npm_scope: placeframe
 license_spdx: Apache-2.0
 repository_url: https://github.com/outernet-foundation/placeframe.git
 projects:
-  workloads/localizer:
+  images/localizer:
     - python
-  workloads/api:
+  images/api:
     - python
     - csharp
     - typescript-fetch
-  workloads/lease-server:
+  images/lease-server:
     - python

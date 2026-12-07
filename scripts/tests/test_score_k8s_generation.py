@@ -11,7 +11,7 @@ def _documents() -> dict[str, dict]:
     return {
         f"{document['kind']}/{document['metadata']['name']}": document
         for document in yaml.safe_load_all(
-            (REPO_ROOT / "stack" / "generated" / "k8s" / "manifests.yaml").read_text(encoding="utf-8")
+            (REPO_ROOT / "deploy" / "generated" / "k8s" / "manifests.yaml").read_text(encoding="utf-8")
         )
         if document
     }

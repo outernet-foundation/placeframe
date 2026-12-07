@@ -5,7 +5,7 @@ from pathlib import Path
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-COMPOSE_DIR = REPO_ROOT / "stack" / "generated" / "compose"
+COMPOSE_DIR = REPO_ROOT / "deploy" / "generated" / "compose"
 
 GPU_SLOTS_MARKER = "${GPU_SLOTS:?GPU_SLOTS must be set in boatyard.values.yaml}"
 

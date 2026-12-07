@@ -19,7 +19,7 @@ base_images:
   SEAWEEDFS_AUDIT_IMAGE: "docker.io/fluent/fluent-bit:5.1.2"
   INITIALIZE_S3_IMAGE: "docker.io/amazon/aws-cli:2.36.9"
   NEURAL_NETWORKS_BASE:
-    dockerfile: workloads/neural-networks-base/Dockerfile
+    dockerfile: images/neural-networks-base/Dockerfile
     axis:
       TORCH_DEVICE: [cuda, rocm]
 
