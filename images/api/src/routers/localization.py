@@ -56,7 +56,7 @@ class MapLocalization(BaseModel):
 
 class LocalizerAddress(BaseModel):
     address: str | None
-    retry_after_seconds: int
+    retry_after_seconds: int | None
 
 
 @post("/", operation_class=MultipartRequestOperation)
@@ -144,6 +144,10 @@ async def resolve_localizer_address() -> str:
 
     # If no localizer is running
     if result.address is None:
+        # An absent retry hint means localization is pinned out: no replica is coming, and
+        # only an operator policy change fixes it, so the 503 carries no Retry-After
+        if result.retry_after_seconds is None:
+            raise HTTPException(status_code=HTTP_503_SERVICE_UNAVAILABLE, detail=UNAVAILABLE_DETAIL)
         # Echo the orchestrator's warm-up hint in the Retry-After header
         raise HTTPException(
             status_code=HTTP_503_SERVICE_UNAVAILABLE,

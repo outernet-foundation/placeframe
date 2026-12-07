@@ -16,13 +16,13 @@ values:
   NGROK_AUTHTOKEN: <your-ngrok-authtoken>
   # GPU orchestrator (core bundle). GPU_SLOTS is required — no default exists;
   # compose refuses to start without it (the instance pool is created from it at
-  # up). Migration from GPU_CONTENDED: true maps to GPU_SLOTS: 1, false to 2;
-  # provisions default 1/1 and need no edit. All five knobs are live-tunable via
-  # `uv run gpu-policy` (floors: idle window 60 s, poll 5 s; K capped at boot K;
-  # provisions clamp to [0, K]).
+  # up) and it is immutable after boot. Migration from GPU_CONTENDED: true maps
+  # to GPU_SLOTS: 1, false to 2. The pins default 0/0 (floating slots follow
+  # demand) and, with the timers, are live-tunable via `uv run gpu-policy`
+  # (floors: idle window 60 s, poll 5 s; pins ≥ 0, pins sum ≤ GPU_SLOTS).
   GPU_SLOTS: 1
-  # LOCALIZER_PROVISION: 1
-  # RECONSTRUCTOR_PROVISION: 1
+  # PINNED_LOCALIZERS: 0
+  # PINNED_RECONSTRUCTORS: 0
   # GPU_IDLE_WINDOW_S: 600
   # GPU_POLL_INTERVAL_S: 15
   # GPU_RETRY_AFTER_SECONDS: 60

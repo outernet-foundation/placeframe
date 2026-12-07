@@ -19,9 +19,10 @@ from gpu_orchestrator.orchestrator import (
 from httpx import ConnectError
 from placeframe_lease_server_client import Queue
 
-from fakes import BlockingStopContainer, FakeContainer, SleepRecorder, boot_the_loop, make_instances
+from fakes import BlockingStopContainer, FakeContainer, SleepRecorder, boot_the_loop, make_containers
 
 LOOP_LOGGER = "gpu_orchestrator.orchestrator"
+SETTINGS_LOGGER = "gpu_orchestrator.settings"
 
 
 async def a_pass_completes(orchestrator: OrchestratorState) -> None:
@@ -65,7 +66,7 @@ async def await_a_failed_pass(caplog: pytest.LogCaptureFixture) -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("heartbeat", "queued", "in_flight", "expected_local", "expected_recon", "expected_events"),
+    ("heartbeat", "queued", "in_flight", "expected_localizers", "expected_reconstructors", "expected_events"),
     [
         (True, 0, 0, 1, 0, ["localizer-1:start"]),
         (True, 3, 0, 1, 0, ["localizer-1:start"]),
@@ -78,8 +79,8 @@ async def test_k1_equivalence_matches_the_shipped_truth_table(
     heartbeat: bool,
     queued: int,
     in_flight: int,
-    expected_local: int,
-    expected_recon: int,
+    expected_localizers: int,
+    expected_reconstructors: int,
     expected_events: list[str],
 ) -> None:
     events: list[str] = []
@@ -89,8 +90,8 @@ async def test_k1_equivalence_matches_the_shipped_truth_table(
 
     task = await start_the_loop(orchestrator)
     try:
-        assert orchestrator.desired_local == expected_local
-        assert orchestrator.desired_recon == expected_recon
+        assert orchestrator.desired_localizers == expected_localizers
+        assert orchestrator.desired_reconstructors == expected_reconstructors
         assert events == expected_events
     finally:
         await stop_the_loop(task)
@@ -98,25 +99,25 @@ async def test_k1_equivalence_matches_the_shipped_truth_table(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("heartbeat", "queued", "expected_local", "expected_recon", "expected_events"),
+    ("heartbeat", "queued", "expected_localizers", "expected_reconstructors", "expected_events"),
     [
-        (True, 5, 1, 1, ["localizer-1:start", "reconstructor-1:start"]),
-        (True, 0, 1, 0, ["localizer-1:start"]),
-        (False, 5, 0, 1, ["reconstructor-1:start"]),
+        (True, 5, 2, 0, ["localizer-1:start", "localizer-2:start"]),
+        (True, 0, 2, 0, ["localizer-1:start", "localizer-2:start"]),
+        (False, 5, 0, 2, ["reconstructor-1:start", "reconstructor-2:start"]),
         (False, 0, 1, 0, ["localizer-1:start"]),
     ],
 )
-async def test_k2_decision_cells(
+async def test_k2_floating_cells(
     heartbeat: bool,
     queued: int,
-    expected_local: int,
-    expected_recon: int,
+    expected_localizers: int,
+    expected_reconstructors: int,
     expected_events: list[str],
 ) -> None:
     events: list[str] = []
     containers = {
-        "localizer": make_instances("localizer", "exited", events, 2),
-        "reconstructor": make_instances("reconstructor", "exited", events, 2),
+        "localizer": make_containers("localizer", "exited", events, 2),
+        "reconstructor": make_containers("reconstructor", "exited", events, 2),
     }
     orchestrator, _, _ = boot_the_loop(
         events, script=[Queue(queued=queued, in_flight=0, paused=0)], containers=containers, gpu_slots=2
@@ -126,109 +127,180 @@ async def test_k2_decision_cells(
 
     task = await start_the_loop(orchestrator)
     try:
-        assert orchestrator.desired_local == expected_local
-        assert orchestrator.desired_recon == expected_recon
+        assert orchestrator.desired_localizers == expected_localizers
+        assert orchestrator.desired_reconstructors == expected_reconstructors
         assert events == expected_events
     finally:
         await stop_the_loop(task)
 
 
 @pytest.mark.asyncio
-async def test_k3_provisions_two_one_split_ten_queued() -> None:
+async def test_pins_hold_their_reservations_under_demand() -> None:
     events: list[str] = []
     containers = {
-        "localizer": make_instances("localizer", "exited", events, 3),
-        "reconstructor": make_instances("reconstructor", "exited", events, 3),
+        "localizer": make_containers("localizer", "exited", events, 3),
+        "reconstructor": make_containers("reconstructor", "exited", events, 3),
     }
     orchestrator, _, _ = boot_the_loop(
         events,
         script=[Queue(queued=10, in_flight=0, paused=0)],
         containers=containers,
         gpu_slots=3,
-        localizer_provision=2,
-        reconstructor_provision=1,
+        pinned_localizers=2,
+        pinned_reconstructors=1,
     )
     simulate_heartbeat(orchestrator)
 
     task = await start_the_loop(orchestrator)
     try:
-        assert orchestrator.desired_local == 2
-        assert orchestrator.desired_recon == 1
+        assert orchestrator.desired_localizers == 2
+        assert orchestrator.desired_reconstructors == 1
         assert events == ["localizer-1:start", "localizer-2:start", "reconstructor-1:start"]
     finally:
         await stop_the_loop(task)
 
 
 @pytest.mark.asyncio
-async def test_a_zero_localizer_provision_pauses_the_class_under_localization_demand() -> None:
+async def test_pins_run_unconditionally_on_an_empty_queue() -> None:
     events: list[str] = []
-    orchestrator, _, _ = boot_the_loop(events, localizer_provision=0)
-    simulate_heartbeat(orchestrator)
+    orchestrator, _, _ = boot_the_loop(events, pinned_reconstructors=1)
 
     task = await start_the_loop(orchestrator)
     try:
-        assert orchestrator.desired_local == 0
-        assert orchestrator.desired_recon == 0
-        assert events == []
+        assert orchestrator.desired_localizers == 0
+        assert orchestrator.desired_reconstructors == 1
+        assert events == ["reconstructor-1:start"]
     finally:
         await stop_the_loop(task)
 
 
 @pytest.mark.asyncio
-async def test_a_zero_reconstructor_provision_pauses_the_class_under_batch_demand() -> None:
+async def test_a_full_pin_to_the_localizer_never_runs_reconstruction() -> None:
     events: list[str] = []
+    orchestrator, _, _ = boot_the_loop(events, script=[Queue(queued=5, in_flight=0, paused=0)], pinned_localizers=1)
+
+    task = await start_the_loop(orchestrator)
+    try:
+        assert orchestrator.desired_localizers == 1
+        assert orchestrator.desired_reconstructors == 0
+        assert events == ["localizer-1:start"]
+
+        simulate_heartbeat(orchestrator)
+        await poke_for_a_pass(orchestrator)
+        assert orchestrator.desired_reconstructors == 0
+        assert orchestrator.desired_localizers == 1
+    finally:
+        await stop_the_loop(task)
+
+
+@pytest.mark.asyncio
+async def test_localization_demand_does_not_starve_a_pinned_reconstructor() -> None:
+    events: list[str] = []
+    containers = {
+        "localizer": make_containers("localizer", "exited", events, 2),
+        "reconstructor": make_containers("reconstructor", "exited", events, 2),
+    }
     orchestrator, _, _ = boot_the_loop(
-        events, script=[Queue(queued=5, in_flight=0, paused=0)], reconstructor_provision=0
+        events,
+        script=[Queue(queued=5, in_flight=0, paused=0)],
+        containers=containers,
+        gpu_slots=2,
+        pinned_reconstructors=1,
+    )
+    simulate_heartbeat(orchestrator)
+
+    task = await start_the_loop(orchestrator)
+    try:
+        assert orchestrator.desired_localizers == 1
+        assert orchestrator.desired_reconstructors == 1
+        assert events == ["localizer-1:start", "reconstructor-1:start"]
+    finally:
+        await stop_the_loop(task)
+
+
+@pytest.mark.asyncio
+async def test_a_pin_holds_the_warm_door_so_no_floating_warm_replica_starts() -> None:
+    events: list[str] = []
+    containers = {
+        "localizer": make_containers("localizer", "exited", events, 2),
+        "reconstructor": make_containers("reconstructor", "exited", events, 2),
+    }
+    orchestrator, _, _ = boot_the_loop(events, containers=containers, gpu_slots=2, pinned_localizers=1)
+
+    task = await start_the_loop(orchestrator)
+    try:
+        assert orchestrator.desired_localizers == 1
+        assert orchestrator.desired_reconstructors == 0
+        assert events == ["localizer-1:start"]
+    finally:
+        await stop_the_loop(task)
+
+
+@pytest.mark.asyncio
+async def test_the_warm_door_yields_to_batch_demand() -> None:
+    events: list[str] = []
+    containers = {
+        "localizer": make_containers("localizer", "exited", events, 2),
+        "reconstructor": make_containers("reconstructor", "exited", events, 2),
+    }
+    orchestrator, _, _ = boot_the_loop(
+        events, script=[Queue(queued=5, in_flight=0, paused=0)], containers=containers, gpu_slots=2
     )
 
     task = await start_the_loop(orchestrator)
     try:
-        assert orchestrator.desired_local == 0
-        assert orchestrator.desired_recon == 0
-        assert events == []
+        assert orchestrator.desired_localizers == 0
+        assert orchestrator.desired_reconstructors == 2
+        assert events == ["reconstructor-1:start", "reconstructor-2:start"]
     finally:
         await stop_the_loop(task)
 
 
-@pytest.mark.asyncio
-async def test_the_warm_door_yields_to_a_zero_localizer_provision() -> None:
+def test_boot_pins_above_the_slots_clamp_to_their_sum(caplog: pytest.LogCaptureFixture) -> None:
     events: list[str] = []
-    orchestrator, _, _ = boot_the_loop(events, localizer_provision=0)
+    with caplog.at_level(logging.ERROR, logger=SETTINGS_LOGGER):
+        orchestrator, _, _ = boot_the_loop(events, gpu_slots=2, pinned_localizers=2, pinned_reconstructors=2)
+
+    assert orchestrator.policy.pinned_localizers == 2
+    assert orchestrator.policy.pinned_reconstructors == 0
+    assert "exceeds GPU_SLOTS" in caplog.text
+
+
+def test_boot_pins_below_the_floor_clamp_to_the_floor(caplog: pytest.LogCaptureFixture) -> None:
+    events: list[str] = []
+    with caplog.at_level(logging.ERROR, logger=SETTINGS_LOGGER):
+        orchestrator, _, _ = boot_the_loop(events, pinned_localizers=-1, pinned_reconstructors=-3)
+
+    assert orchestrator.policy.pinned_localizers == 0
+    assert orchestrator.policy.pinned_reconstructors == 0
+    assert "PINNED_LOCALIZERS=-1 below floor" in caplog.text
+    assert "PINNED_RECONSTRUCTORS=-3 below floor" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_the_pass_publishes_the_observations_to_the_state() -> None:
+    events: list[str] = []
+    containers = {
+        "localizer": [
+            FakeContainer("localizer", "running", events),
+            FakeContainer("localizer", "running", events, container_number=2, health_status="starting"),
+            FakeContainer("localizer", "exited", events, container_number=3),
+        ],
+        "reconstructor": [FakeContainer("reconstructor", "exited", events)],
+    }
+    orchestrator, _, _ = boot_the_loop(events, containers=containers, gpu_slots=3)
+    # Stamp the heartbeat without the poke: a poke would run a second pass whose
+    # observation sees the containers the first pass started
+    orchestrator.heartbeat_at = orchestrator.clock()
 
     task = await start_the_loop(orchestrator)
     try:
-        assert orchestrator.desired_local == 0
-        assert orchestrator.desired_recon == 0
-        assert events == []
+        assert orchestrator.containers["localizer"][0] is containers["localizer"][0]
+        assert orchestrator.containers["reconstructor"][0] is containers["reconstructor"][0]
+        assert len(orchestrator.healthy_localizers) == 1
+        assert orchestrator.healthy_localizers[0] is containers["localizer"][0]
     finally:
         await stop_the_loop(task)
-
-
-@pytest.mark.asyncio
-async def test_a_shrunken_pool_clamps_effective_slots_with_one_error_per_rising_edge(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    events: list[str] = []
-    orchestrator, _, _ = boot_the_loop(events, script=[Queue(queued=5, in_flight=0, paused=0)], gpu_slots=2)
-    simulate_heartbeat(orchestrator)
-
-    with caplog.at_level(logging.ERROR, logger=LOOP_LOGGER):
-        task = await start_the_loop(orchestrator)
-        try:
-            await poke_for_a_pass(orchestrator)
-        finally:
-            await stop_the_loop(task)
-
-    assert orchestrator.effective_slots == 1
-    assert orchestrator.desired_local == 1
-    assert orchestrator.desired_recon == 0
-    clamp_errors = [record for record in caplog.records if "exceeds the created pool" in record.message]
-    assert len(clamp_errors) == 1
-    assert "GPU_SLOTS=2" in clamp_errors[0].message
-    assert "localizer=1" in clamp_errors[0].message
-    assert "reconstructor=1" in clamp_errors[0].message
-    assert "effective slots=1" in clamp_errors[0].message
-    assert "boatyard.values.yaml" in clamp_errors[0].message
 
 
 @pytest.mark.asyncio
@@ -247,7 +319,7 @@ async def test_the_first_pass_polls_and_converges_the_resting_state() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_poke_pass_reuses_the_cached_queue_sample() -> None:
+async def test_a_poke_pass_reuses_the_cached_queue() -> None:
     events: list[str] = []
     orchestrator, queue_api, _ = boot_the_loop(events)
 
@@ -275,7 +347,7 @@ async def test_the_poll_cadence_refetches_the_sample() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_failed_poll_holds_the_last_sample(caplog: pytest.LogCaptureFixture) -> None:
+async def test_a_failed_poll_keeps_the_previous_queue(caplog: pytest.LogCaptureFixture) -> None:
     events: list[str] = []
     orchestrator, _, clock = boot_the_loop(
         events, script=[Queue(queued=2, in_flight=1, paused=0), ConnectError("unreachable")]
@@ -289,7 +361,7 @@ async def test_a_failed_poll_holds_the_last_sample(caplog: pytest.LogCaptureFixt
         finally:
             await stop_the_loop(task)
 
-    assert orchestrator.queue_sample == Queue(queued=2, in_flight=1, paused=0)
+    assert orchestrator.queue == Queue(queued=2, in_flight=1, paused=0)
     assert "queue poll failed" in caplog.text
 
 
@@ -353,31 +425,16 @@ async def test_in_flight_work_keeps_reconstruction_running() -> None:
 
 
 @pytest.mark.asyncio
-async def test_held_out_hint_logs_once_per_rising_edge(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
+async def test_a_paused_queue_exerts_no_batch_demand() -> None:
     events: list[str] = []
-    monkeypatch.setattr(orchestrator_module, "sleep", SleepRecorder(events))
-    busy = Queue(queued=2, in_flight=0, paused=0)
-    orchestrator, _, clock = boot_the_loop(events, script=[busy, busy])
+    orchestrator, _, _ = boot_the_loop(events, script=[Queue(queued=0, in_flight=0, paused=3)])
 
-    with caplog.at_level(logging.INFO, logger=LOOP_LOGGER):
-        simulate_heartbeat(orchestrator)
-        task = await start_the_loop(orchestrator)
-        try:
-            clock.advance(601)
-            await poke_for_a_pass(orchestrator)
-            simulate_heartbeat(orchestrator)
-            await poke_for_a_pass(orchestrator)
-        finally:
-            await stop_the_loop(task)
-
-    hints = [record for record in caplog.records if "held-out GPU demand" in record.message]
-    assert len(hints) == 2
-    assert all("GPU_SLOTS" in record.message for record in hints)
-    assert "LOCALIZER_PROVISION" in hints[0].message
-    assert "RECONSTRUCTOR_PROVISION" in hints[0].message
-    assert "boatyard.values.yaml" in hints[0].message
+    task = await start_the_loop(orchestrator)
+    try:
+        assert orchestrator.desired_reconstructors == 0
+        assert events == ["localizer-1:start"]
+    finally:
+        await stop_the_loop(task)
 
 
 @pytest.mark.asyncio
@@ -416,7 +473,7 @@ async def test_a_pass_awaits_the_full_transition_before_returning(monkeypatch: p
 @pytest.mark.asyncio
 async def test_run_forever_wakes_on_a_poke_before_the_poll_interval() -> None:
     events: list[str] = []
-    orchestrator, _, _ = boot_the_loop(events, poll_interval_s=3600)
+    orchestrator, _, _ = boot_the_loop(events, poll_interval_seconds=3600)
 
     task = await start_the_loop(orchestrator)
     try:

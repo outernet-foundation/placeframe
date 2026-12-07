@@ -18,8 +18,8 @@ containers:
       SERVICE_PORT: ${listeners.http.port}
       COMPOSE_PROJECT_NAME: ${resources.config.compose_project}
       GPU_SLOTS: ${resources.config.gpu_slots}
-      LOCALIZER_PROVISION: ${resources.config.localizer_provision}
-      RECONSTRUCTOR_PROVISION: ${resources.config.reconstructor_provision}
+      PINNED_LOCALIZERS: ${resources.config.pinned_localizers}
+      PINNED_RECONSTRUCTORS: ${resources.config.pinned_reconstructors}
       GPU_IDLE_WINDOW_S: ${resources.config.gpu_idle_window_s}
       GPU_POLL_INTERVAL_S: ${resources.config.gpu_poll_interval_s}
       GPU_RETRY_AFTER_SECONDS: ${resources.config.gpu_retry_after_seconds}

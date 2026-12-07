@@ -1,37 +1,28 @@
 from __future__ import annotations
 
-from asyncio import create_task, to_thread
 from logging import getLogger
+from urllib.parse import urlsplit, urlunsplit
 
-from docker import DockerClient, from_env
-from litestar import Litestar, get, patch
+from litestar import get, patch
 from litestar.exceptions import HTTPException
 from litestar.openapi.config import OpenAPIConfig
 from litestar.openapi.spec import Server
 from placeframe_common.litestar import create_litestar_app
-from placeframe_lease_server_client import ApiClient, Configuration, DefaultApi
 from pydantic import BaseModel
 
+from .compose import LOCALIZER, RECONSTRUCTOR
 from .orchestrator import (
-    LOCALIZER,
-    MANAGED_SERVICES,
-    RECONSTRUCTOR,
     OrchestratorState,
-    healthy_localizer_containers,
-    instances_by_service,
-    localizer_address,
-    localization_demand_active,
-    make_state,
-    reconstruction_demand_active,
-    run_forever,
-    running_counts,
+    Policy,
+    localization_available,
+    reconstruction_available,
+    start,
+    state_or_raise,
 )
 from .settings import (
-    GPU_SLOTS_FLOOR,
     IDLE_WINDOW_FLOOR_S,
+    PIN_FLOOR,
     POLL_INTERVAL_FLOOR_S,
-    PROVISION_FLOOR,
-    Settings,
 )
 
 logger = getLogger(__name__)
@@ -53,15 +44,11 @@ class StateReport(BaseModel):
     reconstruction_demand_active: bool
     queued: int
     in_flight: int
-    effective_slots: int
-    boot_gpu_slots: int
-    boot_localizer_provision: int
-    boot_reconstructor_provision: int
-    boot_idle_window_seconds: int
-    boot_poll_interval_seconds: int
+    localization_available: bool
+    reconstruction_available: bool
     gpu_slots: int
-    localizer_provision: int
-    reconstructor_provision: int
+    pinned_localizers: int
+    pinned_reconstructors: int
     idle_window_seconds: int
     poll_interval_seconds: int
     last_pass_at: str | None
@@ -69,161 +56,141 @@ class StateReport(BaseModel):
 
 class LocalizerAddressResponse(BaseModel):
     address: str | None
-    retry_after_seconds: int
+    retry_after_seconds: int | None
 
 
 class PolicyUpdate(BaseModel):
     idle_window_seconds: int | None = None
     poll_interval_seconds: int | None = None
-    gpu_slots: int | None = None
-    localizer_provision: int | None = None
-    reconstructor_provision: int | None = None
+    pinned_localizers: int | None = None
+    pinned_reconstructors: int | None = None
 
 
 class PolicyResponse(BaseModel):
+    gpu_slots: int
+    pinned_localizers: int
+    pinned_reconstructors: int
     idle_window_seconds: int
     poll_interval_seconds: int
-    gpu_slots: int
-    localizer_provision: int
-    reconstructor_provision: int
 
 
 @get("/localizer-address")
 async def get_localizer_address() -> LocalizerAddressResponse:
-    state = _state_or_raise()
+    state = state_or_raise()
     state.heartbeat_at = state.clock()
     state.poke.set()
-    address = await to_thread(localizer_address, state)
-    return LocalizerAddressResponse(
-        address=address,
-        retry_after_seconds=0 if address is not None else state.retry_after_s,
-    )
+    address = localizer_address(state)
+    if address is not None:
+        return LocalizerAddressResponse(address=address, retry_after_seconds=0)
+    # A null answer with no retry hint means localization is pinned out and only an operator
+    # change can fix it; with a hint it means a replica is switching in
+    if not localization_available(state):
+        return LocalizerAddressResponse(address=None, retry_after_seconds=None)
+    return LocalizerAddressResponse(address=None, retry_after_seconds=state.retry_after_s)
 
 
 @get("/state")
 async def get_state() -> StateReport:
-    state = _state_or_raise()
-    running = await to_thread(running_counts, state)
-    healthy = await to_thread(healthy_localizer_containers, state)
+    state = state_or_raise()
     return StateReport(
-        running_localizers=running[LOCALIZER],
-        running_reconstructors=running[RECONSTRUCTOR],
-        healthy_localizers=len(healthy),
-        desired_localizers=state.desired_local,
-        desired_reconstructors=state.desired_recon,
-        localization_demand_active=localization_demand_active(state),
-        reconstruction_demand_active=reconstruction_demand_active(state),
-        queued=state.queue_sample.queued,
-        in_flight=state.queue_sample.in_flight,
-        effective_slots=state.effective_slots,
-        boot_gpu_slots=state.boot_gpu_slots,
-        boot_localizer_provision=state.boot_localizer_provision,
-        boot_reconstructor_provision=state.boot_reconstructor_provision,
-        boot_idle_window_seconds=state.boot_idle_window_s,
-        boot_poll_interval_seconds=state.boot_poll_interval_s,
-        gpu_slots=state.gpu_slots,
-        localizer_provision=state.localizer_provision,
-        reconstructor_provision=state.reconstructor_provision,
-        idle_window_seconds=state.idle_window_s,
-        poll_interval_seconds=state.poll_interval_s,
+        running_localizers=sum(1 for container in state.containers.get(LOCALIZER, []) if container.status == "running"),
+        running_reconstructors=sum(
+            1 for container in state.containers.get(RECONSTRUCTOR, []) if container.status == "running"
+        ),
+        healthy_localizers=len(state.healthy_localizers),
+        desired_localizers=state.desired_localizers,
+        desired_reconstructors=state.desired_reconstructors,
+        localization_demand_active=state.clock() - state.heartbeat_at <= state.policy.idle_window_seconds,
+        reconstruction_demand_active=state.queue.queued > 0 or state.queue.in_flight > 0,
+        queued=state.queue.queued,
+        in_flight=state.queue.in_flight,
+        localization_available=localization_available(state),
+        reconstruction_available=reconstruction_available(state),
+        **policy_wire(state.policy),
         last_pass_at=state.last_pass_at,
     )
 
 
-@patch("/policy", sync_to_thread=False)
-def patch_policy(data: PolicyUpdate) -> PolicyResponse:
-    state = _state_or_raise()
+@patch("/policy")
+async def patch_policy(data: PolicyUpdate) -> PolicyResponse:
+    state = state_or_raise()
     if data.idle_window_seconds is not None and data.idle_window_seconds < IDLE_WINDOW_FLOOR_S:
         raise HTTPException(status_code=400, detail=f"idle_window_seconds must be at least {IDLE_WINDOW_FLOOR_S}")
     if data.poll_interval_seconds is not None and data.poll_interval_seconds < POLL_INTERVAL_FLOOR_S:
         raise HTTPException(status_code=400, detail=f"poll_interval_seconds must be at least {POLL_INTERVAL_FLOOR_S}")
-    if data.gpu_slots is not None and data.gpu_slots < GPU_SLOTS_FLOOR:
-        raise HTTPException(status_code=400, detail=f"gpu_slots must be at least {GPU_SLOTS_FLOOR}")
+    if data.pinned_localizers is not None and data.pinned_localizers < PIN_FLOOR:
+        raise HTTPException(status_code=400, detail=f"pinned_localizers must be at least {PIN_FLOOR}")
+    if data.pinned_reconstructors is not None and data.pinned_reconstructors < PIN_FLOOR:
+        raise HTTPException(status_code=400, detail=f"pinned_reconstructors must be at least {PIN_FLOOR}")
 
-    gpu_slots = data.gpu_slots if data.gpu_slots is not None else state.gpu_slots
-    if gpu_slots > state.boot_gpu_slots:
-        logger.error(
-            "PATCH gpu_slots=%d above boot gpu_slots=%d, clamping to the boot value, raising K cannot create instances",
-            gpu_slots,
-            state.boot_gpu_slots,
+    pinned_localizers = data.pinned_localizers if data.pinned_localizers is not None else state.policy.pinned_localizers
+    pinned_reconstructors = (
+        data.pinned_reconstructors if data.pinned_reconstructors is not None else state.policy.pinned_reconstructors
+    )
+    if pinned_localizers + pinned_reconstructors > state.policy.gpu_slots:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"pinned_localizers={pinned_localizers} plus pinned_reconstructors={pinned_reconstructors} "
+                f"exceeds gpu_slots={state.policy.gpu_slots}"
+            ),
         )
-        gpu_slots = state.boot_gpu_slots
 
-    localizer_provision = (
-        data.localizer_provision if data.localizer_provision is not None else state.localizer_provision
+    idle_window_seconds = (
+        data.idle_window_seconds if data.idle_window_seconds is not None else state.policy.idle_window_seconds
     )
-    localizer_provision = min(max(localizer_provision, PROVISION_FLOOR), gpu_slots)
-    reconstructor_provision = (
-        data.reconstructor_provision if data.reconstructor_provision is not None else state.reconstructor_provision
-    )
-    reconstructor_provision = min(max(reconstructor_provision, PROVISION_FLOOR), gpu_slots)
-    idle_window_s = data.idle_window_seconds if data.idle_window_seconds is not None else state.idle_window_s
-    poll_interval_s = data.poll_interval_seconds if data.poll_interval_seconds is not None else state.poll_interval_s
-
-    if idle_window_s != state.idle_window_s:
-        logger.info("idle window old=%ds new=%ds", state.idle_window_s, idle_window_s)
-        state.idle_window_s = idle_window_s
-    if poll_interval_s != state.poll_interval_s:
-        logger.info("poll interval old=%ds new=%ds", state.poll_interval_s, poll_interval_s)
-        state.poll_interval_s = poll_interval_s
-    if gpu_slots != state.gpu_slots:
-        logger.info("gpu slots old=%d new=%d", state.gpu_slots, gpu_slots)
-        state.gpu_slots = gpu_slots
-    if localizer_provision != state.localizer_provision:
-        logger.info("localizer provision old=%d new=%d", state.localizer_provision, localizer_provision)
-        state.localizer_provision = localizer_provision
-    if reconstructor_provision != state.reconstructor_provision:
-        logger.info("reconstructor provision old=%d new=%d", state.reconstructor_provision, reconstructor_provision)
-        state.reconstructor_provision = reconstructor_provision
-
-    return PolicyResponse(
-        idle_window_seconds=state.idle_window_s,
-        poll_interval_seconds=state.poll_interval_s,
-        gpu_slots=state.gpu_slots,
-        localizer_provision=state.localizer_provision,
-        reconstructor_provision=state.reconstructor_provision,
+    poll_interval_seconds = (
+        data.poll_interval_seconds if data.poll_interval_seconds is not None else state.policy.poll_interval_seconds
     )
 
+    if idle_window_seconds != state.policy.idle_window_seconds:
+        logger.info("idle window old=%ds new=%ds", state.policy.idle_window_seconds, idle_window_seconds)
+    if poll_interval_seconds != state.policy.poll_interval_seconds:
+        logger.info("poll interval old=%ds new=%ds", state.policy.poll_interval_seconds, poll_interval_seconds)
+    if pinned_localizers != state.policy.pinned_localizers:
+        logger.info("pinned localizers old=%d new=%d", state.policy.pinned_localizers, pinned_localizers)
+    if pinned_reconstructors != state.policy.pinned_reconstructors:
+        logger.info(
+            "pinned reconstructors old=%d new=%d",
+            state.policy.pinned_reconstructors,
+            pinned_reconstructors,
+        )
 
-_state: OrchestratorState | None = None
+    # If the applied pins strand queued work behind a full-card pin, say so at the write site
+    if pinned_localizers == state.policy.gpu_slots and state.queue.queued + state.queue.in_flight > 0:
+        logger.error(
+            "pinning all %d slots to the localizer strands %d queued jobs, PATCH /policy to release a pin",
+            state.policy.gpu_slots,
+            state.queue.queued + state.queue.in_flight,
+        )
 
-
-def _state_or_raise() -> OrchestratorState:
-    if _state is None:
-        raise RuntimeError("gpu orchestrator is unconfigured, bootstrap must run first")
-    return _state
-
-
-async def bootstrap(app: Litestar) -> None:
-    global _state
-    settings = Settings.model_validate({})
-    docker_client = await to_thread(from_env)
-    await to_thread(require_managed_pair, docker_client, settings.compose_project)
-
-    _state = make_state(
-        docker=docker_client,
-        compose_project=settings.compose_project,
-        queue_api=DefaultApi(ApiClient(Configuration(host=str(settings.lease_server_url)))),
-        localizer_url=settings.localizer_url,
-        gpu_slots=settings.gpu_slots,
-        localizer_provision=settings.localizer_provision,
-        reconstructor_provision=settings.reconstructor_provision,
-        retry_after_s=settings.retry_after_s,
-        idle_window_s=settings.idle_window_s,
-        poll_interval_s=settings.poll_interval_s,
+    state.policy = Policy(
+        gpu_slots=state.policy.gpu_slots,
+        pinned_localizers=pinned_localizers,
+        pinned_reconstructors=pinned_reconstructors,
+        idle_window_seconds=idle_window_seconds,
+        poll_interval_seconds=poll_interval_seconds,
     )
-    app.state.reconcile_loop = create_task(run_forever(_state))
+    return PolicyResponse(**policy_wire(state.policy))
 
 
-def require_managed_pair(client: DockerClient, project: str) -> None:
-    # Validate the platform-injected project against the actuation targets
-    instances = instances_by_service(client, project)
-    for service_name in sorted(MANAGED_SERVICES):
-        if not instances[service_name]:
-            raise ValueError(f"no {service_name} container in compose project {project}, run boatyard up")
+def localizer_address(state: OrchestratorState) -> str | None:
+    # Answer one specific healthy replica from the pass's cached observation, rotating among them
+    healthy = state.healthy_localizers
+    if not healthy:
+        return None
+    container = healthy[state.address_rotation % len(healthy)]
+    state.address_rotation += 1
+    parts = urlsplit(state.localizer_url)
+    authority = container.name if parts.port is None else f"{container.name}:{parts.port}"
+    return urlunsplit((parts.scheme, authority, parts.path, parts.query, parts.fragment))
+
+
+def policy_wire(source: Policy, prefix: str = "") -> dict[str, int]:
+    return {f"{prefix}{field}": value for field, value in vars(source).items()}
 
 
 app = create_litestar_app(
     [get_localizer_address, get_state, patch_policy], openapi_config, service_name="gpu-orchestrator"
 )
-app.on_startup.append(bootstrap)
+app.on_startup.append(start)

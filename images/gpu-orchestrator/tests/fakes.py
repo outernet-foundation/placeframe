@@ -4,15 +4,17 @@ from collections.abc import Mapping, Sequence
 from threading import Event
 
 import pytest
-from gpu_orchestrator import main
-from gpu_orchestrator.orchestrator import (
+from gpu_orchestrator import orchestrator as orchestrator_module
+from gpu_orchestrator.compose import (
     COMPOSE_PROJECT_LABEL,
     COMPOSE_SERVICE_LABEL,
     CONTAINER_NUMBER_LABEL,
     LOCALIZER,
     RECONSTRUCTOR,
+)
+from gpu_orchestrator.orchestrator import (
     OrchestratorState,
-    make_state,
+    Policy,
 )
 from gpu_orchestrator.settings import Settings
 from placeframe_lease_server_client import Queue
@@ -23,10 +25,10 @@ COMPOSE_PROJECT = "placeframe-core-cuda"
 
 BASE_VALUES = {
     "gpu_slots": 1,
-    "localizer_provision": 1,
-    "reconstructor_provision": 1,
-    "idle_window_s": 600,
-    "poll_interval_s": 15,
+    "pinned_localizers": 0,
+    "pinned_reconstructors": 0,
+    "idle_window_seconds": 600,
+    "poll_interval_seconds": 15,
     "retry_after_s": 60,
     "compose_project": COMPOSE_PROJECT,
     "lease_server_url": "http://lease-server:8000",
@@ -41,54 +43,56 @@ class FakeContainer:
         status: str,
         events: list[str],
         project: str = COMPOSE_PROJECT,
-        instance_number: int = 1,
+        container_number: int = 1,
         health_status: str = "healthy",
     ) -> None:
         self.service_name = service_name
         self.status = status
         self.events = events
         self.project = project
-        self.instance_number = instance_number
-        self.name = f"{project}-{service_name}-{instance_number}"
+        self.container_number = container_number
+        self.name = f"{project}-{service_name}-{container_number}"
         self.attrs: dict[str, object] = {
             "Config": {
                 "Labels": {
                     COMPOSE_SERVICE_LABEL: service_name,
                     COMPOSE_PROJECT_LABEL: project,
-                    CONTAINER_NUMBER_LABEL: str(instance_number),
+                    CONTAINER_NUMBER_LABEL: str(container_number),
                 }
             },
             "State": {"Health": {"Status": health_status}},
         }
 
     def start(self) -> None:
-        self.events.append(f"{self.service_name}-{self.instance_number}:start")
+        self.events.append(f"{self.service_name}-{self.container_number}:start")
         self.status = "running"
 
     def stop(self, timeout: int | None = None) -> None:
         spelling = (
-            f"{self.service_name}-{self.instance_number}:stop"
+            f"{self.service_name}-{self.container_number}:stop"
             if timeout is None
-            else f"{self.service_name}-{self.instance_number}:stop(timeout={timeout})"
+            else f"{self.service_name}-{self.container_number}:stop(timeout={timeout})"
         )
         self.events.append(spelling)
         self.status = "exited"
 
     def wait(self) -> int:
-        self.events.append(f"{self.service_name}-{self.instance_number}:wait")
+        self.events.append(f"{self.service_name}-{self.container_number}:wait")
         return 0
 
     def reload(self) -> None:
         return None
 
 
-def make_instances(service_name: str, status: str, events: list[str], count: int) -> list[FakeContainer]:
-    return [FakeContainer(service_name, status, events, instance_number=number) for number in range(1, count + 1)]
+def make_containers(service_name: str, status: str, events: list[str], count: int) -> list[FakeContainer]:
+    return [FakeContainer(service_name, status, events, container_number=number) for number in range(1, count + 1)]
 
 
 class FakeContainerCollection:
     def __init__(self, containers: Mapping[str, Sequence[FakeContainer]]) -> None:
-        self._containers = [container for instances in containers.values() for container in instances]
+        self._containers = [
+            container for containers_of_service in containers.values() for container in containers_of_service
+        ]
 
     def list(self, *, filters: dict[str, list[str]], **_options: object) -> list[FakeContainer]:
         service = None
@@ -169,26 +173,28 @@ def boot_the_loop(
     settings = Settings.model_validate(values)
     if containers is None:
         containers = {
-            LOCALIZER: make_instances(LOCALIZER, "exited", events, 1),
-            RECONSTRUCTOR: make_instances(RECONSTRUCTOR, "exited", events, 1),
+            LOCALIZER: make_containers(LOCALIZER, "exited", events, 1),
+            RECONSTRUCTOR: make_containers(RECONSTRUCTOR, "exited", events, 1),
         }
     queue_api = FakeQueueApi(script)
     clock = FakeClock()
-    orchestrator = make_state(
+    orchestrator = OrchestratorState(
         docker=FakeDockerClient(containers),
-        compose_project=COMPOSE_PROJECT,
+        compose_project=settings.compose_project,
         queue_api=queue_api,
         localizer_url=settings.localizer_url,
-        gpu_slots=settings.gpu_slots,
-        localizer_provision=settings.localizer_provision,
-        reconstructor_provision=settings.reconstructor_provision,
         retry_after_s=settings.retry_after_s,
-        idle_window_s=settings.idle_window_s,
-        poll_interval_s=settings.poll_interval_s,
+        policy=Policy(
+            gpu_slots=settings.gpu_slots,
+            pinned_localizers=settings.pinned_localizers,
+            pinned_reconstructors=settings.pinned_reconstructors,
+            idle_window_seconds=settings.idle_window_seconds,
+            poll_interval_seconds=settings.poll_interval_seconds,
+        ),
         clock=clock,
     )
     return orchestrator, queue_api, clock
 
 
 def install_orchestrator(monkeypatch: pytest.MonkeyPatch, orchestrator: OrchestratorState) -> None:
-    monkeypatch.setattr(main, "_state", orchestrator)
+    monkeypatch.setattr(orchestrator_module, "_state", orchestrator)

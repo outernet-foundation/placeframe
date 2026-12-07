@@ -43,20 +43,16 @@ def set(
     poll_interval: Annotated[
         str | None, typer.Option("--poll-interval", help="Queue poll interval: 5s, 1m, bare = seconds")
     ] = None,
-    slots: Annotated[int | None, typer.Option("--slots", help="Total GPU slots")] = None,
-    localizer_provision: Annotated[
-        int | None, typer.Option("--localizer-provision", help="Localizer instance provision")
+    pinned_localizers: Annotated[
+        int | None, typer.Option("--pinned-localizers", help="Slots reserved to localizer containers")
     ] = None,
-    reconstructor_provision: Annotated[
-        int | None, typer.Option("--reconstructor-provision", help="Reconstructor instance provision")
+    pinned_reconstructors: Annotated[
+        int | None, typer.Option("--pinned-reconstructors", help="Slots reserved to reconstructor containers")
     ] = None,
 ) -> None:
-    if all(
-        option is None for option in (idle_window, poll_interval, slots, localizer_provision, reconstructor_provision)
-    ):
+    if all(option is None for option in (idle_window, poll_interval, pinned_localizers, pinned_reconstructors)):
         typer.echo(
-            "Nothing to set. Pass --idle-window, --poll-interval, --slots, --localizer-provision, "
-            "or --reconstructor-provision",
+            "Nothing to set. Pass --idle-window, --poll-interval, --pinned-localizers, or --pinned-reconstructors",
             err=True,
         )
         raise typer.Exit(code=2)
@@ -66,12 +62,10 @@ def set(
         payload["idle_window_seconds"] = parse_duration(idle_window)
     if poll_interval is not None:
         payload["poll_interval_seconds"] = parse_duration(poll_interval)
-    if slots is not None:
-        payload["gpu_slots"] = slots
-    if localizer_provision is not None:
-        payload["localizer_provision"] = localizer_provision
-    if reconstructor_provision is not None:
-        payload["reconstructor_provision"] = reconstructor_provision
+    if pinned_localizers is not None:
+        payload["pinned_localizers"] = pinned_localizers
+    if pinned_reconstructors is not None:
+        payload["pinned_reconstructors"] = pinned_reconstructors
 
     url = base_url()
     try:
@@ -86,8 +80,8 @@ def set(
     typer.echo(f"idle_window_seconds: {result['idle_window_seconds']}")
     typer.echo(f"poll_interval_seconds: {result['poll_interval_seconds']}")
     typer.echo(f"gpu_slots: {result['gpu_slots']}")
-    typer.echo(f"localizer_provision: {result['localizer_provision']}")
-    typer.echo(f"reconstructor_provision: {result['reconstructor_provision']}")
+    typer.echo(f"pinned_localizers: {result['pinned_localizers']}")
+    typer.echo(f"pinned_reconstructors: {result['pinned_reconstructors']}")
 
 
 def parse_duration(spelling: str) -> int:

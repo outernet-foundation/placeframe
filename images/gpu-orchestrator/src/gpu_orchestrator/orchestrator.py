@@ -1,23 +1,21 @@
 from __future__ import annotations
-from asyncio import Event, to_thread, wait_for
+from asyncio import Event, create_task, to_thread, wait_for
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from logging import getLogger
 from math import inf
 from time import monotonic, sleep
-from urllib.parse import urlsplit, urlunsplit
-from docker import DockerClient
+
+from docker import DockerClient, from_env
 from docker.models.containers import Container
 from httpx import HTTPError
-from placeframe_lease_server_client import ApiException, DefaultApi, Queue
+from litestar import Litestar
+from placeframe_lease_server_client import ApiClient, ApiException, Configuration, DefaultApi, Queue
 
-LOCALIZER = "localizer"
-RECONSTRUCTOR = "reconstructor"
-MANAGED_SERVICES = frozenset({LOCALIZER, RECONSTRUCTOR})
-COMPOSE_PROJECT_LABEL = "com.docker.compose.project"
-COMPOSE_SERVICE_LABEL = "com.docker.compose.service"
-CONTAINER_NUMBER_LABEL = "com.docker.compose.container-number"
+from .compose import LOCALIZER, MANAGED_SERVICES, RECONSTRUCTOR, container_number, containers_by_service
+from .settings import Settings
+
 LOCALIZATION_DRAIN_SECONDS = 0.7
 RECONSTRUCTOR_STOP_TIMEOUT_S = 60
 QUEUE_POLL_TIMEOUT_S = 10.0
@@ -26,228 +24,165 @@ logger = getLogger(__name__)
 
 
 @dataclass
+class Policy:
+    gpu_slots: int
+    pinned_localizers: int
+    pinned_reconstructors: int
+    idle_window_seconds: int
+    poll_interval_seconds: int
+
+
+@dataclass
 class OrchestratorState:
     docker: DockerClient
     compose_project: str
     queue_api: DefaultApi
     localizer_url: str
-    gpu_slots: int
-    localizer_provision: int
-    reconstructor_provision: int
     retry_after_s: int
-    idle_window_s: int
-    poll_interval_s: int
-    clock: Callable[[], float]
-    boot_gpu_slots: int
-    boot_localizer_provision: int
-    boot_reconstructor_provision: int
-    boot_idle_window_s: int
-    boot_poll_interval_s: int
-    queue_sample: Queue
-    heartbeat_at: float
-    last_poll_at: float
-    effective_slots: int
-    desired_local: int
-    desired_recon: int
-    last_pass_at: str | None
-    hint_edge: bool
-    clamp_edge: bool
-    address_rotation: int
-    poke: Event
+    policy: Policy
+    clock: Callable[[], float] = monotonic
+    queue: Queue = field(default_factory=lambda: Queue(queued=0, in_flight=0, paused=0))
+    heartbeat_at: float = -inf
+    desired_localizers: int = 0
+    desired_reconstructors: int = 0
+    last_pass_at: str | None = None
+    address_rotation: int = 0
+    poke: Event = field(default_factory=Event)
+    containers: dict[str, list[Container]] = field(default_factory=dict)
+    healthy_localizers: list[Container] = field(default_factory=list)
 
 
-def make_state(
-    docker: DockerClient,
-    compose_project: str,
-    queue_api: DefaultApi,
-    localizer_url: str,
-    gpu_slots: int,
-    localizer_provision: int,
-    reconstructor_provision: int,
-    retry_after_s: int,
-    idle_window_s: int,
-    poll_interval_s: int,
-    clock: Callable[[], float] = monotonic,
-) -> OrchestratorState:
-    return OrchestratorState(
-        docker=docker,
-        compose_project=compose_project,
-        queue_api=queue_api,
-        localizer_url=localizer_url,
-        gpu_slots=gpu_slots,
-        localizer_provision=localizer_provision,
-        reconstructor_provision=reconstructor_provision,
-        retry_after_s=retry_after_s,
-        idle_window_s=idle_window_s,
-        poll_interval_s=poll_interval_s,
-        clock=clock,
-        boot_gpu_slots=gpu_slots,
-        boot_localizer_provision=localizer_provision,
-        boot_reconstructor_provision=reconstructor_provision,
-        boot_idle_window_s=idle_window_s,
-        boot_poll_interval_s=poll_interval_s,
-        queue_sample=Queue(queued=0, in_flight=0, paused=0),
-        heartbeat_at=-inf,
-        last_poll_at=-inf,
-        effective_slots=1,
-        desired_local=0,
-        desired_recon=0,
-        last_pass_at=None,
-        hint_edge=False,
-        clamp_edge=False,
-        address_rotation=0,
-        poke=Event(),
+_state: OrchestratorState | None = None
+
+
+async def start(app: Litestar) -> None:
+    global _state
+    settings = Settings.model_validate({})
+    docker_client = await to_thread(from_env)
+
+    # Refuse to start when either managed class holds zero containers in the project
+    containers = await to_thread(containers_by_service, docker_client, settings.compose_project)
+    for service_name in sorted(MANAGED_SERVICES):
+        if not containers[service_name]:
+            raise ValueError(
+                f"no {service_name} container in compose project {settings.compose_project}, run boatyard up"
+            )
+
+    # Refuse to start when either pool disagrees with GPU_SLOTS, a botched deploy rather than something to clamp
+    for service_name in sorted(MANAGED_SERVICES):
+        pool_size = len(containers[service_name])
+        if pool_size != settings.gpu_slots:
+            raise ValueError(
+                f"{service_name} pool holds {pool_size} containers but GPU_SLOTS={settings.gpu_slots}, "
+                "re-run boatyard up so the pool matches the values"
+            )
+
+    _state = OrchestratorState(
+        docker=docker_client,
+        compose_project=settings.compose_project,
+        queue_api=DefaultApi(ApiClient(Configuration(host=str(settings.lease_server_url)))),
+        localizer_url=settings.localizer_url,
+        retry_after_s=settings.retry_after_s,
+        policy=Policy(
+            gpu_slots=settings.gpu_slots,
+            pinned_localizers=settings.pinned_localizers,
+            pinned_reconstructors=settings.pinned_reconstructors,
+            idle_window_seconds=settings.idle_window_seconds,
+            poll_interval_seconds=settings.poll_interval_seconds,
+        ),
+        containers=containers,
     )
+    app.state.reconcile_loop = create_task(run_forever(_state))
+
+
+def state_or_raise() -> OrchestratorState:
+    if _state is None:
+        raise RuntimeError("gpu orchestrator is unconfigured, start must run first")
+    return _state
+
+
+def localization_available(state: OrchestratorState) -> bool:
+    # Localization can run unless the reconstructor holds every slot
+    return state.policy.pinned_reconstructors < state.policy.gpu_slots
+
+
+def reconstruction_available(state: OrchestratorState) -> bool:
+    # Reconstruction can run unless the localizer holds every slot
+    return state.policy.pinned_localizers < state.policy.gpu_slots
 
 
 async def run_forever(state: OrchestratorState) -> None:
+    # Carry the last queue-poll time across passes
+    last_poll_at = -inf
     while True:
         try:
-            # Refresh the queue sample on the poll cadence
+            # If the poll interval has elapsed since the last time we polled the lease server
             now = state.clock()
-            if now - state.last_poll_at >= state.poll_interval_s:
-                state.last_poll_at = now
+            if now - last_poll_at >= state.policy.poll_interval_seconds:
+                # Poll the lease server queue, keeping the previous queue when the poll fails
+                last_poll_at = now
                 try:
-                    state.queue_sample = await state.queue_api.get_queue(_request_timeout=QUEUE_POLL_TIMEOUT_S)
-
-                # Hold the last sample when the poll fails
+                    state.queue = await state.queue_api.get_queue(_request_timeout=QUEUE_POLL_TIMEOUT_S)
                 except (ApiException, HTTPError):
-                    logger.info("queue poll failed, holding the last sample sample=%s", state.queue_sample)
+                    logger.info("queue poll failed, keeping the previous counts queue=%s", state.queue)
 
-            # Read the localization and reconstruction demand
-            localization_demand = localization_demand_active(state)
-            reconstruction_demand = reconstruction_demand_active(state)
+            # Treat localization demand as active while the most recent heartbeat is within the idle window
+            localization_demand = state.clock() - state.heartbeat_at <= state.policy.idle_window_seconds
+            # Treat reconstruction demand as active while the cached queue holds queued or in-flight jobs
+            reconstruction_demand = state.queue.queued > 0 or state.queue.in_flight > 0
 
-            # List the instance pools
-            instances = await to_thread(instances_by_service, state.docker, state.compose_project)
+            # Observe the pools and the localizer health once, then publish both to the state for the routes
+            containers = await to_thread(containers_by_service, state.docker, state.compose_project)
+            state.containers = containers
+            state.healthy_localizers = await to_thread(healthy_localizers, containers[LOCALIZER])
 
-            # Clamp the effective slots to the created pool counts
-            state.effective_slots = min(
-                state.gpu_slots,
-                len(instances[LOCALIZER]),
-                len(instances[RECONSTRUCTOR]),
-            )
+            # Split the slots the operator left unpinned, which demand then steers on or off
+            floating = state.policy.gpu_slots - state.policy.pinned_localizers - state.policy.pinned_reconstructors
+            # Localization demand takes the whole floating remainder, ties included
+            if localization_demand:
+                floating_localizers, floating_reconstructors = floating, 0
+            elif reconstruction_demand:
+                floating_localizers, floating_reconstructors = 0, floating
+            # With nothing demanded keep one warm front door, unless a pin already holds it open
+            elif state.policy.pinned_localizers > 0:
+                floating_localizers, floating_reconstructors = 0, 0
+            else:
+                floating_localizers, floating_reconstructors = min(1, floating), 0
+            desired_localizers = state.policy.pinned_localizers + floating_localizers
+            desired_reconstructors = state.policy.pinned_reconstructors + floating_reconstructors
+            state.desired_localizers = desired_localizers
+            state.desired_reconstructors = desired_reconstructors
 
-            # Log the clamped effective slots once per rising edge
-            clamped = state.effective_slots < state.gpu_slots
-            if clamped and not state.clamp_edge:
-                logger.error(
-                    "GPU_SLOTS=%d exceeds the created pool localizer=%d reconstructor=%d effective slots=%d, "
-                    "raise the pool with a matching GPU_SLOTS at boatyard up or lower GPU_SLOTS in boatyard.values.yaml",
-                    state.gpu_slots,
-                    len(instances[LOCALIZER]),
-                    len(instances[RECONSTRUCTOR]),
-                    state.effective_slots,
-                )
-            state.clamp_edge = clamped
-
-            # Cap the ceilings at provision and slots, the reconstructor at queue depth
-            localizer_ceiling = min(state.localizer_provision, state.effective_slots)
-            reconstructor_ceiling = min(
-                state.reconstructor_provision,
-                state.queue_sample.queued + state.queue_sample.in_flight,
-                state.effective_slots,
-            )
-
-            # Set the localizer count, full under demand, none under batch, one warm idle
-            desired_local = (
-                localizer_ceiling if localization_demand else 0 if reconstruction_demand else min(1, localizer_ceiling)
-            )
-
-            # Give the reconstructor the remaining slots and record both counts
-            desired_recon = min(reconstructor_ceiling, state.effective_slots - desired_local)
-            state.desired_local = desired_local
-            state.desired_recon = desired_recon
-
-            # Log held-out demand once per rising edge
-            held_out = (localization_demand and desired_local < localizer_ceiling) or (
-                reconstruction_demand and desired_recon < reconstructor_ceiling
-            )
-            if held_out and not state.hint_edge:
-                logger.info(
-                    "held-out GPU demand localizer %d of %d reconstructor %d of %d, raise GPU_SLOTS, "
-                    "LOCALIZER_PROVISION, or RECONSTRUCTOR_PROVISION in boatyard.values.yaml",
-                    desired_local,
-                    localizer_ceiling,
-                    desired_recon,
-                    reconstructor_ceiling,
-                )
-            state.hint_edge = held_out
-
-            # Converge the pools to the desired counts and stamp the pass
-            await to_thread(converge, state, desired_local, desired_recon)
+            # Start and stop containers until both pools hold the desired counts
+            await to_thread(converge, containers, desired_localizers, desired_reconstructors)
+            # Stamp the completion time of this pass onto the state
             state.last_pass_at = datetime.now(UTC).isoformat()
 
-        # Log a failed pass and keep looping
+        # If the pass raised at any step above, log the failure as an exception
         except Exception:
             logger.exception("reconcile pass failed")
 
-        # Wait for a poke or the poll timeout and clear the poke
+        # Wait until the loop is poked or the poll interval elapses, then clear the poke
         try:
-            await wait_for(state.poke.wait(), timeout=state.poll_interval_s)
+            await wait_for(state.poke.wait(), timeout=state.policy.poll_interval_seconds)
         except TimeoutError:
             pass
         state.poke.clear()
 
 
-def localization_demand_active(state: OrchestratorState) -> bool:
-    return state.clock() - state.heartbeat_at <= state.idle_window_s
+def converge(containers: dict[str, list[Container]], desired_localizers: int, desired_reconstructors: int) -> None:
+    # Pair each class with its desired count
+    desired = {LOCALIZER: desired_localizers, RECONSTRUCTOR: desired_reconstructors}
 
-
-def reconstruction_demand_active(state: OrchestratorState) -> bool:
-    return state.queue_sample.queued > 0 or state.queue_sample.in_flight > 0
-
-
-def localizer_address(state: OrchestratorState) -> str | None:
-    # Answer one specific healthy replica, rotating among them, so a cold replica is never handed out
-    healthy = healthy_localizer_containers(state)
-    if not healthy:
-        return None
-    container = healthy[state.address_rotation % len(healthy)]
-    state.address_rotation += 1
-    parts = urlsplit(state.localizer_url)
-    authority = container.name if parts.port is None else f"{container.name}:{parts.port}"
-    return urlunsplit((parts.scheme, authority, parts.path, parts.query, parts.fragment))
-
-
-def healthy_localizer_containers(state: OrchestratorState) -> list[Container]:
-    # List the running localizer instances Docker reports healthy; only a named container is addressable
-    healthy: list[Container] = []
-    for container in instances_by_service(state.docker, state.compose_project)[LOCALIZER]:
-        if container.status != "running":
-            continue
-        container.reload()
-        health = container.attrs.get("State", {}).get("Health", {}).get("Status")
-        if health != "healthy" or container.name is None:
-            continue
-        healthy.append(container)
-    return healthy
-
-
-def running_counts(state: OrchestratorState) -> dict[str, int]:
-    instances = instances_by_service(state.docker, state.compose_project)
-    return {
-        service_name: sum(1 for container in instances[service_name] if container.status == "running")
+    # Sort each class's containers into container-number order
+    ordered: dict[str, list[Container]] = {
+        service_name: sorted(containers[service_name], key=container_number)
         for service_name in sorted(MANAGED_SERVICES)
     }
 
-
-def converge(state: OrchestratorState, desired_local: int, desired_recon: int) -> None:
-    # List the pools and map each class to its desired count
-    instances = instances_by_service(state.docker, state.compose_project)
-    desired = {LOCALIZER: desired_local, RECONSTRUCTOR: desired_recon}
-
-    # Refuse when a pool holds fewer instances than the desired count
+    # Stop the excess running containers, the highest-numbered first
     for service_name in sorted(MANAGED_SERVICES):
-        if len(instances[service_name]) < desired[service_name]:
-            raise ValueError(
-                f"{service_name} pool holds {len(instances[service_name])} instances but {desired[service_name]} "
-                f"are desired in compose project {state.compose_project}, run boatyard up"
-            )
-
-    # Stop the excess running instances, the highest-numbered first
-    for service_name in sorted(MANAGED_SERVICES):
-        running = [container for container in instances[service_name] if container.status == "running"]
+        running = [container for container in ordered[service_name] if container.status == "running"]
         excess = len(running) - desired[service_name]
         if excess <= 0:
             continue
@@ -267,13 +202,13 @@ def converge(state: OrchestratorState, desired_local: int, desired_recon: int) -
                 container.stop(timeout=RECONSTRUCTOR_STOP_TIMEOUT_S)
             container.wait()
 
-    # Start the shortfall, the lowest-numbered stopped instances first
+    # Start the shortfall, the lowest-numbered stopped containers first
     for service_name in sorted(MANAGED_SERVICES):
-        running = [container for container in instances[service_name] if container.status == "running"]
+        running = [container for container in ordered[service_name] if container.status == "running"]
         shortfall = desired[service_name] - len(running)
         if shortfall <= 0:
             continue
-        stopped = [container for container in instances[service_name] if container.status != "running"]
+        stopped = [container for container in ordered[service_name] if container.status != "running"]
         for container in stopped[:shortfall]:
             logger.info(
                 "starting %s container %s desired=%d",
@@ -284,31 +219,15 @@ def converge(state: OrchestratorState, desired_local: int, desired_recon: int) -
             container.start()
 
 
-def instances_by_service(client: DockerClient, project: str) -> dict[str, list[Container]]:
-    # List each class's compose containers, stopped included, in instance-number order
-    instances: dict[str, list[Container]] = {}
-    for service_name in sorted(MANAGED_SERVICES):
-        matches = client.containers.list(
-            all=True,
-            filters={
-                "label": [
-                    f"{COMPOSE_SERVICE_LABEL}={service_name}",
-                    f"{COMPOSE_PROJECT_LABEL}={project}",
-                ]
-            },
-        )
-        instances[service_name] = sorted(matches, key=_instance_number)
-    return instances
-
-
-def _instance_number(container: Container) -> int:
-    # Return the compose container-number label when it is present
-    labels = container.attrs.get("Config", {}).get("Labels", {})
-    number = labels.get(CONTAINER_NUMBER_LABEL)
-    if number is not None:
-        return int(number)
-
-    # Fall back to the numeric suffix of the name, refusing containers with neither
-    if container.name is None:
-        raise ValueError(f"container carries neither {CONTAINER_NUMBER_LABEL} nor a name")
-    return int(container.name.rsplit("-", 1)[-1])
+def healthy_localizers(containers: list[Container]) -> list[Container]:
+    # List the running containers Docker reports healthy; only a named container is addressable
+    healthy: list[Container] = []
+    for container in containers:
+        if container.status != "running":
+            continue
+        container.reload()
+        health = container.attrs.get("State", {}).get("Health", {}).get("Status")
+        if health != "healthy" or container.name is None:
+            continue
+        healthy.append(container)
+    return healthy

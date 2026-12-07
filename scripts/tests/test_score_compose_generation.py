@@ -95,8 +95,8 @@ def test_the_gpu_orchestrator_is_gateway_dark_declares_demand_knobs_and_gates_on
             "the lease-server URL must derive from the lease-server workload's listeners declaration"
         )
         assert orchestrator["environment"]["GPU_SLOTS"] == "${GPU_SLOTS}"
-        assert orchestrator["environment"]["LOCALIZER_PROVISION"] == "${LOCALIZER_PROVISION:-1}"
-        assert orchestrator["environment"]["RECONSTRUCTOR_PROVISION"] == "${RECONSTRUCTOR_PROVISION:-1}"
+        assert orchestrator["environment"]["PINNED_LOCALIZERS"] == "${PINNED_LOCALIZERS:-0}"
+        assert orchestrator["environment"]["PINNED_RECONSTRUCTORS"] == "${PINNED_RECONSTRUCTORS:-0}"
         assert orchestrator["environment"]["GPU_IDLE_WINDOW_S"] == "${GPU_IDLE_WINDOW_S:-600}"
         assert orchestrator["environment"]["GPU_POLL_INTERVAL_S"] == "${GPU_POLL_INTERVAL_S:-15}"
         assert orchestrator["environment"]["GPU_RETRY_AFTER_SECONDS"] == "${GPU_RETRY_AFTER_SECONDS:-60}"

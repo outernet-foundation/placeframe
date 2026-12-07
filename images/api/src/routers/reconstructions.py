@@ -56,8 +56,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..camera_positions import sync_camera_positions
 from ..database import get_session
+from ..gpu_availability import reconstruction_schedulable
 from ..settings import get_settings
-from itertools import starmap
 
 settings = get_settings()
 logger = getLogger(__name__)
@@ -86,6 +86,7 @@ class ReconstructionCreateWithOptions(BaseModel):
 class ReconstructionReadWithQueue(ReconstructionRead):
     queue_position: int | None = None
     queue_depth: int | None = None
+    scheduler_blocked: bool | None = None
 
 
 # Treat capture_session_id as a reference the import resolves
@@ -143,7 +144,11 @@ async def create_reconstruction(
     await session.flush()
 
     result = await session.execute(select_reconstructions_with_queue().where(Reconstruction.id == row.id))
-    return to_reconstruction_with_queue(*result.one())
+    row, queue_position, queue_depth = result.one()
+    schedulable = await reconstruction_schedulable()
+    return to_reconstruction_with_queue(
+        row, queue_position, queue_depth, scheduler_blocked=queued_row_blocked(row, schedulable)
+    )
 
 
 @delete("/{id:uuid}", raises=[ReconstructionDeleteRefusedException, NotFoundException])
@@ -205,8 +210,14 @@ async def get_reconstructions(
         query = query.where(Reconstruction.capture_session_id == capture_session_row)
 
     result = await session.execute(query)
+    schedulable = await reconstruction_schedulable()
 
-    return list(starmap(to_reconstruction_with_queue, result.all()))
+    return [
+        to_reconstruction_with_queue(
+            row, queue_position, queue_depth, scheduler_blocked=queued_row_blocked(row, schedulable)
+        )
+        for row, queue_position, queue_depth in result.all()
+    ]
 
 
 @get("/{id:uuid}")
@@ -216,7 +227,11 @@ async def get_reconstruction(session: AsyncSession, id: UUID) -> ReconstructionR
     if not result:
         raise NotFoundException(f"Reconstruction with id {id} not found")
 
-    return to_reconstruction_with_queue(*result)
+    row, queue_position, queue_depth = result
+    schedulable = await reconstruction_schedulable()
+    return to_reconstruction_with_queue(
+        row, queue_position, queue_depth, scheduler_blocked=queued_row_blocked(row, schedulable)
+    )
 
 
 @get("/{id:uuid}/localization_map")
@@ -247,7 +262,11 @@ async def pause_reconstruction(session: AsyncSession, id: UUID) -> Reconstructio
         raise HTTPException(status_code=HTTP_503_SERVICE_UNAVAILABLE, detail=ARBITER_UNREACHABLE_DETAIL) from e
 
     result = await session.execute(select_reconstructions_with_queue().where(Reconstruction.id == id))
-    return to_reconstruction_with_queue(*result.one())
+    row, queue_position, queue_depth = result.one()
+    schedulable = await reconstruction_schedulable()
+    return to_reconstruction_with_queue(
+        row, queue_position, queue_depth, scheduler_blocked=queued_row_blocked(row, schedulable)
+    )
 
 
 @post("/{id:uuid}/resume")
@@ -261,7 +280,11 @@ async def resume_reconstruction(session: AsyncSession, id: UUID) -> Reconstructi
         raise HTTPException(status_code=HTTP_503_SERVICE_UNAVAILABLE, detail=ARBITER_UNREACHABLE_DETAIL) from e
 
     result = await session.execute(select_reconstructions_with_queue().where(Reconstruction.id == id))
-    return to_reconstruction_with_queue(*result.one())
+    row, queue_position, queue_depth = result.one()
+    schedulable = await reconstruction_schedulable()
+    return to_reconstruction_with_queue(
+        row, queue_position, queue_depth, scheduler_blocked=queued_row_blocked(row, schedulable)
+    )
 
 
 @get("/{id:uuid}/points", media_type="application/octet-stream")
@@ -522,10 +545,25 @@ def select_reconstructions_with_queue() -> Select[QueuedReconstructionRow]:
 
 
 def to_reconstruction_with_queue(
-    row: Reconstruction, queue_position: int | None, queue_depth: int | None
+    row: Reconstruction,
+    queue_position: int | None,
+    queue_depth: int | None,
+    scheduler_blocked: bool | None = None,
 ) -> ReconstructionReadWithQueue:
     base = reconstruction_to_dto(row)
-    return ReconstructionReadWithQueue(**base.model_dump(), queue_position=queue_position, queue_depth=queue_depth)
+    return ReconstructionReadWithQueue(
+        **base.model_dump(),
+        queue_position=queue_position,
+        queue_depth=queue_depth,
+        scheduler_blocked=scheduler_blocked,
+    )
+
+
+def queued_row_blocked(row: Reconstruction, schedulable: bool) -> bool | None:
+    # Only queued rows carry the blocked flag; every other status reports None
+    if row.status != ReconstructionStatus.QUEUED:
+        return None
+    return not schedulable
 
 
 async def fetch_reconstruction_status(session: AsyncSession, id: UUID) -> ReconstructionStatus:

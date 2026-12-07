@@ -19,6 +19,7 @@ from src.routers import reconstructions
 from src.routers.reconstructions import (
     ReconstructionDeleteRefusedException,
     delete_reconstruction,
+    get_reconstruction,
     iter_reconstruction_tar,
     pause_reconstruction,
     resume_reconstruction,
@@ -28,6 +29,10 @@ RECONSTRUCTION_ID = uuid4()
 WORKING_STATUS = ReconstructionStatus.WORKING
 QUEUE_POSITION = 3
 QUEUE_DEPTH = 7
+
+
+async def unschedulable() -> bool:
+    return False
 
 
 class StubSession:
@@ -59,6 +64,11 @@ class StubResult:
 
     def one(self) -> tuple[StubRow, int, int]:
         assert self._row is not None
+        return self._row, QUEUE_POSITION, QUEUE_DEPTH
+
+    def first(self) -> tuple[StubRow, int, int] | None:
+        if self._row is None:
+            return None
         return self._row, QUEUE_POSITION, QUEUE_DEPTH
 
     def scalar_one_or_none(self) -> UUID | None:
@@ -188,6 +198,7 @@ async def test_pause_submits_the_transition_and_answers_the_read_row(monkeypatch
     assert response.error == "earlier failure"
     assert response.queue_position == QUEUE_POSITION
     assert response.queue_depth == QUEUE_DEPTH
+    assert response.scheduler_blocked is None
 
 
 @pytest.mark.asyncio
@@ -205,6 +216,29 @@ async def test_resume_submits_the_transition_and_answers_the_read_row(monkeypatc
     assert response.lease_attempt == 9
     assert response.queue_position == QUEUE_POSITION
     assert response.queue_depth == QUEUE_DEPTH
+    assert response.scheduler_blocked is False
+
+
+@pytest.mark.asyncio
+async def test_a_queued_row_reports_scheduler_blocked_when_pinned_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(reconstructions, "reconstruction_schedulable", unschedulable)
+    row = StubRow(ReconstructionStatus.QUEUED)
+    session = StubSession(row=row)
+
+    response = await get_reconstruction.fn(session=session, id=RECONSTRUCTION_ID)
+
+    assert response.scheduler_blocked is True
+
+
+@pytest.mark.asyncio
+async def test_a_working_row_never_reports_scheduler_blocked(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(reconstructions, "reconstruction_schedulable", unschedulable)
+    row = StubRow(ReconstructionStatus.WORKING)
+    session = StubSession(row=row)
+
+    response = await get_reconstruction.fn(session=session, id=RECONSTRUCTION_ID)
+
+    assert response.scheduler_blocked is None
 
 
 @pytest.mark.asyncio

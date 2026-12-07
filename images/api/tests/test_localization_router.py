@@ -80,6 +80,20 @@ def test_managed_null_address_is_unavailable_with_a_retry_after_header(monkeypat
     assert excinfo.value.headers == {"Retry-After": "60"}
 
 
+def test_managed_pinned_out_null_is_unavailable_without_a_retry_hint(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with router_stub('{"address": null, "retry_after_seconds": null}') as stub_url:
+        configure(monkeypatch, "true", stub_url)
+
+        with pytest.raises(HTTPException) as excinfo:
+            run(resolve_localizer_address())
+
+    assert excinfo.value.status_code == 503
+    assert excinfo.value.detail == UNAVAILABLE_DETAIL
+    assert excinfo.value.headers is None
+
+
 def test_managed_unreachable_router_is_unavailable_without_a_retry_hint(monkeypatch: pytest.MonkeyPatch) -> None:
     configure(monkeypatch, "true", "http://127.0.0.1:1")
 
