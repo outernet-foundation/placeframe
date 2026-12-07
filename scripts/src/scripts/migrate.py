@@ -47,7 +47,7 @@ def main(
     if len(containers) != 1:
         print(f"Expected exactly one running pf-postgres container, found {len(containers)}; bring up one stack")
         raise typer.Exit(1)
-    networks = bash_output(f"docker inspect {containers[0]} --format {{{{json .NetworkSettings.Networks}}}}")
+    networks = bash_output(f"docker inspect {containers[0]} --format '{{{{json .NetworkSettings.Networks}}}}'")
     network = next(iter(json.loads(networks)), "")
 
     # If the container sits on no network
