@@ -11,10 +11,12 @@ from faiss import (  # type: ignore
 )
 from numpy import ascontiguousarray, float32, uint8
 from numpy.linalg import norm
-from numpy.typing import NDArray  # noqa: TID251 — tracked in PLE-233
+from numpy.typing import NDArray  # noqa: TID251
 
 OPQ_MATRIX_FILE = "opq_matrix.tf"
 PQ_QUANTIZER_FILE = "pq_quantizer.pq"
+
+__all__ = ["OPQMatrix", "ProductQuantizer"]
 
 
 def train_opq_matrix(number_of_subvectors: int, number_of_training_iterations: int, training_unit: NDArray[float32]):

@@ -16,10 +16,10 @@
 .env
 boatyard.values.yaml
 .secrets
-stack/generated/k8s/manifests.local.yaml
-stack/score/.score-compose/
-stack/generated/k8s/.score-k8s/*
-!stack/generated/k8s/.score-k8s/state.yaml
+deploy/generated/k8s/manifests.local.yaml
+deploy/score/.score-compose/
+deploy/generated/k8s/.score-k8s/*
+!deploy/generated/k8s/.score-k8s/state.yaml
 metadata.json
 storage/
 .build-version.json

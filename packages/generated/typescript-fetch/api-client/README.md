@@ -60,20 +60,11 @@ All URIs are relative to *http://localhost:8000*
 | ----- | ------ | ------------ | -------------
 *DefaultApi* | [**createCaptureSession**](docs/DefaultApi.md#createcapturesession) | **POST** /capture_sessions | CreateCaptureSession
 *DefaultApi* | [**createCaptureSessions**](docs/DefaultApi.md#createcapturesessions) | **POST** /capture_sessions/bulk | CreateCaptureSessions
-*DefaultApi* | [**createGraph**](docs/DefaultApi.md#creategraphoperation) | **POST** /graph | CreateGraph
-*DefaultApi* | [**createGroup**](docs/DefaultApi.md#creategroup) | **POST** /groups | CreateGroup
-*DefaultApi* | [**createGroupsBatch**](docs/DefaultApi.md#creategroupsbatch) | **POST** /groups/batch | CreateGroupsBatch
-*DefaultApi* | [**createLayer**](docs/DefaultApi.md#createlayer) | **POST** /layers | CreateLayer
 *DefaultApi* | [**createLocalizationMap**](docs/DefaultApi.md#createlocalizationmap) | **POST** /localization-maps | CreateLocalizationMap
-*DefaultApi* | [**createNode**](docs/DefaultApi.md#createnode) | **POST** /nodes | CreateNode
-*DefaultApi* | [**createNodesBatch**](docs/DefaultApi.md#createnodesbatch) | **POST** /nodes/batch | CreateNodesBatch
 *DefaultApi* | [**createReconstruction**](docs/DefaultApi.md#createreconstruction) | **POST** /reconstructions | CreateReconstruction
 *DefaultApi* | [**deleteCaptureSession**](docs/DefaultApi.md#deletecapturesession) | **DELETE** /capture_sessions/{id} | DeleteCaptureSession
-*DefaultApi* | [**deleteGroups**](docs/DefaultApi.md#deletegroups) | **DELETE** /groups | DeleteGroups
-*DefaultApi* | [**deleteLayers**](docs/DefaultApi.md#deletelayers) | **DELETE** /layers | DeleteLayers
 *DefaultApi* | [**deleteLocalizationMap**](docs/DefaultApi.md#deletelocalizationmap) | **DELETE** /localization-maps/{id} | DeleteLocalizationMap
 *DefaultApi* | [**deleteLocalizationMaps**](docs/DefaultApi.md#deletelocalizationmaps) | **DELETE** /localization-maps | DeleteLocalizationMaps
-*DefaultApi* | [**deleteNodes**](docs/DefaultApi.md#deletenodes) | **DELETE** /nodes | DeleteNodes
 *DefaultApi* | [**deleteReconstruction**](docs/DefaultApi.md#deletereconstruction) | **DELETE** /reconstructions/{id} | DeleteReconstruction
 *DefaultApi* | [**downloadCaptureSessionTar**](docs/DefaultApi.md#downloadcapturesessiontar) | **GET** /capture_sessions/{id}/tar | DownloadCaptureSessionTar
 *DefaultApi* | [**exportReconstructionTar**](docs/DefaultApi.md#exportreconstructiontar) | **GET** /reconstructions/{id}/tar | ExportReconstructionTar
@@ -85,12 +76,9 @@ All URIs are relative to *http://localhost:8000*
 *DefaultApi* | [**getCaptureSessionRigConfig**](docs/DefaultApi.md#getcapturesessionrigconfig) | **GET** /capture_sessions/{id}/rig_config | GetCaptureSessionRigConfig
 *DefaultApi* | [**getCaptureSessions**](docs/DefaultApi.md#getcapturesessions) | **GET** /capture_sessions | GetCaptureSessions
 *DefaultApi* | [**getCaptureSessionsExpanded**](docs/DefaultApi.md#getcapturesessionsexpanded) | **GET** /capture_sessions/expanded | GetCaptureSessionsExpanded
-*DefaultApi* | [**getGroups**](docs/DefaultApi.md#getgroups) | **GET** /groups | GetGroups
-*DefaultApi* | [**getLayers**](docs/DefaultApi.md#getlayers) | **GET** /layers | GetLayers
 *DefaultApi* | [**getLocalizationMap**](docs/DefaultApi.md#getlocalizationmap) | **GET** /localization-maps/{id} | GetLocalizationMap
 *DefaultApi* | [**getLocalizationMaps**](docs/DefaultApi.md#getlocalizationmaps) | **GET** /localization-maps | GetLocalizationMaps
 *DefaultApi* | [**getLocalizerVersion**](docs/DefaultApi.md#getlocalizerversion) | **GET** /localize/version | GetLocalizerVersion
-*DefaultApi* | [**getNodes**](docs/DefaultApi.md#getnodes) | **GET** /nodes | GetNodes
 *DefaultApi* | [**getReconstruction**](docs/DefaultApi.md#getreconstruction) | **GET** /reconstructions/{id} | GetReconstruction
 *DefaultApi* | [**getReconstructionFramePoses**](docs/DefaultApi.md#getreconstructionframeposes) | **GET** /reconstructions/{id}/frame_poses | GetReconstructionFramePoses
 *DefaultApi* | [**getReconstructionLocalizationMap**](docs/DefaultApi.md#getreconstructionlocalizationmap) | **GET** /reconstructions/{id}/localization_map | GetReconstructionLocalizationMap
@@ -101,14 +89,12 @@ All URIs are relative to *http://localhost:8000*
 *DefaultApi* | [**importReconstructionTar**](docs/DefaultApi.md#importreconstructiontar) | **POST** /reconstructions/tar | ImportReconstructionTar
 *DefaultApi* | [**listLocalizationEvaluations**](docs/DefaultApi.md#listlocalizationevaluations) | **GET** /reconstructions/{reconstruction_id}/localization-evaluations | ListLocalizationEvaluations
 *DefaultApi* | [**localizeImage**](docs/DefaultApi.md#localizeimage) | **POST** /localize | LocalizeImage
-*DefaultApi* | [**retryReconstruction**](docs/DefaultApi.md#retryreconstruction) | **PUT** /reconstructions/{id}/retry | RetryReconstruction
+*DefaultApi* | [**pauseReconstruction**](docs/DefaultApi.md#pausereconstruction) | **POST** /reconstructions/{id}/pause | PauseReconstruction
+*DefaultApi* | [**resumeReconstruction**](docs/DefaultApi.md#resumereconstruction) | **POST** /reconstructions/{id}/resume | ResumeReconstruction
 *DefaultApi* | [**updateCaptureSession**](docs/DefaultApi.md#updatecapturesession) | **PATCH** /capture_sessions/{id} | UpdateCaptureSession
 *DefaultApi* | [**updateCaptureSessions**](docs/DefaultApi.md#updatecapturesessions) | **PATCH** /capture_sessions | UpdateCaptureSessions
-*DefaultApi* | [**updateGroups**](docs/DefaultApi.md#updategroups) | **PATCH** /groups | UpdateGroups
-*DefaultApi* | [**updateLayers**](docs/DefaultApi.md#updatelayers) | **PATCH** /layers | UpdateLayers
 *DefaultApi* | [**updateLocalizationMap**](docs/DefaultApi.md#updatelocalizationmap) | **PATCH** /localization-maps/{id} | UpdateLocalizationMap
 *DefaultApi* | [**updateLocalizationMaps**](docs/DefaultApi.md#updatelocalizationmaps) | **PATCH** /localization-maps | UpdateLocalizationMaps
-*DefaultApi* | [**updateNodes**](docs/DefaultApi.md#updatenodes) | **PATCH** /nodes | UpdateNodes
 *DefaultApi* | [**upsertLocalizationEvaluation**](docs/DefaultApi.md#upsertlocalizationevaluation) | **POST** /reconstructions/{reconstruction_id}/localization-evaluations | UpsertLocalizationEvaluation
 
 
@@ -121,8 +107,9 @@ All URIs are relative to *http://localhost:8000*
 - [CaptureSessionRead](docs/CaptureSessionRead.md)
 - [CaptureSessionUpdate](docs/CaptureSessionUpdate.md)
 - [CaptureSessionsExpanded](docs/CaptureSessionsExpanded.md)
-- [CreateGraphRequest](docs/CreateGraphRequest.md)
-- [CreateGraphResponse](docs/CreateGraphResponse.md)
+- [DeleteCaptureSession404Response](docs/DeleteCaptureSession404Response.md)
+- [DeleteCaptureSession409Response](docs/DeleteCaptureSession409Response.md)
+- [DeleteReconstruction409Response](docs/DeleteReconstruction409Response.md)
 - [DeviceType](docs/DeviceType.md)
 - [ExpandedCaptureSession](docs/ExpandedCaptureSession.md)
 - [ExpandedReconstruction](docs/ExpandedReconstruction.md)
@@ -130,15 +117,6 @@ All URIs are relative to *http://localhost:8000*
 - [Float4](docs/Float4.md)
 - [GetCaptureSessions400Response](docs/GetCaptureSessions400Response.md)
 - [GetCaptureSessions400ResponseExtra](docs/GetCaptureSessions400ResponseExtra.md)
-- [GroupBatchCreate](docs/GroupBatchCreate.md)
-- [GroupBatchUpdate](docs/GroupBatchUpdate.md)
-- [GroupCreate](docs/GroupCreate.md)
-- [GroupRead](docs/GroupRead.md)
-- [LabelType](docs/LabelType.md)
-- [LayerBatchUpdate](docs/LayerBatchUpdate.md)
-- [LayerCreate](docs/LayerCreate.md)
-- [LayerRead](docs/LayerRead.md)
-- [LinkType](docs/LinkType.md)
 - [LocalizationEvaluationCreate](docs/LocalizationEvaluationCreate.md)
 - [LocalizationEvaluationRead](docs/LocalizationEvaluationRead.md)
 - [LocalizationMapBatchUpdate](docs/LocalizationMapBatchUpdate.md)
@@ -147,16 +125,13 @@ All URIs are relative to *http://localhost:8000*
 - [LocalizationMapUpdate](docs/LocalizationMapUpdate.md)
 - [LocalizationMetrics](docs/LocalizationMetrics.md)
 - [MapLocalization](docs/MapLocalization.md)
-- [NodeBatchCreate](docs/NodeBatchCreate.md)
-- [NodeBatchUpdate](docs/NodeBatchUpdate.md)
-- [NodeCreate](docs/NodeCreate.md)
-- [NodeRead](docs/NodeRead.md)
 - [PhaseTiming](docs/PhaseTiming.md)
 - [PinholeCameraConfig](docs/PinholeCameraConfig.md)
 - [ReconstructionCreate](docs/ReconstructionCreate.md)
 - [ReconstructionCreateWithOptions](docs/ReconstructionCreateWithOptions.md)
 - [ReconstructionMetrics](docs/ReconstructionMetrics.md)
 - [ReconstructionOptions](docs/ReconstructionOptions.md)
+- [ReconstructionPhase](docs/ReconstructionPhase.md)
 - [ReconstructionReadWithQueue](docs/ReconstructionReadWithQueue.md)
 - [ReconstructionStatus](docs/ReconstructionStatus.md)
 - [RigCameraConfig](docs/RigCameraConfig.md)

@@ -34,36 +34,92 @@ namespace PlaceframeApiClient.Model
         /// <summary>
         /// Initializes a new instance of the <see cref="ReconstructionCreate" /> class.
         /// </summary>
-        /// <param name="requeueCount">requeueCount.</param>
+        [JsonConstructorAttribute]
+        protected ReconstructionCreate() { }
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ReconstructionCreate" /> class.
+        /// </summary>
+        /// <param name="captureSessionId">captureSessionId (required).</param>
+        /// <param name="errorCount">errorCount.</param>
+        /// <param name="leaseAttempt">leaseAttempt.</param>
         /// <param name="id">id.</param>
-        /// <param name="captureSessionId">captureSessionId.</param>
-        public ReconstructionCreate()
+        /// <param name="leaseHeartbeatAt">datetime with the constraint that the value must have timezone info.</param>
+        public ReconstructionCreate(Guid captureSessionId)
         {
+            this.CaptureSessionId = captureSessionId;
         }
 
         /// <summary>
-        /// Gets or Sets RequeueCount
+        /// Gets or Sets CaptureSessionId
         /// </summary>
-        [DataMember(Name = "requeue_count", EmitDefaultValue = true)]
-        public int? RequeueCount
+        [DataMember(Name = "capture_session_id", IsRequired = true, EmitDefaultValue = true)]
+        public Guid CaptureSessionId
         {
-            get{ return _RequeueCount;}
+            get{ return _CaptureSessionId;}
             set
             {
-                _RequeueCount = value;
-                _flagRequeueCount = true;
+                _CaptureSessionId = value;
+                _flagCaptureSessionId = true;
             }
         }
-        private int? _RequeueCount;
-        private bool _flagRequeueCount;
+        private Guid _CaptureSessionId;
+        private bool _flagCaptureSessionId;
 
         /// <summary>
-        /// Returns false as RequeueCount should not be serialized given that it's read-only.
+        /// Returns false as CaptureSessionId should not be serialized given that it's read-only.
         /// </summary>
         /// <returns>false (boolean)</returns>
-        public bool ShouldSerializeRequeueCount()
+        public bool ShouldSerializeCaptureSessionId()
         {
-            return _flagRequeueCount;
+            return _flagCaptureSessionId;
+        }
+        /// <summary>
+        /// Gets or Sets ErrorCount
+        /// </summary>
+        [DataMember(Name = "error_count", EmitDefaultValue = true)]
+        public int? ErrorCount
+        {
+            get{ return _ErrorCount;}
+            set
+            {
+                _ErrorCount = value;
+                _flagErrorCount = true;
+            }
+        }
+        private int? _ErrorCount;
+        private bool _flagErrorCount;
+
+        /// <summary>
+        /// Returns false as ErrorCount should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeErrorCount()
+        {
+            return _flagErrorCount;
+        }
+        /// <summary>
+        /// Gets or Sets LeaseAttempt
+        /// </summary>
+        [DataMember(Name = "lease_attempt", EmitDefaultValue = true)]
+        public int? LeaseAttempt
+        {
+            get{ return _LeaseAttempt;}
+            set
+            {
+                _LeaseAttempt = value;
+                _flagLeaseAttempt = true;
+            }
+        }
+        private int? _LeaseAttempt;
+        private bool _flagLeaseAttempt;
+
+        /// <summary>
+        /// Returns false as LeaseAttempt should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeLeaseAttempt()
+        {
+            return _flagLeaseAttempt;
         }
         /// <summary>
         /// Gets or Sets Id
@@ -90,28 +146,29 @@ namespace PlaceframeApiClient.Model
             return _flagId;
         }
         /// <summary>
-        /// Gets or Sets CaptureSessionId
+        /// datetime with the constraint that the value must have timezone info
         /// </summary>
-        [DataMember(Name = "capture_session_id", EmitDefaultValue = true)]
-        public Guid? CaptureSessionId
+        /// <value>datetime with the constraint that the value must have timezone info</value>
+        [DataMember(Name = "lease_heartbeat_at", EmitDefaultValue = true)]
+        public DateTime? LeaseHeartbeatAt
         {
-            get{ return _CaptureSessionId;}
+            get{ return _LeaseHeartbeatAt;}
             set
             {
-                _CaptureSessionId = value;
-                _flagCaptureSessionId = true;
+                _LeaseHeartbeatAt = value;
+                _flagLeaseHeartbeatAt = true;
             }
         }
-        private Guid? _CaptureSessionId;
-        private bool _flagCaptureSessionId;
+        private DateTime? _LeaseHeartbeatAt;
+        private bool _flagLeaseHeartbeatAt;
 
         /// <summary>
-        /// Returns false as CaptureSessionId should not be serialized given that it's read-only.
+        /// Returns false as LeaseHeartbeatAt should not be serialized given that it's read-only.
         /// </summary>
         /// <returns>false (boolean)</returns>
-        public bool ShouldSerializeCaptureSessionId()
+        public bool ShouldSerializeLeaseHeartbeatAt()
         {
-            return _flagCaptureSessionId;
+            return _flagLeaseHeartbeatAt;
         }
         /// <summary>
         /// Returns the string presentation of the object
@@ -121,9 +178,11 @@ namespace PlaceframeApiClient.Model
         {
             StringBuilder sb = new StringBuilder();
             sb.Append("class ReconstructionCreate {\n");
-            sb.Append("  RequeueCount: ").Append(RequeueCount).Append("\n");
-            sb.Append("  Id: ").Append(Id).Append("\n");
             sb.Append("  CaptureSessionId: ").Append(CaptureSessionId).Append("\n");
+            sb.Append("  ErrorCount: ").Append(ErrorCount).Append("\n");
+            sb.Append("  LeaseAttempt: ").Append(LeaseAttempt).Append("\n");
+            sb.Append("  Id: ").Append(Id).Append("\n");
+            sb.Append("  LeaseHeartbeatAt: ").Append(LeaseHeartbeatAt).Append("\n");
             sb.Append("}\n");
             return sb.ToString();
         }

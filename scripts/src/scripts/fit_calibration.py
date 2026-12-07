@@ -250,7 +250,7 @@ async def match_or_create_reconstruction(
         current = await api.get_reconstruction(id=created.id)
         if current.status == ReconstructionStatus.SUCCEEDED:
             break
-        if current.status in (ReconstructionStatus.FAILED, ReconstructionStatus.CANCELLED):
+        if current.status == ReconstructionStatus.FAILED:
             raise RuntimeError(f"Reconstruction {created.id} ended in {current.status.value}")
         if elapsed >= RECONSTRUCTION_TIMEOUT_S:
             raise RuntimeError(f"Reconstruction {created.id} did not succeed within {RECONSTRUCTION_TIMEOUT_S}s")
@@ -301,7 +301,7 @@ async def _populate_evaluations(api: DefaultApi, reconstruction_id: UUID, pipeli
     try:
         map_id = await api.get_reconstruction_localization_map(id=reconstruction_id)
     except ApiException as e:
-        if cast(int | None, e.status) != 404:
+        if e.status != 404:
             raise
         created = await api.create_localization_map(
             LocalizationMapCreate(
@@ -360,7 +360,7 @@ async def _localize_and_persist(
             ransac_threshold=RANSAC_THRESHOLD_DEFAULT,
         )
     except ApiException as e:
-        echo(f"    timestamp={frame_timestamp}: localization failed ({cast(int | None, e.status)})")
+        echo(f"    timestamp={frame_timestamp}: localization failed ({e.status})")
         localization_response = []
 
     if localization_response:

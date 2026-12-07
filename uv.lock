@@ -42,6 +42,15 @@ members = [
 ]
 
 [[package]]
+name = "aiosqlite"
+version = "0.22.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/4e/8a/64761f4005f17809769d23e518d915db74e6310474e733e3593cfc854ef1/aiosqlite-0.22.1.tar.gz", hash = "sha256:043e0bd78d32888c0a9ca90fc788b38796843360c855a7262a532813133a0650", size = 14821, upload-time = "2025-12-23T19:25:43.997Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/00/b7/e3bf5133d697a08128598c8d0abc5e16377b51465a33756de24fa7dee953/aiosqlite-0.22.1-py3-none-any.whl", hash = "sha256:21c002eb13823fad740196c5a2e9d8e62f6243bd9e7e4a1f87fb5e44ecb4fceb", size = 17405, upload-time = "2025-12-23T19:25:42.139Z" },
+]
+
+[[package]]
 name = "annotated-doc"
 version = "0.0.5"
 source = { registry = "https://pypi.org/simple" }
@@ -83,7 +92,7 @@ wheels = [
 [[package]]
 name = "auth-initializer"
 version = "0.1.0"
-source = { editable = "workloads/auth-initializer" }
+source = { editable = "images/auth-initializer" }
 dependencies = [
     { name = "httpx" },
 ]
@@ -105,11 +114,11 @@ wheels = [
 
 [[package]]
 name = "bashrun"
-version = "0.8.2.dev91"
+version = "0.8.2"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/49/19/df4f9ffb6f7454c1e43525c0b993436efa0777fb084cae17cfb91d991ab7/bashrun-0.8.2.dev91.tar.gz", hash = "sha256:cbba894bc7215e5ad1f24b384e0aa26e5b690d3a4273ab01c59adfbb8b607b2c", size = 31212, upload-time = "2026-10-19T22:31:30.923Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4f/2a/6768fc87dc5112704819c73a39a6c3eedf4905f606938d825102457b0fb5/bashrun-0.8.2.tar.gz", hash = "sha256:7a57236465937245d474f9c8d0efa5529304a63d3c54130be7a236f43ae466f4", size = 31184, upload-time = "2026-11-30T23:33:48.252Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d1/99/ebda9db0cf5036ef5fec49dab4828450d1791d1a48d0b964a1e5b4c7ba3f/bashrun-0.8.2.dev91-py3-none-any.whl", hash = "sha256:681d1aa23342b0fdc9c4f75979ff4569dadc242b9f7e7ce8c212278db64a1ad3", size = 7866, upload-time = "2026-10-19T22:31:30.024Z" },
+    { url = "https://files.pythonhosted.org/packages/c3/9e/0b927fa358c5e9825b381ea18f23e5b1456f3c03fd0d286dd2cbff39d915/bashrun-0.8.2-py3-none-any.whl", hash = "sha256:8141b819967c0d8a0ba440b58c950ed02fa9daef782c451d0193a9d737d83448", size = 7675, upload-time = "2026-11-30T23:33:47.416Z" },
 ]
 
 [[package]]
@@ -141,7 +150,7 @@ wheels = [
 
 [[package]]
 name = "boatyard"
-version = "0.9.12"
+version = "0.10.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bashrun" },
@@ -151,9 +160,9 @@ dependencies = [
     { name = "pyyaml" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/92/2c/dcead76abf4d24d7856cf57c9e31a8707d38281ac8b34e92880e0101e2f5/boatyard-0.9.12.tar.gz", hash = "sha256:140ef45418758f4ea5178b8cedc21c12002b4956fedc175becf669538cde4c12", size = 190182, upload-time = "2026-11-23T02:05:25.273Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/50/13/6794aabb916d7d5b9f50a13fa94b96f7d9501616c6bb67160e3f03c48cc3/boatyard-0.10.0.tar.gz", hash = "sha256:b470d63251650ed3793e98c8151275a8af39d24cb933afae5d942120c2e33abd", size = 192865, upload-time = "2026-12-07T00:04:01.688Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3d/1c/ae79e4a6d044adf444f0c12408d6ccb2fd806bf8ab789729661df4a7a33b/boatyard-0.9.12-py3-none-any.whl", hash = "sha256:4d787b6a5749d370a014497b6fce1ecb0eb3f5c7854ad4620248a1f52b22df9f", size = 86105, upload-time = "2026-11-23T02:05:24.321Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/c7/69348cf49980c91ce7ccc3e1de9cd29bd1544c26547dfe520554bb4fc443/boatyard-0.10.0-py3-none-any.whl", hash = "sha256:5c66fa4955dbbe428f79bb941ad7a52d97e758a361126c8ad4a426efb2fc902e", size = 87875, upload-time = "2026-12-07T00:04:00.314Z" },
 ]
 
 [[package]]
@@ -580,7 +589,7 @@ wheels = [
 [[package]]
 name = "database-manager"
 version = "0.1.0"
-source = { editable = "workloads/database-manager" }
+source = { editable = "images/database-manager" }
 dependencies = [
     { name = "placeframe-common" },
     { name = "psycopg", extra = ["binary"] },
@@ -1867,7 +1876,7 @@ wheels = [
 
 [[package]]
 name = "openapi-client-codegen"
-version = "0.3.4"
+version = "0.3.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bashrun" },
@@ -1876,9 +1885,9 @@ dependencies = [
     { name = "strictyaml" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c7/32/e72de2a51610970dfc50744c3962b2749fc157f59246019ce1a81b672f53/openapi_client_codegen-0.3.4.tar.gz", hash = "sha256:c2050f79d9596d3c2c746ba149ea9401080ed22986c1cf65370813dab6a55ed7", size = 57322, upload-time = "2026-11-23T03:03:49.09Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/03/1d/b6c935d8baa5f36754c38a2fb8f3e65520ddf86da7fa0e9bcf62333971c9/openapi_client_codegen-0.3.5.tar.gz", hash = "sha256:e052680f86137a676ba1420a61fa6a1b6bde884ad26600fc397f22d449ab3960", size = 58339, upload-time = "2026-12-06T06:02:26.082Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9d/46/ec0c7058b3f957562f4edee54afc6b1ec1ea03137b818786719eab5a524f/openapi_client_codegen-0.3.4-py3-none-any.whl", hash = "sha256:edde2ce6ddbb62352c4c41be36c6fa7b0d083b1233a939e5981e0bba3af3312a", size = 24735, upload-time = "2026-11-23T03:03:48.153Z" },
+    { url = "https://files.pythonhosted.org/packages/2d/0c/8dc8a219fc08a48a308d38b50cc9b0511aec3bbeb249dbeae4480634e9d0/openapi_client_codegen-0.3.5-py3-none-any.whl", hash = "sha256:8d3406ed9243d548e9ead0af6020b24ce9fb5fed1f48e9dfbe3d1adfcf78cae9", size = 25423, upload-time = "2026-12-06T06:02:25.4Z" },
 ]
 
 [[package]]
@@ -2078,6 +2087,7 @@ source = { virtual = "." }
 
 [package.dev-dependencies]
 dev = [
+    { name = "aiosqlite" },
     { name = "basedpyright" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -2091,6 +2101,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "aiosqlite", specifier = ">=0.20.0" },
     { name = "basedpyright", specifier = ">=1.39.10" },
     { name = "pytest", specifier = ">=8.0.0" },
     { name = "pytest-asyncio", specifier = ">=0.24.0" },
@@ -2103,7 +2114,7 @@ dev = [
 [[package]]
 name = "placeframe-api"
 version = "0.1.0"
-source = { virtual = "workloads/api" }
+source = { virtual = "images/api" }
 dependencies = [
     { name = "botocore" },
     { name = "cryptography" },
@@ -2114,6 +2125,7 @@ dependencies = [
     { name = "numpy" },
     { name = "placeframe-common" },
     { name = "placeframe-core" },
+    { name = "placeframe-lease-server-client" },
     { name = "placeframe-localizer-client" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
@@ -2143,6 +2155,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.3.4" },
     { name = "placeframe-common", editable = "packages/python/common" },
     { name = "placeframe-core", editable = "packages/python/core" },
+    { name = "placeframe-lease-server-client", editable = "packages/generated/python/lease-server-client" },
     { name = "placeframe-localizer-client", editable = "packages/generated/python/localizer-client" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2.10" },
     { name = "pydantic", specifier = ">=2.12.5" },
@@ -2243,13 +2256,14 @@ dev = [{ name = "scipy-stubs", specifier = ">=1.16.3.0" }]
 [[package]]
 name = "placeframe-gpu-orchestrator"
 version = "0.1.0"
-source = { editable = "workloads/gpu-orchestrator" }
+source = { editable = "images/gpu-orchestrator" }
 dependencies = [
     { name = "debugpy" },
     { name = "docker" },
     { name = "httpx" },
     { name = "litestar" },
     { name = "placeframe-common" },
+    { name = "placeframe-lease-server-client" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "uvicorn", extra = ["standard"] },
@@ -2262,6 +2276,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "litestar", specifier = ">=2.19.0" },
     { name = "placeframe-common", editable = "packages/python/common" },
+    { name = "placeframe-lease-server-client", editable = "packages/generated/python/lease-server-client" },
     { name = "pydantic", specifier = ">=2.12.5" },
     { name = "pydantic-settings", specifier = ">=2.10.1" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.35.0" },
@@ -2270,7 +2285,7 @@ requires-dist = [
 [[package]]
 name = "placeframe-lease-server"
 version = "0.1.0"
-source = { editable = "workloads/lease-server" }
+source = { editable = "images/lease-server" }
 dependencies = [
     { name = "datamodels" },
     { name = "debugpy" },
@@ -2320,7 +2335,7 @@ requires-dist = [
 [[package]]
 name = "placeframe-localizer"
 version = "0.1.0"
-source = { editable = "workloads/localizer" }
+source = { editable = "images/localizer" }
 dependencies = [
     { name = "faiss-cpu" },
     { name = "litestar" },
@@ -2399,11 +2414,12 @@ requires-dist = [
 [[package]]
 name = "placeframe-reconstructor"
 version = "0.1.0"
-source = { editable = "workloads/reconstructor" }
+source = { editable = "images/reconstructor" }
 dependencies = [
     { name = "cryptography" },
     { name = "httpx" },
     { name = "numpy" },
+    { name = "pillow" },
     { name = "placeframe-common" },
     { name = "placeframe-core" },
     { name = "placeframe-lease-server-client" },
@@ -2415,7 +2431,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "boto3-stubs", extra = ["batch"] },
+    { name = "boto3-stubs", extra = ["s3"] },
     { name = "debugpy" },
     { name = "scipy-stubs" },
 ]
@@ -2437,6 +2453,7 @@ requires-dist = [
     { name = "cryptography", specifier = ">=46.0.3" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "numpy", specifier = ">=2.0" },
+    { name = "pillow", specifier = ">=12.0.0" },
     { name = "placeframe-common", editable = "packages/python/common" },
     { name = "placeframe-core", editable = "packages/python/core" },
     { name = "placeframe-lease-server-client", editable = "packages/generated/python/lease-server-client" },
@@ -2448,7 +2465,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "boto3-stubs", extras = ["batch"], specifier = ">=1.40.18" },
+    { name = "boto3-stubs", extras = ["s3"], specifier = ">=1.40.18" },
     { name = "debugpy", specifier = ">=1.8.16" },
     { name = "scipy-stubs", specifier = ">=1.15.3" },
 ]
@@ -2970,7 +2987,7 @@ wheels = [
 [[package]]
 name = "s3-initializer"
 version = "0.1.0"
-source = { editable = "workloads/s3-initializer" }
+source = { editable = "images/s3-initializer" }
 dependencies = [
     { name = "boto3" },
     { name = "botocore" },
@@ -3136,11 +3153,11 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "bashrun", specifier = ">=0.8.2.dev91" },
-    { name = "boatyard", specifier = ">=0.9.12" },
+    { name = "boatyard", specifier = ">=0.10.0" },
     { name = "datamodel-code-generator", specifier = ">=0.33.0" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "numpy", specifier = ">=2.1" },
-    { name = "openapi-client-codegen", specifier = ">=0.3.4" },
+    { name = "openapi-client-codegen", specifier = ">=0.3.5" },
     { name = "placeframe-api-client", editable = "packages/generated/python/api-client" },
     { name = "placeframe-core", editable = "packages/python/core" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2.10" },

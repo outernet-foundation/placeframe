@@ -74,78 +74,6 @@ namespace PlaceframeApiClient.Api
         /// <returns>ApiResponse of List&lt;CaptureSessionRead&gt;</returns>
         ApiResponse<List<CaptureSessionRead>> CreateCaptureSessionsWithHttpInfo(List<CaptureSessionCreate> captureSessionCreate, bool? overwrite = default);
         /// <summary>
-        /// CreateGraph
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="createGraphRequest"></param>
-        /// <returns>CreateGraphResponse</returns>
-        CreateGraphResponse CreateGraph(CreateGraphRequest createGraphRequest);
-
-        /// <summary>
-        /// CreateGraph
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="createGraphRequest"></param>
-        /// <returns>ApiResponse of CreateGraphResponse</returns>
-        ApiResponse<CreateGraphResponse> CreateGraphWithHttpInfo(CreateGraphRequest createGraphRequest);
-        /// <summary>
-        /// CreateGroup
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupCreate"></param>
-        /// <returns>GroupRead</returns>
-        GroupRead CreateGroup(GroupCreate groupCreate);
-
-        /// <summary>
-        /// CreateGroup
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupCreate"></param>
-        /// <returns>ApiResponse of GroupRead</returns>
-        ApiResponse<GroupRead> CreateGroupWithHttpInfo(GroupCreate groupCreate);
-        /// <summary>
-        /// CreateGroupsBatch
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupCreate"></param>
-        /// <returns>List&lt;GroupRead&gt;</returns>
-        List<GroupRead> CreateGroupsBatch(List<GroupCreate> groupCreate);
-
-        /// <summary>
-        /// CreateGroupsBatch
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupCreate"></param>
-        /// <returns>ApiResponse of List&lt;GroupRead&gt;</returns>
-        ApiResponse<List<GroupRead>> CreateGroupsBatchWithHttpInfo(List<GroupCreate> groupCreate);
-        /// <summary>
-        /// CreateLayer
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="layerCreate"></param>
-        /// <returns>LayerRead</returns>
-        LayerRead CreateLayer(LayerCreate layerCreate);
-
-        /// <summary>
-        /// CreateLayer
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="layerCreate"></param>
-        /// <returns>ApiResponse of LayerRead</returns>
-        ApiResponse<LayerRead> CreateLayerWithHttpInfo(LayerCreate layerCreate);
-        /// <summary>
         /// CreateLocalizationMap
         /// </summary>
         /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
@@ -163,42 +91,6 @@ namespace PlaceframeApiClient.Api
         /// <param name="localizationMapCreate"></param>
         /// <returns>ApiResponse of LocalizationMapRead</returns>
         ApiResponse<LocalizationMapRead> CreateLocalizationMapWithHttpInfo(LocalizationMapCreate localizationMapCreate);
-        /// <summary>
-        /// CreateNode
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeCreate"></param>
-        /// <returns>NodeRead</returns>
-        NodeRead CreateNode(NodeCreate nodeCreate);
-
-        /// <summary>
-        /// CreateNode
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeCreate"></param>
-        /// <returns>ApiResponse of NodeRead</returns>
-        ApiResponse<NodeRead> CreateNodeWithHttpInfo(NodeCreate nodeCreate);
-        /// <summary>
-        /// CreateNodesBatch
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeCreate"></param>
-        /// <returns>List&lt;NodeRead&gt;</returns>
-        List<NodeRead> CreateNodesBatch(List<NodeCreate> nodeCreate);
-
-        /// <summary>
-        /// CreateNodesBatch
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeCreate"></param>
-        /// <returns>ApiResponse of List&lt;NodeRead&gt;</returns>
-        ApiResponse<List<NodeRead>> CreateNodesBatchWithHttpInfo(List<NodeCreate> nodeCreate);
         /// <summary>
         /// CreateReconstruction
         /// </summary>
@@ -236,44 +128,6 @@ namespace PlaceframeApiClient.Api
         /// <returns>ApiResponse of Object(void)</returns>
         ApiResponse<Object> DeleteCaptureSessionWithHttpInfo(Guid id);
         /// <summary>
-        /// DeleteGroups
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <param name="cascade">If true, recursively delete children. (optional, default to false)</param>
-        /// <returns></returns>
-        void DeleteGroups(List<Guid> ids, bool? cascade = default);
-
-        /// <summary>
-        /// DeleteGroups
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <param name="cascade">If true, recursively delete children. (optional, default to false)</param>
-        /// <returns>ApiResponse of Object(void)</returns>
-        ApiResponse<Object> DeleteGroupsWithHttpInfo(List<Guid> ids, bool? cascade = default);
-        /// <summary>
-        /// DeleteLayers
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <returns></returns>
-        void DeleteLayers(List<Guid> ids);
-
-        /// <summary>
-        /// DeleteLayers
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <returns>ApiResponse of Object(void)</returns>
-        ApiResponse<Object> DeleteLayersWithHttpInfo(List<Guid> ids);
-        /// <summary>
         /// DeleteLocalizationMap
         /// </summary>
         /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
@@ -309,24 +163,6 @@ namespace PlaceframeApiClient.Api
         /// <param name="ids">List of Ids to delete</param>
         /// <returns>ApiResponse of Object(void)</returns>
         ApiResponse<Object> DeleteLocalizationMapsWithHttpInfo(List<Guid> ids);
-        /// <summary>
-        /// DeleteNodes
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <returns></returns>
-        void DeleteNodes(List<Guid> ids);
-
-        /// <summary>
-        /// DeleteNodes
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <returns>ApiResponse of Object(void)</returns>
-        ApiResponse<Object> DeleteNodesWithHttpInfo(List<Guid> ids);
         /// <summary>
         /// DeleteReconstruction
         /// </summary>
@@ -526,42 +362,6 @@ namespace PlaceframeApiClient.Api
         /// <returns>ApiResponse of CaptureSessionsExpanded</returns>
         ApiResponse<CaptureSessionsExpanded> GetCaptureSessionsExpandedWithHttpInfo();
         /// <summary>
-        /// GetGroups
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <returns>List&lt;GroupRead&gt;</returns>
-        List<GroupRead> GetGroups(List<Guid>? ids = default);
-
-        /// <summary>
-        /// GetGroups
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <returns>ApiResponse of List&lt;GroupRead&gt;</returns>
-        ApiResponse<List<GroupRead>> GetGroupsWithHttpInfo(List<Guid>? ids = default);
-        /// <summary>
-        /// GetLayers
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <returns>List&lt;LayerRead&gt;</returns>
-        List<LayerRead> GetLayers(List<Guid>? ids = default);
-
-        /// <summary>
-        /// GetLayers
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <returns>ApiResponse of List&lt;LayerRead&gt;</returns>
-        ApiResponse<List<LayerRead>> GetLayersWithHttpInfo(List<Guid>? ids = default);
-        /// <summary>
         /// GetLocalizationMap
         /// </summary>
         /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
@@ -623,32 +423,6 @@ namespace PlaceframeApiClient.Api
         /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
         /// <returns>ApiResponse of string</returns>
         ApiResponse<string> GetLocalizerVersionWithHttpInfo();
-        /// <summary>
-        /// GetNodes
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <param name="positionX"> (optional)</param>
-        /// <param name="positionY"> (optional)</param>
-        /// <param name="positionZ"> (optional)</param>
-        /// <param name="radius"> (optional)</param>
-        /// <returns>List&lt;NodeRead&gt;</returns>
-        List<NodeRead> GetNodes(List<Guid>? ids = default, double? positionX = default, double? positionY = default, double? positionZ = default, double? radius = default);
-
-        /// <summary>
-        /// GetNodes
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <param name="positionX"> (optional)</param>
-        /// <param name="positionY"> (optional)</param>
-        /// <param name="positionZ"> (optional)</param>
-        /// <param name="radius"> (optional)</param>
-        /// <returns>ApiResponse of List&lt;NodeRead&gt;</returns>
-        ApiResponse<List<NodeRead>> GetNodesWithHttpInfo(List<Guid>? ids = default, double? positionX = default, double? positionY = default, double? positionZ = default, double? radius = default);
         /// <summary>
         /// GetReconstruction
         /// </summary>
@@ -850,15 +624,15 @@ namespace PlaceframeApiClient.Api
         /// <returns>ApiResponse of List&lt;MapLocalization&gt;</returns>
         ApiResponse<List<MapLocalization>> LocalizeImageWithHttpInfo(List<Guid> mapIds, PinholeCameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, int? retrievalTopK = default, double? ransacThreshold = default);
         /// <summary>
-        /// RetryReconstruction
+        /// PauseReconstruction
         /// </summary>
         /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
         /// <returns>ReconstructionReadWithQueue</returns>
-        ReconstructionReadWithQueue RetryReconstruction(Guid id);
+        ReconstructionReadWithQueue PauseReconstruction(Guid id);
 
         /// <summary>
-        /// RetryReconstruction
+        /// PauseReconstruction
         /// </summary>
         /// <remarks>
         /// 
@@ -866,7 +640,25 @@ namespace PlaceframeApiClient.Api
         /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
         /// <returns>ApiResponse of ReconstructionReadWithQueue</returns>
-        ApiResponse<ReconstructionReadWithQueue> RetryReconstructionWithHttpInfo(Guid id);
+        ApiResponse<ReconstructionReadWithQueue> PauseReconstructionWithHttpInfo(Guid id);
+        /// <summary>
+        /// ResumeReconstruction
+        /// </summary>
+        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <returns>ReconstructionReadWithQueue</returns>
+        ReconstructionReadWithQueue ResumeReconstruction(Guid id);
+
+        /// <summary>
+        /// ResumeReconstruction
+        /// </summary>
+        /// <remarks>
+        /// 
+        /// </remarks>
+        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <returns>ApiResponse of ReconstructionReadWithQueue</returns>
+        ApiResponse<ReconstructionReadWithQueue> ResumeReconstructionWithHttpInfo(Guid id);
         /// <summary>
         /// UpdateCaptureSession
         /// </summary>
@@ -908,46 +700,6 @@ namespace PlaceframeApiClient.Api
         /// <returns>ApiResponse of List&lt;CaptureSessionRead&gt;</returns>
         ApiResponse<List<CaptureSessionRead>> UpdateCaptureSessionsWithHttpInfo(List<CaptureSessionBatchUpdate> captureSessionBatchUpdate, bool? allowMissing = default);
         /// <summary>
-        /// UpdateGroups
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <returns>List&lt;GroupRead&gt;</returns>
-        List<GroupRead> UpdateGroups(List<GroupBatchUpdate> groupBatchUpdate, bool? allowMissing = default);
-
-        /// <summary>
-        /// UpdateGroups
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <returns>ApiResponse of List&lt;GroupRead&gt;</returns>
-        ApiResponse<List<GroupRead>> UpdateGroupsWithHttpInfo(List<GroupBatchUpdate> groupBatchUpdate, bool? allowMissing = default);
-        /// <summary>
-        /// UpdateLayers
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="layerBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <returns>List&lt;LayerRead&gt;</returns>
-        List<LayerRead> UpdateLayers(List<LayerBatchUpdate> layerBatchUpdate, bool? allowMissing = default);
-
-        /// <summary>
-        /// UpdateLayers
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="layerBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <returns>ApiResponse of List&lt;LayerRead&gt;</returns>
-        ApiResponse<List<LayerRead>> UpdateLayersWithHttpInfo(List<LayerBatchUpdate> layerBatchUpdate, bool? allowMissing = default);
-        /// <summary>
         /// UpdateLocalizationMap
         /// </summary>
         /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
@@ -987,26 +739,6 @@ namespace PlaceframeApiClient.Api
         /// <param name="allowMissing"> (optional, default to false)</param>
         /// <returns>ApiResponse of List&lt;LocalizationMapRead&gt;</returns>
         ApiResponse<List<LocalizationMapRead>> UpdateLocalizationMapsWithHttpInfo(List<LocalizationMapBatchUpdate> localizationMapBatchUpdate, bool? allowMissing = default);
-        /// <summary>
-        /// UpdateNodes
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <returns>List&lt;NodeRead&gt;</returns>
-        List<NodeRead> UpdateNodes(List<NodeBatchUpdate> nodeBatchUpdate, bool? allowMissing = default);
-
-        /// <summary>
-        /// UpdateNodes
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <returns>ApiResponse of List&lt;NodeRead&gt;</returns>
-        ApiResponse<List<NodeRead>> UpdateNodesWithHttpInfo(List<NodeBatchUpdate> nodeBatchUpdate, bool? allowMissing = default);
         /// <summary>
         /// UpsertLocalizationEvaluation
         /// </summary>
@@ -1093,98 +825,6 @@ namespace PlaceframeApiClient.Api
         /// <returns>Task of ApiResponse (List&lt;CaptureSessionRead&gt;)</returns>
         System.Threading.Tasks.Task<ApiResponse<List<CaptureSessionRead>>> CreateCaptureSessionsWithHttpInfoAsync(List<CaptureSessionCreate> captureSessionCreate, bool? overwrite = default, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
-        /// CreateGraph
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="createGraphRequest"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of CreateGraphResponse</returns>
-        System.Threading.Tasks.Task<CreateGraphResponse> CreateGraphAsync(CreateGraphRequest createGraphRequest, System.Threading.CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// CreateGraph
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="createGraphRequest"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (CreateGraphResponse)</returns>
-        System.Threading.Tasks.Task<ApiResponse<CreateGraphResponse>> CreateGraphWithHttpInfoAsync(CreateGraphRequest createGraphRequest, System.Threading.CancellationToken cancellationToken = default);
-        /// <summary>
-        /// CreateGroup
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of GroupRead</returns>
-        System.Threading.Tasks.Task<GroupRead> CreateGroupAsync(GroupCreate groupCreate, System.Threading.CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// CreateGroup
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (GroupRead)</returns>
-        System.Threading.Tasks.Task<ApiResponse<GroupRead>> CreateGroupWithHttpInfoAsync(GroupCreate groupCreate, System.Threading.CancellationToken cancellationToken = default);
-        /// <summary>
-        /// CreateGroupsBatch
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of List&lt;GroupRead&gt;</returns>
-        System.Threading.Tasks.Task<List<GroupRead>> CreateGroupsBatchAsync(List<GroupCreate> groupCreate, System.Threading.CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// CreateGroupsBatch
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (List&lt;GroupRead&gt;)</returns>
-        System.Threading.Tasks.Task<ApiResponse<List<GroupRead>>> CreateGroupsBatchWithHttpInfoAsync(List<GroupCreate> groupCreate, System.Threading.CancellationToken cancellationToken = default);
-        /// <summary>
-        /// CreateLayer
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="layerCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of LayerRead</returns>
-        System.Threading.Tasks.Task<LayerRead> CreateLayerAsync(LayerCreate layerCreate, System.Threading.CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// CreateLayer
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="layerCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (LayerRead)</returns>
-        System.Threading.Tasks.Task<ApiResponse<LayerRead>> CreateLayerWithHttpInfoAsync(LayerCreate layerCreate, System.Threading.CancellationToken cancellationToken = default);
-        /// <summary>
         /// CreateLocalizationMap
         /// </summary>
         /// <remarks>
@@ -1207,52 +847,6 @@ namespace PlaceframeApiClient.Api
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (LocalizationMapRead)</returns>
         System.Threading.Tasks.Task<ApiResponse<LocalizationMapRead>> CreateLocalizationMapWithHttpInfoAsync(LocalizationMapCreate localizationMapCreate, System.Threading.CancellationToken cancellationToken = default);
-        /// <summary>
-        /// CreateNode
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of NodeRead</returns>
-        System.Threading.Tasks.Task<NodeRead> CreateNodeAsync(NodeCreate nodeCreate, System.Threading.CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// CreateNode
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (NodeRead)</returns>
-        System.Threading.Tasks.Task<ApiResponse<NodeRead>> CreateNodeWithHttpInfoAsync(NodeCreate nodeCreate, System.Threading.CancellationToken cancellationToken = default);
-        /// <summary>
-        /// CreateNodesBatch
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of List&lt;NodeRead&gt;</returns>
-        System.Threading.Tasks.Task<List<NodeRead>> CreateNodesBatchAsync(List<NodeCreate> nodeCreate, System.Threading.CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// CreateNodesBatch
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (List&lt;NodeRead&gt;)</returns>
-        System.Threading.Tasks.Task<ApiResponse<List<NodeRead>>> CreateNodesBatchWithHttpInfoAsync(List<NodeCreate> nodeCreate, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// CreateReconstruction
         /// </summary>
@@ -1300,54 +894,6 @@ namespace PlaceframeApiClient.Api
         /// <returns>Task of ApiResponse</returns>
         System.Threading.Tasks.Task<ApiResponse<Object>> DeleteCaptureSessionWithHttpInfoAsync(Guid id, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
-        /// DeleteGroups
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <param name="cascade">If true, recursively delete children. (optional, default to false)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of void</returns>
-        System.Threading.Tasks.Task DeleteGroupsAsync(List<Guid> ids, bool? cascade = default, System.Threading.CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// DeleteGroups
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <param name="cascade">If true, recursively delete children. (optional, default to false)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse</returns>
-        System.Threading.Tasks.Task<ApiResponse<Object>> DeleteGroupsWithHttpInfoAsync(List<Guid> ids, bool? cascade = default, System.Threading.CancellationToken cancellationToken = default);
-        /// <summary>
-        /// DeleteLayers
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of void</returns>
-        System.Threading.Tasks.Task DeleteLayersAsync(List<Guid> ids, System.Threading.CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// DeleteLayers
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse</returns>
-        System.Threading.Tasks.Task<ApiResponse<Object>> DeleteLayersWithHttpInfoAsync(List<Guid> ids, System.Threading.CancellationToken cancellationToken = default);
-        /// <summary>
         /// DeleteLocalizationMap
         /// </summary>
         /// <remarks>
@@ -1393,29 +939,6 @@ namespace PlaceframeApiClient.Api
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse</returns>
         System.Threading.Tasks.Task<ApiResponse<Object>> DeleteLocalizationMapsWithHttpInfoAsync(List<Guid> ids, System.Threading.CancellationToken cancellationToken = default);
-        /// <summary>
-        /// DeleteNodes
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of void</returns>
-        System.Threading.Tasks.Task DeleteNodesAsync(List<Guid> ids, System.Threading.CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// DeleteNodes
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse</returns>
-        System.Threading.Tasks.Task<ApiResponse<Object>> DeleteNodesWithHttpInfoAsync(List<Guid> ids, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// DeleteReconstruction
         /// </summary>
@@ -1670,52 +1193,6 @@ namespace PlaceframeApiClient.Api
         /// <returns>Task of ApiResponse (CaptureSessionsExpanded)</returns>
         System.Threading.Tasks.Task<ApiResponse<CaptureSessionsExpanded>> GetCaptureSessionsExpandedWithHttpInfoAsync(System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
-        /// GetGroups
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of List&lt;GroupRead&gt;</returns>
-        System.Threading.Tasks.Task<List<GroupRead>> GetGroupsAsync(List<Guid>? ids = default, System.Threading.CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// GetGroups
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (List&lt;GroupRead&gt;)</returns>
-        System.Threading.Tasks.Task<ApiResponse<List<GroupRead>>> GetGroupsWithHttpInfoAsync(List<Guid>? ids = default, System.Threading.CancellationToken cancellationToken = default);
-        /// <summary>
-        /// GetLayers
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of List&lt;LayerRead&gt;</returns>
-        System.Threading.Tasks.Task<List<LayerRead>> GetLayersAsync(List<Guid>? ids = default, System.Threading.CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// GetLayers
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (List&lt;LayerRead&gt;)</returns>
-        System.Threading.Tasks.Task<ApiResponse<List<LayerRead>>> GetLayersWithHttpInfoAsync(List<Guid>? ids = default, System.Threading.CancellationToken cancellationToken = default);
-        /// <summary>
         /// GetLocalizationMap
         /// </summary>
         /// <remarks>
@@ -1792,37 +1269,6 @@ namespace PlaceframeApiClient.Api
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (string)</returns>
         System.Threading.Tasks.Task<ApiResponse<string>> GetLocalizerVersionWithHttpInfoAsync(System.Threading.CancellationToken cancellationToken = default);
-        /// <summary>
-        /// GetNodes
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <param name="positionX"> (optional)</param>
-        /// <param name="positionY"> (optional)</param>
-        /// <param name="positionZ"> (optional)</param>
-        /// <param name="radius"> (optional)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of List&lt;NodeRead&gt;</returns>
-        System.Threading.Tasks.Task<List<NodeRead>> GetNodesAsync(List<Guid>? ids = default, double? positionX = default, double? positionY = default, double? positionZ = default, double? radius = default, System.Threading.CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// GetNodes
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <param name="positionX"> (optional)</param>
-        /// <param name="positionY"> (optional)</param>
-        /// <param name="positionZ"> (optional)</param>
-        /// <param name="radius"> (optional)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (List&lt;NodeRead&gt;)</returns>
-        System.Threading.Tasks.Task<ApiResponse<List<NodeRead>>> GetNodesWithHttpInfoAsync(List<Guid>? ids = default, double? positionX = default, double? positionY = default, double? positionZ = default, double? radius = default, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// GetReconstruction
         /// </summary>
@@ -2074,7 +1520,7 @@ namespace PlaceframeApiClient.Api
         /// <returns>Task of ApiResponse (List&lt;MapLocalization&gt;)</returns>
         System.Threading.Tasks.Task<ApiResponse<List<MapLocalization>>> LocalizeImageWithHttpInfoAsync(List<Guid> mapIds, PinholeCameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, int? retrievalTopK = default, double? ransacThreshold = default, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
-        /// RetryReconstruction
+        /// PauseReconstruction
         /// </summary>
         /// <remarks>
         /// 
@@ -2083,10 +1529,10 @@ namespace PlaceframeApiClient.Api
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ReconstructionReadWithQueue</returns>
-        System.Threading.Tasks.Task<ReconstructionReadWithQueue> RetryReconstructionAsync(Guid id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ReconstructionReadWithQueue> PauseReconstructionAsync(Guid id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// RetryReconstruction
+        /// PauseReconstruction
         /// </summary>
         /// <remarks>
         /// 
@@ -2095,7 +1541,30 @@ namespace PlaceframeApiClient.Api
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (ReconstructionReadWithQueue)</returns>
-        System.Threading.Tasks.Task<ApiResponse<ReconstructionReadWithQueue>> RetryReconstructionWithHttpInfoAsync(Guid id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ApiResponse<ReconstructionReadWithQueue>> PauseReconstructionWithHttpInfoAsync(Guid id, System.Threading.CancellationToken cancellationToken = default);
+        /// <summary>
+        /// ResumeReconstruction
+        /// </summary>
+        /// <remarks>
+        /// 
+        /// </remarks>
+        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns>Task of ReconstructionReadWithQueue</returns>
+        System.Threading.Tasks.Task<ReconstructionReadWithQueue> ResumeReconstructionAsync(Guid id, System.Threading.CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// ResumeReconstruction
+        /// </summary>
+        /// <remarks>
+        /// 
+        /// </remarks>
+        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns>Task of ApiResponse (ReconstructionReadWithQueue)</returns>
+        System.Threading.Tasks.Task<ApiResponse<ReconstructionReadWithQueue>> ResumeReconstructionWithHttpInfoAsync(Guid id, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// UpdateCaptureSession
         /// </summary>
@@ -2147,56 +1616,6 @@ namespace PlaceframeApiClient.Api
         /// <returns>Task of ApiResponse (List&lt;CaptureSessionRead&gt;)</returns>
         System.Threading.Tasks.Task<ApiResponse<List<CaptureSessionRead>>> UpdateCaptureSessionsWithHttpInfoAsync(List<CaptureSessionBatchUpdate> captureSessionBatchUpdate, bool? allowMissing = default, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
-        /// UpdateGroups
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of List&lt;GroupRead&gt;</returns>
-        System.Threading.Tasks.Task<List<GroupRead>> UpdateGroupsAsync(List<GroupBatchUpdate> groupBatchUpdate, bool? allowMissing = default, System.Threading.CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// UpdateGroups
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (List&lt;GroupRead&gt;)</returns>
-        System.Threading.Tasks.Task<ApiResponse<List<GroupRead>>> UpdateGroupsWithHttpInfoAsync(List<GroupBatchUpdate> groupBatchUpdate, bool? allowMissing = default, System.Threading.CancellationToken cancellationToken = default);
-        /// <summary>
-        /// UpdateLayers
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="layerBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of List&lt;LayerRead&gt;</returns>
-        System.Threading.Tasks.Task<List<LayerRead>> UpdateLayersAsync(List<LayerBatchUpdate> layerBatchUpdate, bool? allowMissing = default, System.Threading.CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// UpdateLayers
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="layerBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (List&lt;LayerRead&gt;)</returns>
-        System.Threading.Tasks.Task<ApiResponse<List<LayerRead>>> UpdateLayersWithHttpInfoAsync(List<LayerBatchUpdate> layerBatchUpdate, bool? allowMissing = default, System.Threading.CancellationToken cancellationToken = default);
-        /// <summary>
         /// UpdateLocalizationMap
         /// </summary>
         /// <remarks>
@@ -2246,31 +1665,6 @@ namespace PlaceframeApiClient.Api
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (List&lt;LocalizationMapRead&gt;)</returns>
         System.Threading.Tasks.Task<ApiResponse<List<LocalizationMapRead>>> UpdateLocalizationMapsWithHttpInfoAsync(List<LocalizationMapBatchUpdate> localizationMapBatchUpdate, bool? allowMissing = default, System.Threading.CancellationToken cancellationToken = default);
-        /// <summary>
-        /// UpdateNodes
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of List&lt;NodeRead&gt;</returns>
-        System.Threading.Tasks.Task<List<NodeRead>> UpdateNodesAsync(List<NodeBatchUpdate> nodeBatchUpdate, bool? allowMissing = default, System.Threading.CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// UpdateNodes
-        /// </summary>
-        /// <remarks>
-        /// 
-        /// </remarks>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (List&lt;NodeRead&gt;)</returns>
-        System.Threading.Tasks.Task<ApiResponse<List<NodeRead>>> UpdateNodesWithHttpInfoAsync(List<NodeBatchUpdate> nodeBatchUpdate, bool? allowMissing = default, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// UpsertLocalizationEvaluation
         /// </summary>
@@ -2808,474 +2202,6 @@ namespace PlaceframeApiClient.Api
         }
 
         /// <summary>
-        /// CreateGraph 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="createGraphRequest"></param>
-        /// <returns>CreateGraphResponse</returns>
-        public CreateGraphResponse CreateGraph(CreateGraphRequest createGraphRequest)
-        {
-            PlaceframeApiClient.Client.ApiResponse<CreateGraphResponse> localVarResponse = CreateGraphWithHttpInfo(createGraphRequest);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// CreateGraph 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="createGraphRequest"></param>
-        /// <returns>ApiResponse of CreateGraphResponse</returns>
-        public PlaceframeApiClient.Client.ApiResponse<CreateGraphResponse> CreateGraphWithHttpInfo(CreateGraphRequest createGraphRequest)
-        {
-            // verify the required parameter 'createGraphRequest' is set
-            if (createGraphRequest == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'createGraphRequest' when calling DefaultApi->CreateGraph");
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.Data = createGraphRequest;
-
-
-            // make the HTTP request
-            var localVarResponse = this.Client.Post<CreateGraphResponse>("/graph", localVarRequestOptions, this.Configuration);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("CreateGraph", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// CreateGraph 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="createGraphRequest"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of CreateGraphResponse</returns>
-        public async System.Threading.Tasks.Task<CreateGraphResponse> CreateGraphAsync(CreateGraphRequest createGraphRequest, System.Threading.CancellationToken cancellationToken = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<CreateGraphResponse> localVarResponse = await CreateGraphWithHttpInfoAsync(createGraphRequest, cancellationToken).ConfigureAwait(false);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// CreateGraph 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="createGraphRequest"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (CreateGraphResponse)</returns>
-        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<CreateGraphResponse>> CreateGraphWithHttpInfoAsync(CreateGraphRequest createGraphRequest, System.Threading.CancellationToken cancellationToken = default)
-        {
-            // verify the required parameter 'createGraphRequest' is set
-            if (createGraphRequest == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'createGraphRequest' when calling DefaultApi->CreateGraph");
-
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.Data = createGraphRequest;
-
-
-            // make the HTTP request
-
-            var localVarResponse = await this.AsynchronousClient.PostAsync<CreateGraphResponse>("/graph", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("CreateGraph", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// CreateGroup 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupCreate"></param>
-        /// <returns>GroupRead</returns>
-        public GroupRead CreateGroup(GroupCreate groupCreate)
-        {
-            PlaceframeApiClient.Client.ApiResponse<GroupRead> localVarResponse = CreateGroupWithHttpInfo(groupCreate);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// CreateGroup 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupCreate"></param>
-        /// <returns>ApiResponse of GroupRead</returns>
-        public PlaceframeApiClient.Client.ApiResponse<GroupRead> CreateGroupWithHttpInfo(GroupCreate groupCreate)
-        {
-            // verify the required parameter 'groupCreate' is set
-            if (groupCreate == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'groupCreate' when calling DefaultApi->CreateGroup");
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.Data = groupCreate;
-
-
-            // make the HTTP request
-            var localVarResponse = this.Client.Post<GroupRead>("/groups", localVarRequestOptions, this.Configuration);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("CreateGroup", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// CreateGroup 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of GroupRead</returns>
-        public async System.Threading.Tasks.Task<GroupRead> CreateGroupAsync(GroupCreate groupCreate, System.Threading.CancellationToken cancellationToken = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<GroupRead> localVarResponse = await CreateGroupWithHttpInfoAsync(groupCreate, cancellationToken).ConfigureAwait(false);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// CreateGroup 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (GroupRead)</returns>
-        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<GroupRead>> CreateGroupWithHttpInfoAsync(GroupCreate groupCreate, System.Threading.CancellationToken cancellationToken = default)
-        {
-            // verify the required parameter 'groupCreate' is set
-            if (groupCreate == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'groupCreate' when calling DefaultApi->CreateGroup");
-
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.Data = groupCreate;
-
-
-            // make the HTTP request
-
-            var localVarResponse = await this.AsynchronousClient.PostAsync<GroupRead>("/groups", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("CreateGroup", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// CreateGroupsBatch 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupCreate"></param>
-        /// <returns>List&lt;GroupRead&gt;</returns>
-        public List<GroupRead> CreateGroupsBatch(List<GroupCreate> groupCreate)
-        {
-            PlaceframeApiClient.Client.ApiResponse<List<GroupRead>> localVarResponse = CreateGroupsBatchWithHttpInfo(groupCreate);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// CreateGroupsBatch 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupCreate"></param>
-        /// <returns>ApiResponse of List&lt;GroupRead&gt;</returns>
-        public PlaceframeApiClient.Client.ApiResponse<List<GroupRead>> CreateGroupsBatchWithHttpInfo(List<GroupCreate> groupCreate)
-        {
-            // verify the required parameter 'groupCreate' is set
-            if (groupCreate == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'groupCreate' when calling DefaultApi->CreateGroupsBatch");
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.Data = groupCreate;
-
-
-            // make the HTTP request
-            var localVarResponse = this.Client.Post<List<GroupRead>>("/groups/batch", localVarRequestOptions, this.Configuration);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("CreateGroupsBatch", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// CreateGroupsBatch 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of List&lt;GroupRead&gt;</returns>
-        public async System.Threading.Tasks.Task<List<GroupRead>> CreateGroupsBatchAsync(List<GroupCreate> groupCreate, System.Threading.CancellationToken cancellationToken = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<List<GroupRead>> localVarResponse = await CreateGroupsBatchWithHttpInfoAsync(groupCreate, cancellationToken).ConfigureAwait(false);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// CreateGroupsBatch 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (List&lt;GroupRead&gt;)</returns>
-        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<List<GroupRead>>> CreateGroupsBatchWithHttpInfoAsync(List<GroupCreate> groupCreate, System.Threading.CancellationToken cancellationToken = default)
-        {
-            // verify the required parameter 'groupCreate' is set
-            if (groupCreate == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'groupCreate' when calling DefaultApi->CreateGroupsBatch");
-
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.Data = groupCreate;
-
-
-            // make the HTTP request
-
-            var localVarResponse = await this.AsynchronousClient.PostAsync<List<GroupRead>>("/groups/batch", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("CreateGroupsBatch", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// CreateLayer 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="layerCreate"></param>
-        /// <returns>LayerRead</returns>
-        public LayerRead CreateLayer(LayerCreate layerCreate)
-        {
-            PlaceframeApiClient.Client.ApiResponse<LayerRead> localVarResponse = CreateLayerWithHttpInfo(layerCreate);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// CreateLayer 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="layerCreate"></param>
-        /// <returns>ApiResponse of LayerRead</returns>
-        public PlaceframeApiClient.Client.ApiResponse<LayerRead> CreateLayerWithHttpInfo(LayerCreate layerCreate)
-        {
-            // verify the required parameter 'layerCreate' is set
-            if (layerCreate == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'layerCreate' when calling DefaultApi->CreateLayer");
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.Data = layerCreate;
-
-
-            // make the HTTP request
-            var localVarResponse = this.Client.Post<LayerRead>("/layers", localVarRequestOptions, this.Configuration);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("CreateLayer", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// CreateLayer 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="layerCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of LayerRead</returns>
-        public async System.Threading.Tasks.Task<LayerRead> CreateLayerAsync(LayerCreate layerCreate, System.Threading.CancellationToken cancellationToken = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<LayerRead> localVarResponse = await CreateLayerWithHttpInfoAsync(layerCreate, cancellationToken).ConfigureAwait(false);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// CreateLayer 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="layerCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (LayerRead)</returns>
-        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<LayerRead>> CreateLayerWithHttpInfoAsync(LayerCreate layerCreate, System.Threading.CancellationToken cancellationToken = default)
-        {
-            // verify the required parameter 'layerCreate' is set
-            if (layerCreate == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'layerCreate' when calling DefaultApi->CreateLayer");
-
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.Data = layerCreate;
-
-
-            // make the HTTP request
-
-            var localVarResponse = await this.AsynchronousClient.PostAsync<LayerRead>("/layers", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("CreateLayer", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
         /// CreateLocalizationMap 
         /// </summary>
         /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
@@ -3386,240 +2312,6 @@ namespace PlaceframeApiClient.Api
             if (this.ExceptionFactory != null)
             {
                 Exception _exception = this.ExceptionFactory("CreateLocalizationMap", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// CreateNode 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeCreate"></param>
-        /// <returns>NodeRead</returns>
-        public NodeRead CreateNode(NodeCreate nodeCreate)
-        {
-            PlaceframeApiClient.Client.ApiResponse<NodeRead> localVarResponse = CreateNodeWithHttpInfo(nodeCreate);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// CreateNode 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeCreate"></param>
-        /// <returns>ApiResponse of NodeRead</returns>
-        public PlaceframeApiClient.Client.ApiResponse<NodeRead> CreateNodeWithHttpInfo(NodeCreate nodeCreate)
-        {
-            // verify the required parameter 'nodeCreate' is set
-            if (nodeCreate == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'nodeCreate' when calling DefaultApi->CreateNode");
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.Data = nodeCreate;
-
-
-            // make the HTTP request
-            var localVarResponse = this.Client.Post<NodeRead>("/nodes", localVarRequestOptions, this.Configuration);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("CreateNode", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// CreateNode 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of NodeRead</returns>
-        public async System.Threading.Tasks.Task<NodeRead> CreateNodeAsync(NodeCreate nodeCreate, System.Threading.CancellationToken cancellationToken = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<NodeRead> localVarResponse = await CreateNodeWithHttpInfoAsync(nodeCreate, cancellationToken).ConfigureAwait(false);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// CreateNode 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (NodeRead)</returns>
-        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<NodeRead>> CreateNodeWithHttpInfoAsync(NodeCreate nodeCreate, System.Threading.CancellationToken cancellationToken = default)
-        {
-            // verify the required parameter 'nodeCreate' is set
-            if (nodeCreate == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'nodeCreate' when calling DefaultApi->CreateNode");
-
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.Data = nodeCreate;
-
-
-            // make the HTTP request
-
-            var localVarResponse = await this.AsynchronousClient.PostAsync<NodeRead>("/nodes", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("CreateNode", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// CreateNodesBatch 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeCreate"></param>
-        /// <returns>List&lt;NodeRead&gt;</returns>
-        public List<NodeRead> CreateNodesBatch(List<NodeCreate> nodeCreate)
-        {
-            PlaceframeApiClient.Client.ApiResponse<List<NodeRead>> localVarResponse = CreateNodesBatchWithHttpInfo(nodeCreate);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// CreateNodesBatch 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeCreate"></param>
-        /// <returns>ApiResponse of List&lt;NodeRead&gt;</returns>
-        public PlaceframeApiClient.Client.ApiResponse<List<NodeRead>> CreateNodesBatchWithHttpInfo(List<NodeCreate> nodeCreate)
-        {
-            // verify the required parameter 'nodeCreate' is set
-            if (nodeCreate == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'nodeCreate' when calling DefaultApi->CreateNodesBatch");
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.Data = nodeCreate;
-
-
-            // make the HTTP request
-            var localVarResponse = this.Client.Post<List<NodeRead>>("/nodes/batch", localVarRequestOptions, this.Configuration);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("CreateNodesBatch", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// CreateNodesBatch 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of List&lt;NodeRead&gt;</returns>
-        public async System.Threading.Tasks.Task<List<NodeRead>> CreateNodesBatchAsync(List<NodeCreate> nodeCreate, System.Threading.CancellationToken cancellationToken = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<List<NodeRead>> localVarResponse = await CreateNodesBatchWithHttpInfoAsync(nodeCreate, cancellationToken).ConfigureAwait(false);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// CreateNodesBatch 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeCreate"></param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (List&lt;NodeRead&gt;)</returns>
-        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<List<NodeRead>>> CreateNodesBatchWithHttpInfoAsync(List<NodeCreate> nodeCreate, System.Threading.CancellationToken cancellationToken = default)
-        {
-            // verify the required parameter 'nodeCreate' is set
-            if (nodeCreate == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'nodeCreate' when calling DefaultApi->CreateNodesBatch");
-
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.Data = nodeCreate;
-
-
-            // make the HTTP request
-
-            var localVarResponse = await this.AsynchronousClient.PostAsync<List<NodeRead>>("/nodes/batch", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("CreateNodesBatch", localVarResponse);
                 if (_exception != null) throw _exception;
             }
 
@@ -3849,244 +2541,6 @@ namespace PlaceframeApiClient.Api
         }
 
         /// <summary>
-        /// DeleteGroups 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <param name="cascade">If true, recursively delete children. (optional, default to false)</param>
-        /// <returns></returns>
-        public void DeleteGroups(List<Guid> ids, bool? cascade = default)
-        {
-            DeleteGroupsWithHttpInfo(ids, cascade);
-        }
-
-        /// <summary>
-        /// DeleteGroups 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <param name="cascade">If true, recursively delete children. (optional, default to false)</param>
-        /// <returns>ApiResponse of Object(void)</returns>
-        public PlaceframeApiClient.Client.ApiResponse<Object> DeleteGroupsWithHttpInfo(List<Guid> ids, bool? cascade = default)
-        {
-            // verify the required parameter 'ids' is set
-            if (ids == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'ids' when calling DefaultApi->DeleteGroups");
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("multi", "ids", ids));
-            if (cascade != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("", "cascade", cascade));
-            }
-
-
-            // make the HTTP request
-            var localVarResponse = this.Client.Delete<Object>("/groups", localVarRequestOptions, this.Configuration);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("DeleteGroups", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// DeleteGroups 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <param name="cascade">If true, recursively delete children. (optional, default to false)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of void</returns>
-        public async System.Threading.Tasks.Task DeleteGroupsAsync(List<Guid> ids, bool? cascade = default, System.Threading.CancellationToken cancellationToken = default)
-        {
-            await DeleteGroupsWithHttpInfoAsync(ids, cascade, cancellationToken).ConfigureAwait(false);
-        }
-
-        /// <summary>
-        /// DeleteGroups 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <param name="cascade">If true, recursively delete children. (optional, default to false)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse</returns>
-        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<Object>> DeleteGroupsWithHttpInfoAsync(List<Guid> ids, bool? cascade = default, System.Threading.CancellationToken cancellationToken = default)
-        {
-            // verify the required parameter 'ids' is set
-            if (ids == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'ids' when calling DefaultApi->DeleteGroups");
-
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("multi", "ids", ids));
-            if (cascade != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("", "cascade", cascade));
-            }
-
-
-            // make the HTTP request
-
-            var localVarResponse = await this.AsynchronousClient.DeleteAsync<Object>("/groups", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("DeleteGroups", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// DeleteLayers 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <returns></returns>
-        public void DeleteLayers(List<Guid> ids)
-        {
-            DeleteLayersWithHttpInfo(ids);
-        }
-
-        /// <summary>
-        /// DeleteLayers 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <returns>ApiResponse of Object(void)</returns>
-        public PlaceframeApiClient.Client.ApiResponse<Object> DeleteLayersWithHttpInfo(List<Guid> ids)
-        {
-            // verify the required parameter 'ids' is set
-            if (ids == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'ids' when calling DefaultApi->DeleteLayers");
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("multi", "ids", ids));
-
-
-            // make the HTTP request
-            var localVarResponse = this.Client.Delete<Object>("/layers", localVarRequestOptions, this.Configuration);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("DeleteLayers", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// DeleteLayers 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of void</returns>
-        public async System.Threading.Tasks.Task DeleteLayersAsync(List<Guid> ids, System.Threading.CancellationToken cancellationToken = default)
-        {
-            await DeleteLayersWithHttpInfoAsync(ids, cancellationToken).ConfigureAwait(false);
-        }
-
-        /// <summary>
-        /// DeleteLayers 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse</returns>
-        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<Object>> DeleteLayersWithHttpInfoAsync(List<Guid> ids, System.Threading.CancellationToken cancellationToken = default)
-        {
-            // verify the required parameter 'ids' is set
-            if (ids == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'ids' when calling DefaultApi->DeleteLayers");
-
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("multi", "ids", ids));
-
-
-            // make the HTTP request
-
-            var localVarResponse = await this.AsynchronousClient.DeleteAsync<Object>("/layers", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("DeleteLayers", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
         /// DeleteLocalizationMap 
         /// </summary>
         /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
@@ -4298,119 +2752,6 @@ namespace PlaceframeApiClient.Api
             if (this.ExceptionFactory != null)
             {
                 Exception _exception = this.ExceptionFactory("DeleteLocalizationMaps", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// DeleteNodes 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <returns></returns>
-        public void DeleteNodes(List<Guid> ids)
-        {
-            DeleteNodesWithHttpInfo(ids);
-        }
-
-        /// <summary>
-        /// DeleteNodes 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <returns>ApiResponse of Object(void)</returns>
-        public PlaceframeApiClient.Client.ApiResponse<Object> DeleteNodesWithHttpInfo(List<Guid> ids)
-        {
-            // verify the required parameter 'ids' is set
-            if (ids == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'ids' when calling DefaultApi->DeleteNodes");
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("multi", "ids", ids));
-
-
-            // make the HTTP request
-            var localVarResponse = this.Client.Delete<Object>("/nodes", localVarRequestOptions, this.Configuration);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("DeleteNodes", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// DeleteNodes 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of void</returns>
-        public async System.Threading.Tasks.Task DeleteNodesAsync(List<Guid> ids, System.Threading.CancellationToken cancellationToken = default)
-        {
-            await DeleteNodesWithHttpInfoAsync(ids, cancellationToken).ConfigureAwait(false);
-        }
-
-        /// <summary>
-        /// DeleteNodes 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">List of Ids to delete</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse</returns>
-        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<Object>> DeleteNodesWithHttpInfoAsync(List<Guid> ids, System.Threading.CancellationToken cancellationToken = default)
-        {
-            // verify the required parameter 'ids' is set
-            if (ids == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'ids' when calling DefaultApi->DeleteNodes");
-
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("multi", "ids", ids));
-
-
-            // make the HTTP request
-
-            var localVarResponse = await this.AsynchronousClient.DeleteAsync<Object>("/nodes", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("DeleteNodes", localVarResponse);
                 if (_exception != null) throw _exception;
             }
 
@@ -5607,232 +3948,6 @@ namespace PlaceframeApiClient.Api
         }
 
         /// <summary>
-        /// GetGroups 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <returns>List&lt;GroupRead&gt;</returns>
-        public List<GroupRead> GetGroups(List<Guid>? ids = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<List<GroupRead>> localVarResponse = GetGroupsWithHttpInfo(ids);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// GetGroups 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <returns>ApiResponse of List&lt;GroupRead&gt;</returns>
-        public PlaceframeApiClient.Client.ApiResponse<List<GroupRead>> GetGroupsWithHttpInfo(List<Guid>? ids = default)
-        {
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            if (ids != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("multi", "ids", ids));
-            }
-
-
-            // make the HTTP request
-            var localVarResponse = this.Client.Get<List<GroupRead>>("/groups", localVarRequestOptions, this.Configuration);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("GetGroups", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// GetGroups 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of List&lt;GroupRead&gt;</returns>
-        public async System.Threading.Tasks.Task<List<GroupRead>> GetGroupsAsync(List<Guid>? ids = default, System.Threading.CancellationToken cancellationToken = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<List<GroupRead>> localVarResponse = await GetGroupsWithHttpInfoAsync(ids, cancellationToken).ConfigureAwait(false);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// GetGroups 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (List&lt;GroupRead&gt;)</returns>
-        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<List<GroupRead>>> GetGroupsWithHttpInfoAsync(List<Guid>? ids = default, System.Threading.CancellationToken cancellationToken = default)
-        {
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            if (ids != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("multi", "ids", ids));
-            }
-
-
-            // make the HTTP request
-
-            var localVarResponse = await this.AsynchronousClient.GetAsync<List<GroupRead>>("/groups", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("GetGroups", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// GetLayers 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <returns>List&lt;LayerRead&gt;</returns>
-        public List<LayerRead> GetLayers(List<Guid>? ids = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<List<LayerRead>> localVarResponse = GetLayersWithHttpInfo(ids);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// GetLayers 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <returns>ApiResponse of List&lt;LayerRead&gt;</returns>
-        public PlaceframeApiClient.Client.ApiResponse<List<LayerRead>> GetLayersWithHttpInfo(List<Guid>? ids = default)
-        {
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            if (ids != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("multi", "ids", ids));
-            }
-
-
-            // make the HTTP request
-            var localVarResponse = this.Client.Get<List<LayerRead>>("/layers", localVarRequestOptions, this.Configuration);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("GetLayers", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// GetLayers 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of List&lt;LayerRead&gt;</returns>
-        public async System.Threading.Tasks.Task<List<LayerRead>> GetLayersAsync(List<Guid>? ids = default, System.Threading.CancellationToken cancellationToken = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<List<LayerRead>> localVarResponse = await GetLayersWithHttpInfoAsync(ids, cancellationToken).ConfigureAwait(false);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// GetLayers 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (List&lt;LayerRead&gt;)</returns>
-        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<List<LayerRead>>> GetLayersWithHttpInfoAsync(List<Guid>? ids = default, System.Threading.CancellationToken cancellationToken = default)
-        {
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            if (ids != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("multi", "ids", ids));
-            }
-
-
-            // make the HTTP request
-
-            var localVarResponse = await this.AsynchronousClient.GetAsync<List<LayerRead>>("/layers", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("GetLayers", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
         /// GetLocalizationMap 
         /// </summary>
         /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
@@ -6207,167 +4322,6 @@ namespace PlaceframeApiClient.Api
             if (this.ExceptionFactory != null)
             {
                 Exception _exception = this.ExceptionFactory("GetLocalizerVersion", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// GetNodes 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <param name="positionX"> (optional)</param>
-        /// <param name="positionY"> (optional)</param>
-        /// <param name="positionZ"> (optional)</param>
-        /// <param name="radius"> (optional)</param>
-        /// <returns>List&lt;NodeRead&gt;</returns>
-        public List<NodeRead> GetNodes(List<Guid>? ids = default, double? positionX = default, double? positionY = default, double? positionZ = default, double? radius = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<List<NodeRead>> localVarResponse = GetNodesWithHttpInfo(ids, positionX, positionY, positionZ, radius);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// GetNodes 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <param name="positionX"> (optional)</param>
-        /// <param name="positionY"> (optional)</param>
-        /// <param name="positionZ"> (optional)</param>
-        /// <param name="radius"> (optional)</param>
-        /// <returns>ApiResponse of List&lt;NodeRead&gt;</returns>
-        public PlaceframeApiClient.Client.ApiResponse<List<NodeRead>> GetNodesWithHttpInfo(List<Guid>? ids = default, double? positionX = default, double? positionY = default, double? positionZ = default, double? radius = default)
-        {
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            if (ids != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("multi", "ids", ids));
-            }
-            if (positionX != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("", "position_x", positionX));
-            }
-            if (positionY != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("", "position_y", positionY));
-            }
-            if (positionZ != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("", "position_z", positionZ));
-            }
-            if (radius != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("", "radius", radius));
-            }
-
-
-            // make the HTTP request
-            var localVarResponse = this.Client.Get<List<NodeRead>>("/nodes", localVarRequestOptions, this.Configuration);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("GetNodes", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// GetNodes 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <param name="positionX"> (optional)</param>
-        /// <param name="positionY"> (optional)</param>
-        /// <param name="positionZ"> (optional)</param>
-        /// <param name="radius"> (optional)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of List&lt;NodeRead&gt;</returns>
-        public async System.Threading.Tasks.Task<List<NodeRead>> GetNodesAsync(List<Guid>? ids = default, double? positionX = default, double? positionY = default, double? positionZ = default, double? radius = default, System.Threading.CancellationToken cancellationToken = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<List<NodeRead>> localVarResponse = await GetNodesWithHttpInfoAsync(ids, positionX, positionY, positionZ, radius, cancellationToken).ConfigureAwait(false);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// GetNodes 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="ids">Optional list of Ids to filter by (optional)</param>
-        /// <param name="positionX"> (optional)</param>
-        /// <param name="positionY"> (optional)</param>
-        /// <param name="positionZ"> (optional)</param>
-        /// <param name="radius"> (optional)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (List&lt;NodeRead&gt;)</returns>
-        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<List<NodeRead>>> GetNodesWithHttpInfoAsync(List<Guid>? ids = default, double? positionX = default, double? positionY = default, double? positionZ = default, double? radius = default, System.Threading.CancellationToken cancellationToken = default)
-        {
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            if (ids != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("multi", "ids", ids));
-            }
-            if (positionX != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("", "position_x", positionX));
-            }
-            if (positionY != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("", "position_y", positionY));
-            }
-            if (positionZ != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("", "position_z", positionZ));
-            }
-            if (radius != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("", "radius", radius));
-            }
-
-
-            // make the HTTP request
-
-            var localVarResponse = await this.AsynchronousClient.GetAsync<List<NodeRead>>("/nodes", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("GetNodes", localVarResponse);
                 if (_exception != null) throw _exception;
             }
 
@@ -7625,24 +5579,24 @@ namespace PlaceframeApiClient.Api
         }
 
         /// <summary>
-        /// RetryReconstruction 
+        /// PauseReconstruction 
         /// </summary>
         /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
         /// <returns>ReconstructionReadWithQueue</returns>
-        public ReconstructionReadWithQueue RetryReconstruction(Guid id)
+        public ReconstructionReadWithQueue PauseReconstruction(Guid id)
         {
-            PlaceframeApiClient.Client.ApiResponse<ReconstructionReadWithQueue> localVarResponse = RetryReconstructionWithHttpInfo(id);
+            PlaceframeApiClient.Client.ApiResponse<ReconstructionReadWithQueue> localVarResponse = PauseReconstructionWithHttpInfo(id);
             return localVarResponse.Data;
         }
 
         /// <summary>
-        /// RetryReconstruction 
+        /// PauseReconstruction 
         /// </summary>
         /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
         /// <returns>ApiResponse of ReconstructionReadWithQueue</returns>
-        public PlaceframeApiClient.Client.ApiResponse<ReconstructionReadWithQueue> RetryReconstructionWithHttpInfo(Guid id)
+        public PlaceframeApiClient.Client.ApiResponse<ReconstructionReadWithQueue> PauseReconstructionWithHttpInfo(Guid id)
         {
             PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
 
@@ -7664,11 +5618,11 @@ namespace PlaceframeApiClient.Api
 
 
             // make the HTTP request
-            var localVarResponse = this.Client.Put<ReconstructionReadWithQueue>("/reconstructions/{id}/retry", localVarRequestOptions, this.Configuration);
+            var localVarResponse = this.Client.Post<ReconstructionReadWithQueue>("/reconstructions/{id}/pause", localVarRequestOptions, this.Configuration);
 
             if (this.ExceptionFactory != null)
             {
-                Exception _exception = this.ExceptionFactory("RetryReconstruction", localVarResponse);
+                Exception _exception = this.ExceptionFactory("PauseReconstruction", localVarResponse);
                 if (_exception != null) throw _exception;
             }
 
@@ -7676,26 +5630,26 @@ namespace PlaceframeApiClient.Api
         }
 
         /// <summary>
-        /// RetryReconstruction 
+        /// PauseReconstruction 
         /// </summary>
         /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ReconstructionReadWithQueue</returns>
-        public async System.Threading.Tasks.Task<ReconstructionReadWithQueue> RetryReconstructionAsync(Guid id, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<ReconstructionReadWithQueue> PauseReconstructionAsync(Guid id, System.Threading.CancellationToken cancellationToken = default)
         {
-            PlaceframeApiClient.Client.ApiResponse<ReconstructionReadWithQueue> localVarResponse = await RetryReconstructionWithHttpInfoAsync(id, cancellationToken).ConfigureAwait(false);
+            PlaceframeApiClient.Client.ApiResponse<ReconstructionReadWithQueue> localVarResponse = await PauseReconstructionWithHttpInfoAsync(id, cancellationToken).ConfigureAwait(false);
             return localVarResponse.Data;
         }
 
         /// <summary>
-        /// RetryReconstruction 
+        /// PauseReconstruction 
         /// </summary>
         /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
         /// <param name="id"></param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (ReconstructionReadWithQueue)</returns>
-        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<ReconstructionReadWithQueue>> RetryReconstructionWithHttpInfoAsync(Guid id, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<ReconstructionReadWithQueue>> PauseReconstructionWithHttpInfoAsync(Guid id, System.Threading.CancellationToken cancellationToken = default)
         {
 
             PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
@@ -7720,11 +5674,118 @@ namespace PlaceframeApiClient.Api
 
             // make the HTTP request
 
-            var localVarResponse = await this.AsynchronousClient.PutAsync<ReconstructionReadWithQueue>("/reconstructions/{id}/retry", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
+            var localVarResponse = await this.AsynchronousClient.PostAsync<ReconstructionReadWithQueue>("/reconstructions/{id}/pause", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
 
             if (this.ExceptionFactory != null)
             {
-                Exception _exception = this.ExceptionFactory("RetryReconstruction", localVarResponse);
+                Exception _exception = this.ExceptionFactory("PauseReconstruction", localVarResponse);
+                if (_exception != null) throw _exception;
+            }
+
+            return localVarResponse;
+        }
+
+        /// <summary>
+        /// ResumeReconstruction 
+        /// </summary>
+        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <returns>ReconstructionReadWithQueue</returns>
+        public ReconstructionReadWithQueue ResumeReconstruction(Guid id)
+        {
+            PlaceframeApiClient.Client.ApiResponse<ReconstructionReadWithQueue> localVarResponse = ResumeReconstructionWithHttpInfo(id);
+            return localVarResponse.Data;
+        }
+
+        /// <summary>
+        /// ResumeReconstruction 
+        /// </summary>
+        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <returns>ApiResponse of ReconstructionReadWithQueue</returns>
+        public PlaceframeApiClient.Client.ApiResponse<ReconstructionReadWithQueue> ResumeReconstructionWithHttpInfo(Guid id)
+        {
+            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
+
+            string[] _contentTypes = new string[] {
+            };
+
+            // to determine the Accept header
+            string[] _accepts = new string[] {
+                "application/json"
+            };
+
+            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
+            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
+
+            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
+            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
+
+            localVarRequestOptions.PathParameters.Add("id", PlaceframeApiClient.Client.ClientUtils.ParameterToString(id)); // path parameter
+
+
+            // make the HTTP request
+            var localVarResponse = this.Client.Post<ReconstructionReadWithQueue>("/reconstructions/{id}/resume", localVarRequestOptions, this.Configuration);
+
+            if (this.ExceptionFactory != null)
+            {
+                Exception _exception = this.ExceptionFactory("ResumeReconstruction", localVarResponse);
+                if (_exception != null) throw _exception;
+            }
+
+            return localVarResponse;
+        }
+
+        /// <summary>
+        /// ResumeReconstruction 
+        /// </summary>
+        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns>Task of ReconstructionReadWithQueue</returns>
+        public async System.Threading.Tasks.Task<ReconstructionReadWithQueue> ResumeReconstructionAsync(Guid id, System.Threading.CancellationToken cancellationToken = default)
+        {
+            PlaceframeApiClient.Client.ApiResponse<ReconstructionReadWithQueue> localVarResponse = await ResumeReconstructionWithHttpInfoAsync(id, cancellationToken).ConfigureAwait(false);
+            return localVarResponse.Data;
+        }
+
+        /// <summary>
+        /// ResumeReconstruction 
+        /// </summary>
+        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
+        /// <param name="id"></param>
+        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
+        /// <returns>Task of ApiResponse (ReconstructionReadWithQueue)</returns>
+        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<ReconstructionReadWithQueue>> ResumeReconstructionWithHttpInfoAsync(Guid id, System.Threading.CancellationToken cancellationToken = default)
+        {
+
+            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
+
+            string[] _contentTypes = new string[] {
+            };
+
+            // to determine the Accept header
+            string[] _accepts = new string[] {
+                "application/json"
+            };
+
+
+            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
+            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
+
+            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
+            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
+
+            localVarRequestOptions.PathParameters.Add("id", PlaceframeApiClient.Client.ClientUtils.ParameterToString(id)); // path parameter
+
+
+            // make the HTTP request
+
+            var localVarResponse = await this.AsynchronousClient.PostAsync<ReconstructionReadWithQueue>("/reconstructions/{id}/resume", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
+
+            if (this.ExceptionFactory != null)
+            {
+                Exception _exception = this.ExceptionFactory("ResumeReconstruction", localVarResponse);
                 if (_exception != null) throw _exception;
             }
 
@@ -7984,264 +6045,6 @@ namespace PlaceframeApiClient.Api
         }
 
         /// <summary>
-        /// UpdateGroups 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <returns>List&lt;GroupRead&gt;</returns>
-        public List<GroupRead> UpdateGroups(List<GroupBatchUpdate> groupBatchUpdate, bool? allowMissing = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<List<GroupRead>> localVarResponse = UpdateGroupsWithHttpInfo(groupBatchUpdate, allowMissing);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// UpdateGroups 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <returns>ApiResponse of List&lt;GroupRead&gt;</returns>
-        public PlaceframeApiClient.Client.ApiResponse<List<GroupRead>> UpdateGroupsWithHttpInfo(List<GroupBatchUpdate> groupBatchUpdate, bool? allowMissing = default)
-        {
-            // verify the required parameter 'groupBatchUpdate' is set
-            if (groupBatchUpdate == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'groupBatchUpdate' when calling DefaultApi->UpdateGroups");
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            if (allowMissing != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("", "allow_missing", allowMissing));
-            }
-            localVarRequestOptions.Data = groupBatchUpdate;
-
-
-            // make the HTTP request
-            var localVarResponse = this.Client.Patch<List<GroupRead>>("/groups", localVarRequestOptions, this.Configuration);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("UpdateGroups", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// UpdateGroups 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of List&lt;GroupRead&gt;</returns>
-        public async System.Threading.Tasks.Task<List<GroupRead>> UpdateGroupsAsync(List<GroupBatchUpdate> groupBatchUpdate, bool? allowMissing = default, System.Threading.CancellationToken cancellationToken = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<List<GroupRead>> localVarResponse = await UpdateGroupsWithHttpInfoAsync(groupBatchUpdate, allowMissing, cancellationToken).ConfigureAwait(false);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// UpdateGroups 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="groupBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (List&lt;GroupRead&gt;)</returns>
-        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<List<GroupRead>>> UpdateGroupsWithHttpInfoAsync(List<GroupBatchUpdate> groupBatchUpdate, bool? allowMissing = default, System.Threading.CancellationToken cancellationToken = default)
-        {
-            // verify the required parameter 'groupBatchUpdate' is set
-            if (groupBatchUpdate == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'groupBatchUpdate' when calling DefaultApi->UpdateGroups");
-
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            if (allowMissing != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("", "allow_missing", allowMissing));
-            }
-            localVarRequestOptions.Data = groupBatchUpdate;
-
-
-            // make the HTTP request
-
-            var localVarResponse = await this.AsynchronousClient.PatchAsync<List<GroupRead>>("/groups", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("UpdateGroups", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// UpdateLayers 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="layerBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <returns>List&lt;LayerRead&gt;</returns>
-        public List<LayerRead> UpdateLayers(List<LayerBatchUpdate> layerBatchUpdate, bool? allowMissing = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<List<LayerRead>> localVarResponse = UpdateLayersWithHttpInfo(layerBatchUpdate, allowMissing);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// UpdateLayers 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="layerBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <returns>ApiResponse of List&lt;LayerRead&gt;</returns>
-        public PlaceframeApiClient.Client.ApiResponse<List<LayerRead>> UpdateLayersWithHttpInfo(List<LayerBatchUpdate> layerBatchUpdate, bool? allowMissing = default)
-        {
-            // verify the required parameter 'layerBatchUpdate' is set
-            if (layerBatchUpdate == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'layerBatchUpdate' when calling DefaultApi->UpdateLayers");
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            if (allowMissing != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("", "allow_missing", allowMissing));
-            }
-            localVarRequestOptions.Data = layerBatchUpdate;
-
-
-            // make the HTTP request
-            var localVarResponse = this.Client.Patch<List<LayerRead>>("/layers", localVarRequestOptions, this.Configuration);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("UpdateLayers", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// UpdateLayers 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="layerBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of List&lt;LayerRead&gt;</returns>
-        public async System.Threading.Tasks.Task<List<LayerRead>> UpdateLayersAsync(List<LayerBatchUpdate> layerBatchUpdate, bool? allowMissing = default, System.Threading.CancellationToken cancellationToken = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<List<LayerRead>> localVarResponse = await UpdateLayersWithHttpInfoAsync(layerBatchUpdate, allowMissing, cancellationToken).ConfigureAwait(false);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// UpdateLayers 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="layerBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (List&lt;LayerRead&gt;)</returns>
-        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<List<LayerRead>>> UpdateLayersWithHttpInfoAsync(List<LayerBatchUpdate> layerBatchUpdate, bool? allowMissing = default, System.Threading.CancellationToken cancellationToken = default)
-        {
-            // verify the required parameter 'layerBatchUpdate' is set
-            if (layerBatchUpdate == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'layerBatchUpdate' when calling DefaultApi->UpdateLayers");
-
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            if (allowMissing != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("", "allow_missing", allowMissing));
-            }
-            localVarRequestOptions.Data = layerBatchUpdate;
-
-
-            // make the HTTP request
-
-            var localVarResponse = await this.AsynchronousClient.PatchAsync<List<LayerRead>>("/layers", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("UpdateLayers", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
         /// UpdateLocalizationMap 
         /// </summary>
         /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
@@ -8487,135 +6290,6 @@ namespace PlaceframeApiClient.Api
             if (this.ExceptionFactory != null)
             {
                 Exception _exception = this.ExceptionFactory("UpdateLocalizationMaps", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// UpdateNodes 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <returns>List&lt;NodeRead&gt;</returns>
-        public List<NodeRead> UpdateNodes(List<NodeBatchUpdate> nodeBatchUpdate, bool? allowMissing = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<List<NodeRead>> localVarResponse = UpdateNodesWithHttpInfo(nodeBatchUpdate, allowMissing);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// UpdateNodes 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <returns>ApiResponse of List&lt;NodeRead&gt;</returns>
-        public PlaceframeApiClient.Client.ApiResponse<List<NodeRead>> UpdateNodesWithHttpInfo(List<NodeBatchUpdate> nodeBatchUpdate, bool? allowMissing = default)
-        {
-            // verify the required parameter 'nodeBatchUpdate' is set
-            if (nodeBatchUpdate == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'nodeBatchUpdate' when calling DefaultApi->UpdateNodes");
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            if (allowMissing != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("", "allow_missing", allowMissing));
-            }
-            localVarRequestOptions.Data = nodeBatchUpdate;
-
-
-            // make the HTTP request
-            var localVarResponse = this.Client.Patch<List<NodeRead>>("/nodes", localVarRequestOptions, this.Configuration);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("UpdateNodes", localVarResponse);
-                if (_exception != null) throw _exception;
-            }
-
-            return localVarResponse;
-        }
-
-        /// <summary>
-        /// UpdateNodes 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of List&lt;NodeRead&gt;</returns>
-        public async System.Threading.Tasks.Task<List<NodeRead>> UpdateNodesAsync(List<NodeBatchUpdate> nodeBatchUpdate, bool? allowMissing = default, System.Threading.CancellationToken cancellationToken = default)
-        {
-            PlaceframeApiClient.Client.ApiResponse<List<NodeRead>> localVarResponse = await UpdateNodesWithHttpInfoAsync(nodeBatchUpdate, allowMissing, cancellationToken).ConfigureAwait(false);
-            return localVarResponse.Data;
-        }
-
-        /// <summary>
-        /// UpdateNodes 
-        /// </summary>
-        /// <exception cref="PlaceframeApiClient.Client.ApiException">Thrown when fails to make API call</exception>
-        /// <param name="nodeBatchUpdate"></param>
-        /// <param name="allowMissing"> (optional, default to false)</param>
-        /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
-        /// <returns>Task of ApiResponse (List&lt;NodeRead&gt;)</returns>
-        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<List<NodeRead>>> UpdateNodesWithHttpInfoAsync(List<NodeBatchUpdate> nodeBatchUpdate, bool? allowMissing = default, System.Threading.CancellationToken cancellationToken = default)
-        {
-            // verify the required parameter 'nodeBatchUpdate' is set
-            if (nodeBatchUpdate == null)
-                throw new PlaceframeApiClient.Client.ApiException(400, "Missing required parameter 'nodeBatchUpdate' when calling DefaultApi->UpdateNodes");
-
-
-            PlaceframeApiClient.Client.RequestOptions localVarRequestOptions = new PlaceframeApiClient.Client.RequestOptions();
-
-            string[] _contentTypes = new string[] {
-                "application/json"
-            };
-
-            // to determine the Accept header
-            string[] _accepts = new string[] {
-                "application/json"
-            };
-
-
-            var localVarContentType = PlaceframeApiClient.Client.ClientUtils.SelectHeaderContentType(_contentTypes);
-            if (localVarContentType != null) localVarRequestOptions.HeaderParameters.Add("Content-Type", localVarContentType);
-
-            var localVarAccept = PlaceframeApiClient.Client.ClientUtils.SelectHeaderAccept(_accepts);
-            if (localVarAccept != null) localVarRequestOptions.HeaderParameters.Add("Accept", localVarAccept);
-
-            if (allowMissing != null)
-            {
-                localVarRequestOptions.QueryParameters.Add(PlaceframeApiClient.Client.ClientUtils.ParameterToMultiMap("", "allow_missing", allowMissing));
-            }
-            localVarRequestOptions.Data = nodeBatchUpdate;
-
-
-            // make the HTTP request
-
-            var localVarResponse = await this.AsynchronousClient.PatchAsync<List<NodeRead>>("/nodes", localVarRequestOptions, this.Configuration, cancellationToken).ConfigureAwait(false);
-
-            if (this.ExceptionFactory != null)
-            {
-                Exception _exception = this.ExceptionFactory("UpdateNodes", localVarResponse);
                 if (_exception != null) throw _exception;
             }
 

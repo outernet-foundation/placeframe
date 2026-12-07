@@ -5,7 +5,9 @@ from pathlib import Path
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-COMPOSE_DIR = REPO_ROOT / "stack" / "generated" / "compose"
+COMPOSE_DIR = REPO_ROOT / "deploy" / "generated" / "compose"
+
+GPU_SLOTS_MARKER = "${GPU_SLOTS:?GPU_SLOTS must be set in boatyard.values.yaml}"
 
 CORE_SERVICES = {
     "api",
@@ -92,7 +94,9 @@ def test_the_gpu_orchestrator_is_gateway_dark_declares_demand_knobs_and_gates_on
         assert orchestrator["environment"]["LEASE_SERVER_URL"] == "http://lease-server:8000", (
             "the lease-server URL must derive from the lease-server workload's listeners declaration"
         )
-        assert orchestrator["environment"]["GPU_CONTENDED"] == "${GPU_CONTENDED:-true}"
+        assert orchestrator["environment"]["GPU_SLOTS"] == "${GPU_SLOTS}"
+        assert orchestrator["environment"]["PINNED_LOCALIZERS"] == "${PINNED_LOCALIZERS:-0}"
+        assert orchestrator["environment"]["PINNED_RECONSTRUCTORS"] == "${PINNED_RECONSTRUCTORS:-0}"
         assert orchestrator["environment"]["GPU_IDLE_WINDOW_S"] == "${GPU_IDLE_WINDOW_S:-600}"
         assert orchestrator["environment"]["GPU_POLL_INTERVAL_S"] == "${GPU_POLL_INTERVAL_S:-15}"
         assert orchestrator["environment"]["GPU_RETRY_AFTER_SECONDS"] == "${GPU_RETRY_AFTER_SECONDS:-60}"
@@ -109,6 +113,17 @@ def test_the_gpu_orchestrator_is_gateway_dark_declares_demand_knobs_and_gates_on
             "condition": "service_completed_successfully",
             "required": True,
         }
+
+
+def test_the_gpu_pool_services_carry_the_replicas_marker() -> None:
+    for variant in ("cuda", "rocm"):
+        artifact = _artifact(f"core-{variant}")
+        for service_name in ("localizer", "reconstructor"):
+            service = artifact["services"][service_name]
+            assert service.get("deploy", {}).get("replicas") is None, (
+                f"core-{variant}/{service_name} must not bake an instance count into the artifact"
+            )
+            assert service["labels"]["boatyard/replicas"] == GPU_SLOTS_MARKER
 
 
 def test_the_keycloak_bundle_pins_its_image_adopts_its_route_and_gates_boot() -> None:
