@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 from asyncio import run, sleep
-from csv import DictReader
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from io import StringIO
 from pathlib import Path
 from typing import Annotated, Any, cast
 from uuid import UUID
@@ -18,6 +16,7 @@ from placeframe_core.calibration import (
     ToleranceModel,
 )
 from placeframe_core.capture_session_manifest import CaptureSessionManifest
+from placeframe_core.frames_csv import parse_frames_csv
 from placeframe_core.localization_metrics import RANSAC_THRESHOLD_DEFAULT, RETRIEVAL_TOP_K_DEFAULT
 from numpy import asarray, degrees, diag, float64, inf, unique
 from numpy.linalg import LinAlgError, norm
@@ -171,7 +170,7 @@ async def _run(
             resolved: list[UUID] = []
             for capture_id in capture_ids:
                 frames_csv_bytes = await api.get_capture_session_frames_csv(id=capture_id)
-                held_out_timestamps = selector(frames_csv_bytes.decode("utf-8"), selector_options)
+                held_out_timestamps = selector(frames_csv_bytes, selector_options)
                 requested = ReconstructionOptions(held_out_frame_timestamps=held_out_timestamps)
                 reconstruction_id = await match_or_create_reconstruction(api, capture_id, requested)
                 resolved.append(reconstruction_id)
@@ -289,14 +288,10 @@ async def _populate_evaluations(api: DefaultApi, reconstruction_id: UUID, pipeli
     axis_convention = AxisConvention(capture_manifest.axis_convention.value)
 
     frames_csv_bytes = await api.get_capture_session_frames_csv(id=capture_id)
-    truth_by_timestamp: dict[int, _TruthPose] = {}
-    for row in DictReader(StringIO(frames_csv_bytes.decode("utf-8"))):
-        truth_by_timestamp[int(row["timestamp_ms"])] = _TruthPose(
-            translation=asarray([float(row["tx"]), float(row["ty"]), float(row["tz"])], dtype=float64),
-            rotation_quat_xyzw=asarray(
-                [float(row["qx"]), float(row["qy"]), float(row["qz"]), float(row["qw"])], dtype=float64
-            ),
-        )
+    truth_by_timestamp: dict[int, _TruthPose] = {
+        frame.timestamp_ms: _TruthPose(translation=frame.translation, rotation_quat_xyzw=frame.rotation_quat_xyzw)
+        for frame in parse_frames_csv(frames_csv_bytes)
+    }
 
     try:
         map_id = await api.get_reconstruction_localization_map(id=reconstruction_id)

@@ -54,7 +54,7 @@ def multi_camera_manifest() -> CaptureSessionManifest:
 
 @pytest.fixture
 def frames_csv() -> str:
-    header = "timestamp,tx,ty,tz,qx,qy,qz,qw"
+    header = "timestamp_ms,tx,ty,tz,qx,qy,qz,qw"
     rows = [
         "1700000000001,0.0,0.0,0.0,0.0,0.0,0.0,1.0",
         "1700000000002,1.0,0.0,0.0,0.0,0.0,0.0,1.0",
