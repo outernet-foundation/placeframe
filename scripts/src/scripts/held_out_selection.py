@@ -35,10 +35,10 @@
 # fit_calibration.py changes.
 from __future__ import annotations
 
-from csv import DictReader
 from dataclasses import dataclass
-from io import StringIO
 from typing import Protocol
+
+from placeframe_core.frames_csv import parse_frames_csv
 
 
 @dataclass
@@ -47,12 +47,12 @@ class HeldOutSelectionOptions:
 
 
 class HeldOutFrameSelector(Protocol):
-    def __call__(self, frames_csv: str, options: HeldOutSelectionOptions) -> list[int]: ...
+    def __call__(self, frames_csv: str | bytes, options: HeldOutSelectionOptions) -> list[int]: ...
 
 
 class StrideHeldOutSelector:
-    def __call__(self, frames_csv: str, options: HeldOutSelectionOptions) -> list[int]:
-        timestamps = [int(row["timestamp_ms"]) for row in DictReader(StringIO(frames_csv))]
+    def __call__(self, frames_csv: str | bytes, options: HeldOutSelectionOptions) -> list[int]:
+        timestamps = [frame.timestamp_ms for frame in parse_frames_csv(frames_csv)]
         if not timestamps:
             return []
         if options.target_count <= 0:

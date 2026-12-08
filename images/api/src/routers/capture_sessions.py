@@ -1,5 +1,3 @@
-import csv
-import io
 import tarfile
 from typing import IO, Annotated, BinaryIO, cast
 from uuid import UUID
@@ -11,6 +9,7 @@ from placeframe_common.s3 import delete_prefix, get_object, head_object_size, up
 from placeframe_common.tar import iter_tar_file_members
 from placeframe_core.axis_convention import AxisConvention
 from placeframe_core.capture_session_manifest import CaptureSessionManifest
+from placeframe_core.frames_csv import parse_frames_csv
 from datamodels.public_dtos import (
     CaptureSessionBatchUpdate,
     CaptureSessionCreate,
@@ -135,6 +134,8 @@ async def create_capture_session(
         raise HTTPException(
             status_code=HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Capture session manifest.json is invalid: {e}"
         ) from e
+    except ValueError as e:
+        raise HTTPException(status_code=HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Invalid rig0/frames.csv: {e}") from e
 
     row = await _create_capture(
         session,
@@ -404,7 +405,7 @@ async def get_capture_session_rig_config(session: AsyncSession, id: UUID) -> Cap
     return rig_config
 
 
-def _frame_timestamps(tf: tarfile.TarFile) -> list[float]:
+def _frame_timestamps(tf: tarfile.TarFile) -> list[int]:
     frames_member = next((candidate for candidate in tf.getmembers() if candidate.name == "rig0/frames.csv"), None)
     if frames_member is None:
         return []
@@ -412,9 +413,7 @@ def _frame_timestamps(tf: tarfile.TarFile) -> list[float]:
     if frames_file is None:
         return []
 
-    reader = csv.reader(io.TextIOWrapper(frames_file, encoding="utf-8"))
-    next(reader, None)
-    return [float(row[0]) for row in reader if row]
+    return [frame.timestamp_ms for frame in parse_frames_csv(frames_file)]
 
 
 async def _create_capture(session: AsyncSession, capture: CaptureSessionCreate, overwrite: bool) -> CaptureSession:

@@ -13,6 +13,7 @@ from typing import Annotated, NamedTuple
 import numpy as np
 import typer
 from numpy.typing import NDArray  # noqa: TID251 — Phase T piece 3 follow-up migration
+from placeframe_core.frames_csv import parse_frames_csv
 from scipy.spatial.transform import Rotation
 
 
@@ -129,21 +130,13 @@ def load_recon_images(images_txt: Path) -> dict[FrameKey, tuple[int, Rigid3]]:
 
 
 def load_vio_world_from_rig(frames_csv: Path) -> dict[int, Rigid3]:
-    result: dict[int, Rigid3] = {}
-    with frames_csv.open() as fh:
-        reader = csv.reader(fh)
-        next(reader)
-        for row in reader:
-            if len(row) < 8:
-                continue
-            timestamp = int(row[0])
-            tx, ty, tz = (float(row[index]) for index in (1, 2, 3))
-            qx, qy, qz, qw = (float(row[index]) for index in (4, 5, 6, 7))
-            result[timestamp] = Rigid3(
-                rotation=Rotation.from_quat([qx, qy, qz, qw]).as_matrix(),
-                translation=np.array([tx, ty, tz], dtype=np.float64),
-            )
-    return result
+    return {
+        frame.timestamp_ms: Rigid3(
+            rotation=Rotation.from_quat(frame.rotation_quat_xyzw).as_matrix(),
+            translation=frame.translation,
+        )
+        for frame in parse_frames_csv(frames_csv.read_bytes())
+    }
 
 
 def load_cam_from_rig(manifest_json: Path) -> dict[tuple[str, str], Rigid3]:
