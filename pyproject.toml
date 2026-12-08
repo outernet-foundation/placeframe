@@ -87,6 +87,7 @@ include = [
 [tool.pytest.ini_options]
 testpaths = [
     "packages/python/common/tests",
+    "packages/python/core/tests",
     "scripts/tests",
     "images/s3-initializer/tests",
     "images/api/tests",
