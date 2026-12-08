@@ -263,7 +263,7 @@ No coherence brackets: Part A keeps the strict build green by landing the stub t
 
 **Verification:** `uv run --locked scripts/preflight.py` fully green including the new gates; `uv run ruff check .` and `uv run basedpyright` green on the new module; the workflow lints; the emitted page contains every `${VAR}` referenced in `deploy/score/`; both negative tests fail as specified.
 
-**Commits:** code: `Pin the mkdocs toolchain in the scripts dev group` — pyproject + lock files; code: `Add config annotations and the generate-docs verb` — sample annotations, Field descriptions, verb, preflight wiring; codegen: `Run generate-docs` — the generated page, exactly this message, nothing else in the commit.
+**Commits:** code: `Add config annotations, the generate-docs verb, and the docs gates` — toolchain pins in the scripts dev group plus lock files, values-sample annotations, Field descriptions, the verb, preflight wiring, all in ONE commit; codegen: `Run generate-docs` — the generated page, exactly this message, nothing else in the commit.
 
 ---
 
@@ -300,6 +300,8 @@ No coherence brackets: Part A keeps the strict build green by landing the stub t
 - Editing any `AGENTS.md` file other than the root file's new docs-tier section (and reconciliation trims, which are prose).
 
 ## Conventions
+
+- Merge shape (operator ruling 2026-12-08, post-B1): the branch carries exactly four permanent commits — all authored markdown (docs tree + README) in one commit, the mkdocs machinery (mkdocs.yml, stylesheet, deploy workflow) in one commit, the config-generation code in one commit, and the generated configuration page alone under `Run generate-docs`. The five per-section commits B1 landed were squashed into the single markdown commit by a verified rebase. Transient commits (ADR/plan, plan-status flips) stay separate and are expunged from branch history before the merge lands.
 
 - Part A commits land in the staging repo only — scaffolding, never pushed, discarded at landing. The real commit series is constructed in Part B.
 - Never push. The final yield hands the branch and SHA to the operator.
