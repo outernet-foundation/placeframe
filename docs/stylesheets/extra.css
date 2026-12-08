@@ -1,0 +1,13 @@
+.md-typeset .admonition.important,
+.md-typeset details.important {
+  border-color: #8250df;
+  & > .admonition-title,
+  & > summary {
+    background-color: #8250df1a;
+    &::before {
+      background-color: #8250df;
+      -webkit-mask-image: var(--md-admonition-icon--warning);
+      mask-image: var(--md-admonition-icon--warning);
+    }
+  }
+}
