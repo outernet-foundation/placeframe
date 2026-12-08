@@ -12,11 +12,6 @@ logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 3
 
-# Sentinel `pipeline_version` value that bypasses the pipeline-version check in
-# `load_global_calibration`. Use only with placeholder calibrations whose values
-# don't depend on the inference pipeline (zeroed weights, fixed sigma_meas
-# constants). A real calibration fit against a real corpus must pin to the
-# localizer image's CONTEXT_SHA so any pipeline change forces a paired refit.
 PLACEHOLDER_PIPELINE_VERSION = "placeholder"
 
 

@@ -1,9 +1,5 @@
 -- params:
 -- identifiers: {api_user}, {orchestration_user}, {auth_user}, {auth_schema}
---
--- Post-bootstrap hardening: schema usage and function EXECUTE are invisible to
--- pg-schema-diff (it tracks tables only), so they cannot live in the schema
--- dir. Runs after the bootstrap, which is what creates the schemas.
 
 -- Nobody gets implicit anything
 REVOKE ALL ON SCHEMA public         FROM PUBLIC;

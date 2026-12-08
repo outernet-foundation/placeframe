@@ -127,9 +127,7 @@ def match_features(context: JobContext, features: Features, pairs: list[Pair], o
 
 
 def on_batch(publisher: PublisherState, pair_offset: int, completed: int) -> None:
-    # The kernel's batch callback: raise when the lease is paused or the worker is
-    # stopping (aborting the kernel at the batch boundary), then report the completed
-    # pairs from the shard's durable offset
+    # The kernel's batch callback: report the completed pairs from the shard's durable offset
     raise_if_cancelled(publisher)
     on_progress(publisher, pair_offset + completed)
 
