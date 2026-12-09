@@ -27,23 +27,19 @@ One more, easy to hit after a tuning session: policy overrides are in-memory. A 
 
 ## The Kubernetes tier has fixed localizer routing
 
-The [deployment shapes page](../Deployment/deployment-shapes.md) covers how the Kubernetes tier differs from the single-machine tier. The operator-facing consequences:
-
-- No gpu-orchestrator exists there, because the service is a machine-scoped mechanism. The pin policy, `uv run gpu-policy`, and the demand-driven container swap are compose-only.
-- The localizer's replica count is a fixed value from the values file, always running. Query demand never changes it, and the API routes straight to the Service in front of the pods.
-- The reconstructor scales to zero and back through KEDA. The cluster must have the KEDA operator installed, or the reconstructor stays at zero replicas and nothing reconstructs. The committed manifest caps that scaling at 8 replicas.
+The [deployment shapes page](../Deployment/deployment-shapes.md#kubernetes) covers how the Kubernetes tier differs from the single-machine tier.
 
 ## The capture app has no reconstruction knobs
 
 This is deliberate. The capture app is a capture tool, not a tuning surface, and every decision that shapes a reconstruction lives server-side:
 
 - Reconstruction options ride the API request that creates the job. Any option can be overridden on a rerun, and the [troubleshooting page](troubleshooting.md) holds the queue-a-rerun recipe.
-- Keyframes are picked by a server-side pre-pass over the capture's motion, keeping frames at least 0.1 m of device translation apart by default. The spacing is a per-job option on the API, not a setting in the app.
-- Priors are derived from the rig, not chosen. A capture whose rig carries more than one camera runs bundle adjustment without position priors, because the stereo baseline anchors metric scale. A monocular capture runs with priors, because they are its only scale source. No field on any request changes this.
+- Keyframes are picked server-side over the capture's motion. The spacing is a per-job option on the API, not a setting in the app.
+- Priors are derived from the rig, not chosen: a capture whose rig carries more than one camera runs bundle adjustment without position priors, and a monocular capture runs with them. No field on any request changes this.
 
 ## The capture tier ships as a matched set
 
-The phone app, the ZED box appliance, and the server are versioned and released as a matched set. Plan an upgrade as one motion across the three, and keep the phone and the box on the release the server expects. Client libraries pin exact versions, as the [Unity page](../Integration/unity.md) notes.
+The phone app, the ZED box appliance, and the server are versioned and released as a matched set. Plan an upgrade as one motion across the three, and keep the phone and the box on the release the server expects. Client libraries pin exact versions, as the [typed clients page](../Integration/typed-clients.md) notes.
 
 ## Textureless and repetitive scenes
 
@@ -63,13 +59,13 @@ Every emitted metric is a diagnostic, and each grades something other than globa
 
 ## The confidence calibration is a hand-tuned placeholder
 
-The numbers that gate each localization and scale its reported covariance come from a calibration artifact baked into the localizer image, and the shipped artifact is a stopgap: hand-tuned, fitted against no corpus, with a sample count of zero. The loose gate runs on a single feature, the inlier count, and the tight gate is a no-op. The covariance floors do encode the fix-to-fix scatter seen in recorded runs, so client filters behave sanely, but neither tolerance gate is trustworthy yet. Replace the artifact by running `uv run fit-calibration` against a ground-truthed capture corpus before relying on either gate.
+The numbers that gate each localization and scale its reported covariance come from a calibration artifact baked into the localizer image, and the shipped artifact is a stopgap: hand-tuned, fitted against no corpus, with a sample count of zero, so the gates are not trustworthy yet. Replace the artifact by running `uv run fit-calibration` against a ground-truthed capture corpus before relying on the gates.
 
 ## Reruns are not reproducible by default
 
 A reconstruction is non-deterministic by default. Bundle adjustment thread scheduling and the random draws inside RANSAC vary between runs, so rerunning the same capture with the same options produces a different map. The single reproducibility knob is `deterministic_seed`: set it on the options, and the run pins both random number generators and forces single-threaded bundle adjustment, paying for it in wall time.
 
-The localizer makes the opposite trade. It seeds every request but leaves full GPU determinism off, because that costs 10 to 30 percent in latency, so the same query can return slightly different poses below the inlier threshold. Localization results are stable in practice for the cases the evaluation cache keys on, not bit-identical by contract.
+The localizer makes the opposite trade. It seeds every request but leaves full GPU determinism off, so the same query can return slightly different poses below the inlier threshold. Localization results are stable in practice for the cases the evaluation cache keys on, not bit-identical by contract.
 
 ## Platform support today
 

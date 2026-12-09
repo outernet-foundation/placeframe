@@ -24,9 +24,7 @@ nav:
       - Integration/index.md
       - Client authentication: Integration/client-auth.md
       - Unity: Integration/unity.md
-      - Python client: Integration/python-client.md
-      - TypeScript client: Integration/typescript-client.md
-      - C# client: Integration/csharp-client.md
+      - Typed clients: Integration/typed-clients.md
   - Operations:
       - Operations/index.md
       - Monitoring: Operations/monitoring.md

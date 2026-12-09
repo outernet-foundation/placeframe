@@ -44,8 +44,6 @@ Every checkpointed stage writes its output as shards, and each shard carries a m
 
 ## Why the stored descriptors are compressed
 
-The matcher needs descriptors for every image in the map, and descriptors are the largest thing a map stores. The pipeline ships them compressed: an OPQ rotation reorients the descriptor space, and a product quantizer then encodes each rotated descriptor as a short byte code. Plain product quantization splits each descriptor vector into fixed chunks and quantizes every chunk independently, so its error is dominated by whatever the chunks leave unbalanced. The learned rotation spreads the information evenly across the chunks first, which lets the same short code carry far more of the original descriptor.
-
 Quantization shrinks the per-image descriptor storage by roughly 30 times, with a precision floor. The design accepts the floor because the matcher tolerates it in this direction: query descriptors are extracted fresh and never quantized, so only the database side pays the compression. The localizer reads the rotation and the quantizer as part of the map artifacts, decodes the codes back into descriptors when it loads the map, and matches full-precision queries against them.
 
 The [backup and data lifecycle page](../Operations/backup-and-data-lifecycle.md) lists what a finished map's artifact prefix holds.
@@ -88,8 +86,7 @@ The [architecture page](architecture.md) covers the queue's design, the fencing 
 
 ## When this matters to you
 
-- If you operate a deployment: pausing mid-run is safe, and resume continues the job. Scale-down and spot eviction are routine, not incidents. A row that fails repeatedly stops at the cap rather than looping, and the [troubleshooting page](../Operations/troubleshooting.md) holds the audit and rerun recipes.
-- If you integrate against the API: the phase label on a row is display state, not lifecycle, and a succeeded row means the pipeline finished, not that the map is good. The [FAQ](../Operations/faq-known-limitations.md) homes that warning.
+The [FAQ](../Operations/faq-known-limitations.md) homes the warning that a succeeded row means the pipeline finished, not that the map is good.
 
 ## See also
 

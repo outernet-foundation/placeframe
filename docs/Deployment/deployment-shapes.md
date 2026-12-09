@@ -1,6 +1,6 @@
 # Deployment shapes
 
-A deployment shape is the combination of how clients reach your stack and whether requests carry user identities. You select both in `boatyard.values.yaml`: the public face (`public_host` and `public_scheme`) decides how clients connect, and the `bundles:` list decides whether Keycloak rides. This page routes you to your shape and spells out each one's values.
+A deployment shape is the combination of how clients reach your stack and whether requests carry user identities. You select both in `boatyard.values.yaml`: the public face (`public_host` and `public_scheme`) decides how clients connect, and the `bundles:` list decides whether Keycloak rides. This page routes you to your shape.
 
 The walk-through for the tunneled shapes, including first `up` and verification, is the [getting started](getting-started.md) guide. This page assumes you know how a values file is filled.
 
@@ -16,32 +16,15 @@ The walk-through for the tunneled shapes, including first `up` and verification,
 
 ## How the two axes work
 
-The public-face axis answers how clients connect. A tunneled shape publishes the stack through a relay, which also terminates TLS: the edge inside your deployment always speaks cleartext to the relay, and clients speak HTTPS to your public domain. A LAN shape publishes the edge directly on your network, in cleartext, with no relay and no certificate anywhere.
-
-The auth axis answers whether requests carry user identities. It is structural, not a switch: putting `auth-keycloak` in `bundles:` mounts Keycloak and the OIDC edge. Omitting it mounts nothing, and the API runs anonymous. At boot the API asks exactly one question, whether `AUTH_ISSUER_URL` is set, and picks its auth backend from the answer. A partially filled auth block is a loud boot error, not a runtime authentication mystery.
-
-Anonymous mode has one consequence to understand before choosing it. Every request is authenticated as one shared anonymous identity scoped to one shared tenant, so all anonymous clients read and write the same data. A map captured on one device is visible to another. With Keycloak, each user gets their own identity and their own data.
-
-The internal tooling keeps its own logins in every mode. Grafana and the object-store admin console authenticate you themselves. Anonymous mode disables the API's application auth, nothing else. The [security page](../Operations/security.md) covers the boundaries in depth.
+The [security page](../Operations/security.md) covers the auth and network model behind both axes.
 
 ## Tunneled with OIDC
 
 The default public-facing shape: an ngrok relay in front, HTTPS to clients, and Keycloak behind it issuing tokens. Every request carries a user identity, and each user's data is separate.
 
 ```yaml
-public_host: <your-ngrok-domain>
-public_scheme: https
-public_port: 443
 bundles: [core-cuda, auth-keycloak, tunnel-ngrok]
-
-values:
-  NGROK_DOMAIN: <your-ngrok-domain>
-  NGROK_AUTHTOKEN: <your-ngrok-authtoken>
-  # ...the auth block from the sample: the AUTH_* endpoint lines,
-  # a KEYCLOAK_ADMIN_PASSWORD, and optionally SEED_TEST_USERS
 ```
-
-The `AUTH_*` values in the sample derive the OIDC endpoints from `${PUBLIC_URL}`, which boatyard mints from your public face, so you never hand-write a realm URL. The `public_port: 443` line keeps the minted URL bare: without it boatyard attaches the gateway port, `:8443`, which the tunnel does not serve. Keycloak's admin password is required. Seed test users with `SEED_TEST_USERS` or mint real users through the admin console.
 
 For the step-by-step path from a clean machine, including login verification, read [getting started](getting-started.md).
 
@@ -50,17 +33,10 @@ For the step-by-step path from a clean machine, including login verification, re
 The sample's default: the same relay and HTTPS front door, with no credentialing at all. Useful for exposing a demo or an evaluation deployment where logins would be overhead.
 
 ```yaml
-public_host: <your-ngrok-domain>
-public_scheme: https
-public_port: 443
 bundles: [core-cuda, tunnel-ngrok]
-
-values:
-  NGROK_DOMAIN: <your-ngrok-domain>
-  NGROK_AUTHTOKEN: <your-ngrok-authtoken>
 ```
 
-Anyone who can reach your domain can read and write everything in the stack, because all anonymous clients share one identity. If that is acceptable for your demo, this is the least ceremony the stack offers.
+The shared-identity consequence of anonymous mode is covered in the [security page](../Operations/security.md).
 
 ## Air-gap LAN
 
@@ -101,16 +77,16 @@ The same service descriptions compile into a second rendering: the Kubernetes ma
 
 The Kubernetes tier differs from the single-machine tier where the GPU is concerned:
 
-- The localizer and reconstructor run as deployments you schedule onto GPU nodes. There is no gpu-orchestrator on Kubernetes, because that service drives the local Docker daemon, a machine-scoped mechanism.
-- The reconstructor scales to zero between jobs through KEDA. The KEDA operator is cluster infrastructure, installed once per cluster. Without it the reconstructor stays at zero replicas and nothing reconstructs.
+- The localizer and reconstructor run as deployments you schedule onto GPU nodes. There is no gpu-orchestrator on Kubernetes, because that service drives the local Docker daemon, a machine-scoped mechanism. The pin policy, `uv run gpu-policy`, and the demand-driven container swap are compose-only.
+- The reconstructor scales to zero between jobs through KEDA. The KEDA operator is cluster infrastructure, installed once per cluster. Without it the reconstructor stays at zero replicas and nothing reconstructs. The committed manifest caps that scaling at 8 replicas.
 - The localizer runs always-on instead of scaling with query demand.
 - Keycloak realm setup runs as a Job on each apply, where the compose shape runs it as a boot container.
 
-The reference deployment applies the manifest with Argo CD and installs KEDA at the cluster tier. If you run your own cluster, apply the manifest with the tooling you already use, and install KEDA first.
+If you run your own cluster, apply the manifest with the tooling you already use, and install KEDA first.
 
-The manifest reads every credential from a `placeframe-secrets` Secret you provision yourself. The generated mint list `deploy/generated/secrets.txt` carries the exact key set: random values for the credentials, real or empty values for the passthroughs. For OIDC mode, mint `AUTH_JWKS_URL` with the in-cluster Keycloak service address, `http://keycloak:8080/realms/placeframe-dev/protocol/openid-connect/certs`, which the API reaches inside the cluster.
+The manifest reads every credential from a `placeframe-secrets` Secret you provision yourself. The generated mint list `deploy/generated/secrets.txt` carries the exact key set: random values for the credentials, real or empty values for the passthroughs.
 
-The manifest ships no Ingress, so the public edge is cluster infrastructure: the reference deployment routes a Pulumi Ingress, `/` to the API and `/auth` to Keycloak. The manifest also publishes no host ports. Reach the API directly with `kubectl port-forward deploy/api 8000:8000`.
+The manifest ships no Ingress, so the public edge is cluster infrastructure. The manifest also publishes no host ports. Reach the API directly with `kubectl port-forward deploy/api 8000:8000`.
 
 For a local trial, use k3d and the local rendering:
 
