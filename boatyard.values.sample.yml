@@ -4,15 +4,23 @@
 # bundle's block when you drop the bundle. Postgres/DATABASE dev defaults ride
 # inside the bundles (set them only to override); S3_ACCESS_KEY/S3_SECRET_KEY are
 # required. AMD hosts swap core-cuda for core-rocm.
+# @docs: required | host | - | Public hostname the deployed stack serves; a bare host with no scheme or port that boatyard mints into PUBLIC_URL
 public_host: <your-ngrok-domain>
+# @docs: optional | http or https | http | Scheme boatyard mints into the public URL; the API refuses cleartext http in OIDC mode
 public_scheme: https
+# @docs: required | bundle name list | - | Score bundles to deploy; combine core-cuda or core-rocm with tunnel-ngrok and auth-keycloak as needed
 bundles: [core-cuda, tunnel-ngrok]
 
 values:
+  # @docs: optional | string | development | Environment name the services attach to their telemetry
   DEPLOYMENT_ENVIRONMENT: development
+  # @docs: required | string | - | S3 access key the object-storage services and clients share
   S3_ACCESS_KEY: admin
+  # @docs: required | string | - | S3 secret key the object-storage services and clients share
   S3_SECRET_KEY: password
+  # @docs: required | host | - | Reserved ngrok domain the tunnel publishes; set it to the same host as public_host
   NGROK_DOMAIN: <your-ngrok-domain>
+  # @docs: required | string | - | ngrok account authtoken the tunnel authenticates with
   NGROK_AUTHTOKEN: <your-ngrok-authtoken>
   # GPU orchestrator (core bundle). GPU_SLOTS is required — no default exists;
   # compose refuses to start without it (the instance pool is created from it at
@@ -20,22 +28,57 @@ values:
   # to GPU_SLOTS: 1, false to 2. The pins default 0/0 (floating slots follow
   # demand) and, with the timers, are live-tunable via `uv run gpu-policy`
   # (floors: idle window 60 s, poll 5 s; pins ≥ 0, pins sum ≤ GPU_SLOTS).
+  # @docs: required | integer | - | Total GPU slots the orchestrator pools localizer and reconstructor instances over; required at up and immutable after boot
   GPU_SLOTS: 1
+  # @docs: optional | integer | 0 | Localizer instances the orchestrator keeps running regardless of demand
   # PINNED_LOCALIZERS: 0
+  # @docs: optional | integer | 0 | Reconstructor instances the orchestrator keeps running regardless of demand
   # PINNED_RECONSTRUCTORS: 0
+  # @docs: optional | integer | 600 | Idle seconds before the orchestrator stops an unpinned GPU instance; floor 60
   # GPU_IDLE_WINDOW_S: 600
+  # @docs: optional | integer | 15 | Seconds between orchestrator reconcile passes; floor 5
   # GPU_POLL_INTERVAL_S: 15
+  # @docs: optional | integer | 60 | Retry-After seconds the API echoes while no localizer is warm
   # GPU_RETRY_AFTER_SECONDS: 60
+  # Defaults ride inside the bundles. Set these keys only to override.
+  # @docs: optional | integer | 1800 | Seconds a lease lives before the lease-server reaps a lapsed worker; must stay at least 3x LEASE_HEARTBEAT_CADENCE_S
+  # LEASE_TIMEOUT_S: 1800
+  # @docs: optional | integer | 60 | Seconds between the heartbeats a worker sends to hold its lease
+  # LEASE_HEARTBEAT_CADENCE_S: 60
+  # @docs: optional | string | - | Compose project the gpu-orchestrator scopes its instance pool to; docker compose supplies its own project name when unset
+  # COMPOSE_PROJECT_NAME: placeframe-core-cuda
+  # @docs: optional | string | postgres | Postgres superuser name the provisioner and healthchecks use
+  # POSTGRES_ADMIN_USER: postgres
+  # @docs: optional | string | password | Postgres superuser password
+  # POSTGRES_ADMIN_PASSWORD: password
+  # @docs: optional | string | password | Password for the placeframe_owner role the migrator runs as
+  # DATABASE_OWNER_PASSWORD: password
+  # @docs: optional | string | password | Password for the placeframe_api_user role the API connects as
+  # DATABASE_API_USER_PASSWORD: password
+  # @docs: optional | string | password | Password for the placeframe_auth_user role
+  # DATABASE_AUTH_USER_PASSWORD: password
+  # @docs: optional | string | password | Password for the placeframe_orchestration_user role the lease-server connects as
+  # DATABASE_ORCHESTRATION_USER_PASSWORD: password
   # OIDC edge — uncomment with auth-keycloak in bundles. The four KEYCLOAK_*
   # slots are required (no defaults); AUTH_* carry the ${PUBLIC_URL}/${EDGE_BASE_URL}
   # refs boatyard mints from public_host/public_scheme; SEED_TEST_USERS is optional.
+  # @docs: required | URL | - | OIDC issuer URL (${PUBLIC_URL}/auth/realms/placeframe-dev with auth-keycloak); setting it switches the API to OIDC mode
   # AUTH_ISSUER_URL: ${PUBLIC_URL}/auth/realms/placeframe-dev
+  # @docs: required | URL | - | JWKS endpoint the API fetches token-signing keys from; required whenever AUTH_ISSUER_URL is set
   # AUTH_JWKS_URL: ${EDGE_BASE_URL}/auth/realms/placeframe-dev/protocol/openid-connect/certs
+  # @docs: required | URL | - | Authorization endpoint the API advertises to clients; required whenever AUTH_ISSUER_URL is set
   # AUTH_AUTHORIZATION_ENDPOINT: ${PUBLIC_URL}/auth/realms/placeframe-dev/protocol/openid-connect/auth
+  # @docs: required | URL | - | Token endpoint the API advertises to clients; required whenever AUTH_ISSUER_URL is set
   # AUTH_TOKEN_ENDPOINT: ${PUBLIC_URL}/auth/realms/placeframe-dev/protocol/openid-connect/token
+  # @docs: optional | string | placeframe-api | Access-token audience the API validates
   # AUTH_AUDIENCE: placeframe-api
+  # @docs: required | string | - | Bootstrap admin password for the Keycloak realm
   # KEYCLOAK_ADMIN_PASSWORD: <your-keycloak-admin-password>
+  # @docs: required | integer | - | Access-token lifetime in seconds the configurator sets on the realm
   # KEYCLOAK_ACCESS_TOKEN_LIFESPAN: 3600
+  # @docs: required | integer | - | SSO session idle timeout in seconds the configurator sets on the realm
   # KEYCLOAK_SSO_SESSION_IDLE_TIMEOUT: 2592000
+  # @docs: required | integer | - | SSO session maximum lifetime in seconds the configurator sets on the realm
   # KEYCLOAK_SSO_SESSION_MAX_LIFESPAN: 2592000
+  # @docs: optional | string | - | Comma-separated username:password test users the configurator seeds into the realm
   # SEED_TEST_USERS: user:password

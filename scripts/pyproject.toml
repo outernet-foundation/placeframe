@@ -24,8 +24,16 @@ dependencies = [
     "pyhumps>=3.8.0",
 ]
 
+[dependency-groups]
+dev = [
+    "mkdocs==1.6.1",
+    "mkdocs-material==9.8.2",
+    "markdown-callouts==0.4.0",
+]
+
 [tool.deptry.per_rule_ignores]
-DEP002 = ["datamodel-code-generator", "psycopg", "openapi-client-codegen", "python-devkit", "boatyard"]
+# mkdocs, mkdocs-material, markdown-callouts: docs-site toolchain driven as the mkdocs CLI, never imported from src
+DEP002 = ["datamodel-code-generator", "psycopg", "openapi-client-codegen", "python-devkit", "boatyard", "mkdocs", "mkdocs-material", "markdown-callouts"]
 
 [build-system]
 requires = ["hatchling"]
@@ -50,3 +58,4 @@ migrate = "scripts.migrate:app"
 gpu-policy = "scripts.gpu_policy:app"
 generate-clients = "openapi_client_codegen.cli:app"
 generate-datamodels = "scripts.generate_datamodels:main"
+generate-docs = "scripts.generate_docs:app"

@@ -1,0 +1,81 @@
+site_name: Placeframe
+site_description: Self-hosted open-source XR localization server
+site_url: https://outernet-foundation.github.io/placeframe/
+repo_url: https://github.com/outernet-foundation/placeframe
+repo_name: placeframe
+edit_uri: blob/main/docs/
+
+use_directory_urls: true
+strict: true
+validation:
+  omitted_files: warn
+  absolute_links: relative_to_docs
+  unrecognized_links: warn
+  anchors: warn
+
+nav:
+  - Home: index.md
+  - Deployment:
+      - Deployment/index.md
+      - Getting started: Deployment/getting-started.md
+      - Deployment shapes: Deployment/deployment-shapes.md
+      - Configuration: Deployment/configuration.md
+  - Integration:
+      - Integration/index.md
+      - Client authentication: Integration/client-auth.md
+      - Unity: Integration/unity.md
+      - Python client: Integration/python-client.md
+      - TypeScript client: Integration/typescript-client.md
+      - C# client: Integration/csharp-client.md
+  - Operations:
+      - Operations/index.md
+      - Monitoring: Operations/monitoring.md
+      - Troubleshooting: Operations/troubleshooting.md
+      - Backup and data lifecycle: Operations/backup-and-data-lifecycle.md
+      - Security: Operations/security.md
+      - FAQ and known limitations: Operations/faq-known-limitations.md
+  - Concepts:
+      - Concepts/index.md
+      - Architecture: Concepts/architecture.md
+      - Reconstruction: Concepts/reconstruction.md
+  - Migrate to 2.0: migration-2.0.md
+
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.tracking
+    - toc.follow
+    - content.code.copy
+  palette:
+    - scheme: default
+      toggle: {icon: material/brightness-7, name: Switch to dark mode}
+    - scheme: slate
+      toggle: {icon: material/brightness-4, name: Switch to light mode}
+  font: false
+
+extra_css:
+  - stylesheets/extra.css
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+  - github-callouts

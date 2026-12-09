@@ -11,13 +11,25 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env")
 
-    backend: Literal["aws", "docker"] = Field(default="docker")
-    ecs_cluster_arn: str | None = Field(default=None)
+    backend: Literal["aws", "docker"] = Field(
+        default="docker",
+        description="Deployment backend; aws requires the secret ARN and ECS cluster, docker requires the plaintext admin password.",
+    )
+    ecs_cluster_arn: str | None = Field(
+        default=None, description="ECS cluster the aws backend operates on; required when backend is aws."
+    )
 
-    postgres_host: str
-    postgres_admin_user: str
-    postgres_admin_password_plaintext: str | None = Field(default=None, validation_alias="POSTGRES_ADMIN_PASSWORD")
-    postgres_admin_password_secret_arn: str | None = Field(default=None)
+    postgres_host: str = Field(description="Hostname of the Postgres server.")
+    postgres_admin_user: str = Field(description="Postgres superuser name the manager connects as.")
+    postgres_admin_password_plaintext: str | None = Field(
+        default=None,
+        validation_alias="POSTGRES_ADMIN_PASSWORD",
+        description="Postgres superuser password; required when backend is docker.",
+    )
+    postgres_admin_password_secret_arn: str | None = Field(
+        default=None,
+        description="Secrets Manager ARN holding the admin password; required when backend is aws.",
+    )
 
     @model_validator(mode="after")
     def _validate_backend(self) -> Settings:
