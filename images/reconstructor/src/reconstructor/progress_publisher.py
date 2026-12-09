@@ -92,8 +92,7 @@ def raise_if_lease_lost(state: PublisherState) -> None:
 
 
 def raise_if_cancelled(state: PublisherState) -> None:
-    # The per-item check: a paused refusal or a stopping worker aborts compute
-    # within about one item, distinct from the shard-boundary lost check
+    # The per-item check
     if state.lease_paused:
         raise LeaseLostError("paused")
     if state.stop_event.is_set():

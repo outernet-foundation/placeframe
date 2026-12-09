@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import re
 from itertools import pairwise
 from pathlib import Path
@@ -9,6 +8,7 @@ from typing import Annotated, NamedTuple
 import numpy as np
 import typer
 from numpy.typing import NDArray  # noqa: TID251 — Phase T piece 3 follow-up migration
+from placeframe_core.frames_csv import parse_frames_csv
 from scipy.spatial.transform import Rotation
 
 
@@ -48,7 +48,7 @@ def displacement_check(
     frames_csv: Annotated[
         Path,
         typer.Argument(
-            help="Per-rig frames.csv with VIO position priors (timestamp_ms, x, y, z, qw, qx, qy, qz, ...). Used as the ground-truth-ish comparison for flagged pairs."
+            help="Per-rig frames.csv with VIO position priors (timestamp_ms, tx, ty, tz, qx, qy, qz, qw). Used as the ground-truth-ish comparison for flagged pairs."
         ),
     ],
     sequential_window: Annotated[
@@ -102,13 +102,7 @@ def parse_rig_centers(
 
 
 def parse_prior_centers(frames_csv: Path) -> dict[int, NDArray[np.float64]]:
-    priors: dict[int, NDArray[np.float64]] = {}
-    with frames_csv.open() as fh:
-        reader = csv.reader(fh)
-        next(reader)
-        for row in reader:
-            priors[int(row[0])] = np.array([float(row[1]), float(row[2]), float(row[3])])
-    return priors
+    return {frame.timestamp_ms: frame.translation for frame in parse_frames_csv(frames_csv.read_bytes())}
 
 
 def report_displacement(

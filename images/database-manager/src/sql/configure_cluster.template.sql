@@ -4,11 +4,6 @@
 --              {auth_user_literal}, {database_literal}
 -- passwords:   {owner_password}, {api_user_password}, {auth_user_password},
 --              {orchestration_user_password}
---
--- Cluster-scope setup connected to the target database, run before the schema
--- bootstrap: roles, database-level grants, extensions, ownership. Schema usage
--- and function-EXECUTE hardening run after the bootstrap in
--- harden_schemas.template.sql, once the schema dir has created the schemas.
 
 -- Ensure owner role exists and has desired password
 DO $$
@@ -65,8 +60,6 @@ WHERE datname = {database_literal}
   AND usename IN ({owner_literal}, {api_user_literal}, {auth_user_literal}, {orchestration_user_literal})
   AND pid <> pg_backend_pid();
 
--- Extensions install here as admin (postgis is not a trusted extension, so the
--- owner cannot create it); the schema dir's 00_extensions.sql no-ops over them.
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA public;
 CREATE EXTENSION IF NOT EXISTS "postgis" WITH SCHEMA public;
 

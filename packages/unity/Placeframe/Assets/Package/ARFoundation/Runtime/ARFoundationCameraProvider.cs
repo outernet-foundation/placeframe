@@ -202,14 +202,6 @@ namespace Placeframe.Core.ARFoundation
             }
 
             return new PinholeCameraConfig(
-                // Our orientation conventions mirrors EXIF's orientation tag
-                //
-                // ARFoundation on Android Mobile returns images in LEFT_TOP orientation (EXIF Orientation=5):
-                //  - 0th row is the visual left edge
-                //  - 0th column is the visual top edge
-                // To display "normally" (TOP_LEFT), you would apply a transpose (swap X/Y), e.g.:
-                //  - rotate 90° CW, then flip left↔right, OR
-                //  - flip top↔bottom, then rotate 90° CW
                 orientation: PinholeCameraConfig.OrientationEnum.LEFTTOP,
                 width: intrinsics.resolution.x,
                 height: intrinsics.resolution.y,

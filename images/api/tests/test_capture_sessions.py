@@ -156,7 +156,7 @@ def _manifest(capture_interval_seconds: float | None) -> bytes:
 
 def _frames_csv(timestamps_ms: list[int]) -> bytes:
     rows = "".join(f"{timestamp},0.0,0.0,0.0,0,0,0,1\n" for timestamp in timestamps_ms)
-    return ("timestamp,tx,ty,tz,qx,qy,qz,qw\n" + rows).encode("utf-8")
+    return ("timestamp_ms,tx,ty,tz,qx,qy,qz,qw\n" + rows).encode("utf-8")
 
 
 def _tar_with_members(members: dict[str, bytes]) -> bytes:
@@ -236,6 +236,20 @@ async def test_upload_of_a_non_tar_file_is_refused() -> None:
 
     assert raised.value.status_code == 422
     assert raised.value.detail.startswith("Invalid tar file")
+
+
+@pytest.mark.asyncio
+async def test_upload_with_a_malformed_frames_csv_is_refused() -> None:
+    request = _upload_request(
+        _tar_with_members({"manifest.json": _manifest(1.0), "rig0/frames.csv": b"timestamp,tx,ty,tz,qx,qy,qz,qw\n"}),
+        uuid4(),
+    )
+
+    with pytest.raises(HTTPException) as raised:
+        await create_capture_session.fn(session=StubWriteSession(), data=request)
+
+    assert raised.value.status_code == 422
+    assert raised.value.detail.startswith("Invalid rig0/frames.csv")
 
 
 @pytest.mark.asyncio

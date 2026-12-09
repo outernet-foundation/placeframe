@@ -9,6 +9,7 @@ from typing import Annotated, NamedTuple
 import numpy as np
 import typer
 from numpy import dtype, float64, int64, ndarray
+from placeframe_core.frames_csv import parse_frames_csv
 from scipy.spatial.transform import Rotation
 
 from .displacement_check import FrameRecord, parse_frames, parse_image_id_to_timestamp
@@ -116,15 +117,10 @@ def audit(
 
 
 def parse_capture_priors(frames_csv: Path) -> list[CapturePose]:
-    priors: list[CapturePose] = []
-    with frames_csv.open() as fh:
-        reader = csv.reader(fh)
-        next(reader)
-        for row in reader:
-            timestamp_ms = int(row[0])
-            position = np.array([float(row[1]), float(row[2]), float(row[3])])
-            rotation_quat_xyzw = np.array([float(row[4]), float(row[5]), float(row[6]), float(row[7])])
-            priors.append(CapturePose(timestamp_ms, position, rotation_quat_xyzw))
+    priors = [
+        CapturePose(frame.timestamp_ms, frame.translation, frame.rotation_quat_xyzw)
+        for frame in parse_frames_csv(frames_csv.read_bytes())
+    ]
     priors.sort(key=lambda pose: pose.timestamp_ms)
     return priors
 

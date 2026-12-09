@@ -37,19 +37,6 @@ class DeviceType(enum.Enum):
     ZED = "Zed"
 
 
-class LabelType(enum.Enum):
-    AUTOMATIC = "automatic"
-    TEXT = "text"
-    IMAGE = "image"
-
-
-class LinkType(enum.Enum):
-    NONE = "none"
-    ADDRESS = "address"
-    ANNOTATION = "annotation"
-    IMAGE_LIST = "image_list"
-
-
 class ReconstructionStatus(enum.Enum):
     QUEUED = "queued"
     WORKING = "working"
@@ -81,12 +68,9 @@ class Tenant(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
 
     capture_sessions: Mapped[list["CaptureSession"]] = relationship("CaptureSession", back_populates="tenant")
-    groups: Mapped[list["Group"]] = relationship("Group", back_populates="tenant")
-    layers: Mapped[list["Layer"]] = relationship("Layer", back_populates="tenant")
     localization_sessions: Mapped[list["LocalizationSession"]] = relationship(
         "LocalizationSession", back_populates="tenant"
     )
-    nodes: Mapped[list["Node"]] = relationship("Node", back_populates="tenant")
     reconstructions: Mapped[list["Reconstruction"]] = relationship("Reconstruction", back_populates="tenant")
     localization_evaluations: Mapped[list["LocalizationEvaluation"]] = relationship(
         "LocalizationEvaluation", back_populates="tenant"
@@ -165,46 +149,6 @@ class CaptureSession(Base):
     reconstructions: Mapped[list["Reconstruction"]] = relationship("Reconstruction", back_populates="capture_session")
 
 
-class Group(Base):
-    __tablename__ = "groups"
-    __table_args__ = (
-        ForeignKeyConstraint(["parent_id"], ["public.groups.id"], ondelete="RESTRICT", name="groups_parent_id_fkey"),
-        ForeignKeyConstraint(["tenant_id"], ["auth.tenants.id"], ondelete="RESTRICT", name="groups_tenant_id_fkey"),
-        PrimaryKeyConstraint("id", name="groups_pkey"),
-        {"schema": "public"},
-    )
-
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, server_default=text("current_tenant()"))
-    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
-    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
-    name: Mapped[str] = mapped_column(Text, nullable=False)
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
-    parent_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid)
-
-    parent: Mapped[Optional["Group"]] = relationship("Group", remote_side=[id], back_populates="parent_reverse")
-    parent_reverse: Mapped[list["Group"]] = relationship("Group", remote_side=[parent_id], back_populates="parent")
-    tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="groups")
-    nodes: Mapped[list["Node"]] = relationship("Node", back_populates="parent")
-
-
-class Layer(Base):
-    __tablename__ = "layers"
-    __table_args__ = (
-        ForeignKeyConstraint(["tenant_id"], ["auth.tenants.id"], ondelete="RESTRICT", name="layers_tenant_id_fkey"),
-        PrimaryKeyConstraint("id", name="layers_pkey"),
-        {"schema": "public"},
-    )
-
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, server_default=text("current_tenant()"))
-    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
-    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
-    name: Mapped[str] = mapped_column(Text, nullable=False)
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
-
-    tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="layers")
-    nodes: Mapped[list["Node"]] = relationship("Node", back_populates="layer")
-
-
 class LocalizationSession(Base):
     __tablename__ = "localization_sessions"
     __table_args__ = (
@@ -222,49 +166,6 @@ class LocalizationSession(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
 
     tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="localization_sessions")
-
-
-class Node(Base):
-    __tablename__ = "nodes"
-    __table_args__ = (
-        ForeignKeyConstraint(["layer_id"], ["public.layers.id"], ondelete="RESTRICT", name="nodes_layer_id_fkey"),
-        ForeignKeyConstraint(["parent_id"], ["public.groups.id"], ondelete="RESTRICT", name="nodes_parent_id_fkey"),
-        ForeignKeyConstraint(["tenant_id"], ["auth.tenants.id"], ondelete="RESTRICT", name="nodes_tenant_id_fkey"),
-        PrimaryKeyConstraint("id", name="nodes_pkey"),
-        Index("idx_nodes_position_gist"),
-        {"schema": "public"},
-    )
-
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, server_default=text("current_tenant()"))
-    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
-    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
-    active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
-    position_x: Mapped[float] = mapped_column(Double(53), nullable=False)
-    position_y: Mapped[float] = mapped_column(Double(53), nullable=False)
-    position_z: Mapped[float] = mapped_column(Double(53), nullable=False)
-    rotation_x: Mapped[float] = mapped_column(Double(53), nullable=False)
-    rotation_y: Mapped[float] = mapped_column(Double(53), nullable=False)
-    rotation_z: Mapped[float] = mapped_column(Double(53), nullable=False)
-    rotation_w: Mapped[float] = mapped_column(Double(53), nullable=False)
-    label_type: Mapped[LabelType] = mapped_column(
-        Enum(LabelType, name="label_type", values_callable=enum_values), nullable=False
-    )
-    link_type: Mapped[LinkType] = mapped_column(
-        Enum(LinkType, name="link_type", values_callable=enum_values), nullable=False
-    )
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
-    name: Mapped[Optional[str]] = mapped_column(Text)
-    label: Mapped[Optional[str]] = mapped_column(Text)
-    link: Mapped[Optional[str]] = mapped_column(Text)
-    label_scale: Mapped[Optional[float]] = mapped_column(Double(53))
-    label_width: Mapped[Optional[float]] = mapped_column(Double(53))
-    label_height: Mapped[Optional[float]] = mapped_column(Double(53))
-    parent_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid)
-    layer_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid)
-
-    layer: Mapped[Optional["Layer"]] = relationship("Layer", back_populates="nodes")
-    parent: Mapped[Optional["Group"]] = relationship("Group", back_populates="nodes")
-    tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="nodes")
 
 
 class Reconstruction(Base):

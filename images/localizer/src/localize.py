@@ -37,12 +37,6 @@ DEVICE = "cuda" if cuda.is_available() else "cpu"
 
 logger = logging.getLogger(__name__)
 
-
-# Seeded each call so localization_evaluations cache rows keyed on pipeline_version are
-# reproducible — fit_calibration treats (reconstruction_id, frame_timestamp, retrieval_top_k,
-# ransac_threshold, pipeline_version) as a deterministic cache key. cudnn-deterministic and
-# CUBLAS_WORKSPACE_CONFIG are deliberately not enabled: the 10–30% latency cost outweighs
-# the residual non-determinism, which is below the discrete inlier-set threshold the fit cares about.
 LOCALIZER_RANDOM_SEED = 0
 
 global_descriptor_extractor: Callable[[Tensor], TT[RetrievalDim]]
@@ -86,8 +80,6 @@ def localize_image_against_reconstruction(
     set_random_seed(LOCALIZER_RANDOM_SEED)
     manual_seed(LOCALIZER_RANDOM_SEED)
 
-    # Per-stage timing instrumentation. CUDA kernels are async, so each GPU-bound stage ends
-    # with cuda.synchronize() to attribute its true wall time rather than just kernel-launch.
     timings: dict[str, float] = {}
 
     def _gpu_sync() -> None:

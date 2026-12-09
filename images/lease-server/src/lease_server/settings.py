@@ -6,13 +6,18 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    postgres_host: str = Field()
-    database_name: str = Field()
-    database_orchestration_user: str = Field()
-    database_orchestration_user_password: str = Field()
+    postgres_host: str = Field(description="Hostname of the Postgres server.")
+    database_name: str = Field(description="Database name the lease-server connects to.")
+    database_orchestration_user: str = Field(description="Username the lease-server connects as.")
+    database_orchestration_user_password: str = Field(description="Password of the orchestration database user.")
 
-    lease_timeout_s: int = 1800
-    lease_heartbeat_cadence_s: int = 60
+    lease_timeout_s: int = Field(
+        default=1800,
+        description="Seconds a lease lives before the reaper reclaims it; must stay at least 3x LEASE_HEARTBEAT_CADENCE_S.",
+    )
+    lease_heartbeat_cadence_s: int = Field(
+        default=60, description="Seconds between the heartbeats a worker sends to hold its lease."
+    )
 
     @model_validator(mode="after")
     def check_lease_timeout_covers_heartbeats(self):

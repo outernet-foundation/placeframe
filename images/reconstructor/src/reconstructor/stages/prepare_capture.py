@@ -11,6 +11,7 @@ from numpy.typing import NDArray  # noqa: TID251
 from placeframe_core.axis_convention import AxisConvention, basis_change_opencv_from_unity
 from placeframe_core.camera_config import PinholeCameraConfig
 from placeframe_core.capture_session_manifest import CaptureSessionManifest, RigCameraConfig, RigConfig
+from placeframe_core.frames_csv import parse_frames_csv
 from placeframe_core.image_preprocess import canonicalize_intrinsics
 from placeframe_core.transform import Float3, Float4
 from pycolmap import Camera as ColmapCamera
@@ -164,16 +165,14 @@ def build_rig(
         )
     colmap_rig_config = ColmapRigConfig(cameras=rig_camera_configs)
 
-    # Parse each frames_csv data row and skip frames with held-out timestamps
+    # Build each frame's pose from the parsed rows and skip frames with held-out timestamps
     frame_poses: dict[str, FramePose] = {}
-    for frame in frames_csv.splitlines()[1:]:
-        frame_id, tx, ty, tz, qx, qy, qz, qw = frame.strip().split(",")
-        if held_out_frame_timestamps is not None and int(frame_id) in held_out_frame_timestamps:
+    for frame in parse_frames_csv(frames_csv):
+        if held_out_frame_timestamps is not None and frame.timestamp_ms in held_out_frame_timestamps:
             continue
 
-        # Convert the row's position and quaternion into translation and rotation_matrix
-        translation = array([float(tx), float(ty), float(tz)], dtype=float64)
-        rotation_matrix = Rotation.from_quat([float(qx), float(qy), float(qz), float(qw)]).as_matrix()
+        translation = frame.translation
+        rotation_matrix = Rotation.from_quat(frame.rotation_quat_xyzw).as_matrix()
 
         # Move translation and rotation_matrix into the OpenCV basis when the convention is Unity
         if axis_convention == AxisConvention.UNITY:
@@ -182,7 +181,7 @@ def build_rig(
 
         # Record the frame pose with its rig-local gravity in frame_poses
         gravity_in_rig_local = rotation_matrix[1, :].astype(float64, copy=True)
-        frame_poses[frame_id] = FramePose(
+        frame_poses[str(frame.timestamp_ms)] = FramePose(
             translation=translation,
             rotation=Rotation3d(matrix=rotation_matrix),
             gravity_in_rig_local=gravity_in_rig_local,

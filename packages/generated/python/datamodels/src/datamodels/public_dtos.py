@@ -9,15 +9,10 @@ from sqlalchemy import inspect as sa_inspect
 from .public_tables import (
     CaptureSession,
     DeviceType,
-    Group,
-    LabelType,
-    Layer,
-    LinkType,
     LocalizationEvaluation,
     LocalizationMap,
     LocalizationMapCameraPosition,
     LocalizationSession,
-    Node,
     Reconstruction,
     ReconstructionPhase,
     ReconstructionStatus,
@@ -28,63 +23,6 @@ from .public_tables import (
 
 class Model(BaseModel):
     pass
-
-
-class GroupCreate(BaseModel):
-    name: str = Field(..., title="Name")
-    id: UUID | None = Field(default=None, title="Id")
-    parent_id: UUID | None = Field(default=None, title="Parent Id")
-
-
-class GroupBatchCreate(BaseModel):
-    name: str = Field(..., title="Name")
-    id: UUID = Field(..., title="Id")
-    parent_id: UUID | None = Field(default=None, title="Parent Id")
-
-
-class GroupUpdate(BaseModel):
-    name: str | None = Field(default=None, title="Name")
-    parent_id: UUID | None = Field(default=None, title="Parent Id")
-
-
-class GroupBatchUpdate(BaseModel):
-    name: str | None = Field(default=None, title="Name")
-    id: UUID = Field(..., title="Id")
-    parent_id: UUID | None = Field(default=None, title="Parent Id")
-
-
-class GroupRead(BaseModel):
-    created_at: AwareDatetime = Field(..., title="Created At")
-    updated_at: AwareDatetime = Field(..., title="Updated At")
-    name: str = Field(..., title="Name")
-    id: UUID = Field(..., title="Id")
-    parent_id: UUID | None = Field(default=None, title="Parent Id")
-
-
-class LayerCreate(BaseModel):
-    name: str = Field(..., title="Name")
-    id: UUID | None = Field(default=None, title="Id")
-
-
-class LayerBatchCreate(BaseModel):
-    name: str = Field(..., title="Name")
-    id: UUID = Field(..., title="Id")
-
-
-class LayerUpdate(BaseModel):
-    name: str | None = Field(default=None, title="Name")
-
-
-class LayerBatchUpdate(BaseModel):
-    name: str | None = Field(default=None, title="Name")
-    id: UUID = Field(..., title="Id")
-
-
-class LayerRead(BaseModel):
-    created_at: AwareDatetime = Field(..., title="Created At")
-    updated_at: AwareDatetime = Field(..., title="Updated At")
-    name: str = Field(..., title="Name")
-    id: UUID = Field(..., title="Id")
 
 
 class LocalizationEvaluationCreate(BaseModel):
@@ -468,117 +406,6 @@ class CaptureSessionRead(BaseModel):
     id: UUID = Field(..., title="Id")
 
 
-class NodeCreate(BaseModel):
-    active: bool | None = Field(default=None, title="Active")
-    position_x: float = Field(..., title="Position X")
-    position_y: float = Field(..., title="Position Y")
-    position_z: float = Field(..., title="Position Z")
-    rotation_x: float = Field(..., title="Rotation X")
-    rotation_y: float = Field(..., title="Rotation Y")
-    rotation_z: float = Field(..., title="Rotation Z")
-    rotation_w: float = Field(..., title="Rotation W")
-    label_type: LabelType
-    link_type: LinkType
-    id: UUID | None = Field(default=None, title="Id")
-    name: str | None = Field(default=None, title="Name")
-    label: str | None = Field(default=None, title="Label")
-    link: str | None = Field(default=None, title="Link")
-    label_scale: float | None = Field(default=None, title="Label Scale")
-    label_width: float | None = Field(default=None, title="Label Width")
-    label_height: float | None = Field(default=None, title="Label Height")
-    parent_id: UUID | None = Field(default=None, title="Parent Id")
-    layer_id: UUID | None = Field(default=None, title="Layer Id")
-
-
-class NodeBatchCreate(BaseModel):
-    active: bool | None = Field(default=None, title="Active")
-    position_x: float = Field(..., title="Position X")
-    position_y: float = Field(..., title="Position Y")
-    position_z: float = Field(..., title="Position Z")
-    rotation_x: float = Field(..., title="Rotation X")
-    rotation_y: float = Field(..., title="Rotation Y")
-    rotation_z: float = Field(..., title="Rotation Z")
-    rotation_w: float = Field(..., title="Rotation W")
-    label_type: LabelType
-    link_type: LinkType
-    id: UUID = Field(..., title="Id")
-    name: str | None = Field(default=None, title="Name")
-    label: str | None = Field(default=None, title="Label")
-    link: str | None = Field(default=None, title="Link")
-    label_scale: float | None = Field(default=None, title="Label Scale")
-    label_width: float | None = Field(default=None, title="Label Width")
-    label_height: float | None = Field(default=None, title="Label Height")
-    parent_id: UUID | None = Field(default=None, title="Parent Id")
-    layer_id: UUID | None = Field(default=None, title="Layer Id")
-
-
-class NodeUpdate(BaseModel):
-    active: bool | None = Field(default=None, title="Active")
-    position_x: float | None = Field(default=None, title="Position X")
-    position_y: float | None = Field(default=None, title="Position Y")
-    position_z: float | None = Field(default=None, title="Position Z")
-    rotation_x: float | None = Field(default=None, title="Rotation X")
-    rotation_y: float | None = Field(default=None, title="Rotation Y")
-    rotation_z: float | None = Field(default=None, title="Rotation Z")
-    rotation_w: float | None = Field(default=None, title="Rotation W")
-    label_type: LabelType | None = None
-    link_type: LinkType | None = None
-    name: str | None = Field(default=None, title="Name")
-    label: str | None = Field(default=None, title="Label")
-    link: str | None = Field(default=None, title="Link")
-    label_scale: float | None = Field(default=None, title="Label Scale")
-    label_width: float | None = Field(default=None, title="Label Width")
-    label_height: float | None = Field(default=None, title="Label Height")
-    parent_id: UUID | None = Field(default=None, title="Parent Id")
-    layer_id: UUID | None = Field(default=None, title="Layer Id")
-
-
-class NodeBatchUpdate(BaseModel):
-    active: bool | None = Field(default=None, title="Active")
-    position_x: float | None = Field(default=None, title="Position X")
-    position_y: float | None = Field(default=None, title="Position Y")
-    position_z: float | None = Field(default=None, title="Position Z")
-    rotation_x: float | None = Field(default=None, title="Rotation X")
-    rotation_y: float | None = Field(default=None, title="Rotation Y")
-    rotation_z: float | None = Field(default=None, title="Rotation Z")
-    rotation_w: float | None = Field(default=None, title="Rotation W")
-    label_type: LabelType | None = None
-    link_type: LinkType | None = None
-    id: UUID = Field(..., title="Id")
-    name: str | None = Field(default=None, title="Name")
-    label: str | None = Field(default=None, title="Label")
-    link: str | None = Field(default=None, title="Link")
-    label_scale: float | None = Field(default=None, title="Label Scale")
-    label_width: float | None = Field(default=None, title="Label Width")
-    label_height: float | None = Field(default=None, title="Label Height")
-    parent_id: UUID | None = Field(default=None, title="Parent Id")
-    layer_id: UUID | None = Field(default=None, title="Layer Id")
-
-
-class NodeRead(BaseModel):
-    created_at: AwareDatetime = Field(..., title="Created At")
-    updated_at: AwareDatetime = Field(..., title="Updated At")
-    active: bool = Field(..., title="Active")
-    position_x: float = Field(..., title="Position X")
-    position_y: float = Field(..., title="Position Y")
-    position_z: float = Field(..., title="Position Z")
-    rotation_x: float = Field(..., title="Rotation X")
-    rotation_y: float = Field(..., title="Rotation Y")
-    rotation_z: float = Field(..., title="Rotation Z")
-    rotation_w: float = Field(..., title="Rotation W")
-    label_type: LabelType
-    link_type: LinkType
-    id: UUID = Field(..., title="Id")
-    name: str | None = Field(default=None, title="Name")
-    label: str | None = Field(default=None, title="Label")
-    link: str | None = Field(default=None, title="Link")
-    label_scale: float | None = Field(default=None, title="Label Scale")
-    label_width: float | None = Field(default=None, title="Label Width")
-    label_height: float | None = Field(default=None, title="Label Height")
-    parent_id: UUID | None = Field(default=None, title="Parent Id")
-    layer_id: UUID | None = Field(default=None, title="Layer Id")
-
-
 class ReconstructionRead(BaseModel):
     created_at: AwareDatetime = Field(..., title="Created At")
     updated_at: AwareDatetime = Field(..., title="Updated At")
@@ -628,74 +455,6 @@ def capture_session_apply_dto(instance: CaptureSession, update: CaptureSessionUp
 def capture_session_apply_batch_update_dto(
     instance: CaptureSession, update: CaptureSessionBatchUpdate
 ) -> CaptureSession:
-    for field, value in update.model_dump(exclude_unset=True, mode="json").items():
-        setattr(instance, field, value)
-    return instance
-
-
-def group_from_dto(create: GroupCreate) -> Group:
-    data = create.model_dump(exclude_unset=True, mode="json")
-    return Group(**data)
-
-
-def group_from_batch_create_dto(create: GroupBatchCreate) -> Group:
-    data = create.model_dump(exclude_unset=True, mode="json")
-    return Group(**data)
-
-
-def group_from_dto_overwrite(instance: Group, create: GroupCreate) -> Group:
-    for field, value in create.model_dump(exclude_unset=True, mode="json").items():
-        setattr(instance, field, value)
-    return instance
-
-
-def group_to_dto(instance: Group) -> GroupRead:
-    column_keys = tuple(attr.key for attr in sa_inspect(Group).mapper.column_attrs)
-    data = {k: getattr(instance, k) for k in column_keys}
-    return GroupRead.model_validate(data)
-
-
-def group_apply_dto(instance: Group, update: GroupUpdate) -> Group:
-    for field, value in update.model_dump(exclude_unset=True, mode="json").items():
-        setattr(instance, field, value)
-    return instance
-
-
-def group_apply_batch_update_dto(instance: Group, update: GroupBatchUpdate) -> Group:
-    for field, value in update.model_dump(exclude_unset=True, mode="json").items():
-        setattr(instance, field, value)
-    return instance
-
-
-def layer_from_dto(create: LayerCreate) -> Layer:
-    data = create.model_dump(exclude_unset=True, mode="json")
-    return Layer(**data)
-
-
-def layer_from_batch_create_dto(create: LayerBatchCreate) -> Layer:
-    data = create.model_dump(exclude_unset=True, mode="json")
-    return Layer(**data)
-
-
-def layer_from_dto_overwrite(instance: Layer, create: LayerCreate) -> Layer:
-    for field, value in create.model_dump(exclude_unset=True, mode="json").items():
-        setattr(instance, field, value)
-    return instance
-
-
-def layer_to_dto(instance: Layer) -> LayerRead:
-    column_keys = tuple(attr.key for attr in sa_inspect(Layer).mapper.column_attrs)
-    data = {k: getattr(instance, k) for k in column_keys}
-    return LayerRead.model_validate(data)
-
-
-def layer_apply_dto(instance: Layer, update: LayerUpdate) -> Layer:
-    for field, value in update.model_dump(exclude_unset=True, mode="json").items():
-        setattr(instance, field, value)
-    return instance
-
-
-def layer_apply_batch_update_dto(instance: Layer, update: LayerBatchUpdate) -> Layer:
     for field, value in update.model_dump(exclude_unset=True, mode="json").items():
         setattr(instance, field, value)
     return instance
@@ -858,40 +617,6 @@ def localization_session_apply_dto(
 def localization_session_apply_batch_update_dto(
     instance: LocalizationSession, update: LocalizationSessionBatchUpdate
 ) -> LocalizationSession:
-    for field, value in update.model_dump(exclude_unset=True, mode="json").items():
-        setattr(instance, field, value)
-    return instance
-
-
-def node_from_dto(create: NodeCreate) -> Node:
-    data = create.model_dump(exclude_unset=True, mode="json")
-    return Node(**data)
-
-
-def node_from_batch_create_dto(create: NodeBatchCreate) -> Node:
-    data = create.model_dump(exclude_unset=True, mode="json")
-    return Node(**data)
-
-
-def node_from_dto_overwrite(instance: Node, create: NodeCreate) -> Node:
-    for field, value in create.model_dump(exclude_unset=True, mode="json").items():
-        setattr(instance, field, value)
-    return instance
-
-
-def node_to_dto(instance: Node) -> NodeRead:
-    column_keys = tuple(attr.key for attr in sa_inspect(Node).mapper.column_attrs)
-    data = {k: getattr(instance, k) for k in column_keys}
-    return NodeRead.model_validate(data)
-
-
-def node_apply_dto(instance: Node, update: NodeUpdate) -> Node:
-    for field, value in update.model_dump(exclude_unset=True, mode="json").items():
-        setattr(instance, field, value)
-    return instance
-
-
-def node_apply_batch_update_dto(instance: Node, update: NodeBatchUpdate) -> Node:
     for field, value in update.model_dump(exclude_unset=True, mode="json").items():
         setattr(instance, field, value)
     return instance

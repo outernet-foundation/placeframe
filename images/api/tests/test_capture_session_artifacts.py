@@ -22,7 +22,7 @@ MINIMAL_JPEG = bytes.fromhex(
 
 def _build_capture_tar(timestamps_ms: list[int], image_bytes: bytes) -> bytes:
     manifest = {"axis_convention": "OPENCV", "rigs": []}
-    frames_csv = "timestamp,tx,ty,tz,qx,qy,qz,qw\n"
+    frames_csv = "timestamp_ms,tx,ty,tz,qx,qy,qz,qw\n"
     for i, ts in enumerate(timestamps_ms):
         frames_csv += f"{ts},{i * 0.1},{0.0},{0.0},0,0,0,1\n"
 
@@ -62,7 +62,7 @@ def capture_with_tar(api_client: httpx.Client) -> tuple[str, list[int], bytes, b
     capture.raise_for_status()
     capture_id = capture.json()["id"]
 
-    expected_csv = "timestamp,tx,ty,tz,qx,qy,qz,qw\n" + "".join(
+    expected_csv = "timestamp_ms,tx,ty,tz,qx,qy,qz,qw\n" + "".join(
         f"{ts},{i * 0.1},{0.0},{0.0},0,0,0,1\n" for i, ts in enumerate(timestamps_ms)
     )
     return capture_id, timestamps_ms, expected_csv.encode("utf-8"), MINIMAL_JPEG

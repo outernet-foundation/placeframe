@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 from asyncio import run, sleep
-from csv import DictReader
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from io import StringIO
 from pathlib import Path
 from typing import Annotated, Any, cast
 from uuid import UUID
@@ -18,6 +16,7 @@ from placeframe_core.calibration import (
     ToleranceModel,
 )
 from placeframe_core.capture_session_manifest import CaptureSessionManifest
+from placeframe_core.frames_csv import parse_frames_csv
 from placeframe_core.localization_metrics import RANSAC_THRESHOLD_DEFAULT, RETRIEVAL_TOP_K_DEFAULT
 from numpy import asarray, degrees, diag, float64, inf, unique
 from numpy.linalg import LinAlgError, norm
@@ -68,11 +67,6 @@ LOOSE_R_DEG = 5.0
 _SIGMA_MEAS_INITIAL = (1.0, 1.0e-4, 1.0e-4)
 _SIGMA_MEAS_BOUNDS = ((1.0e-6, 1.0e6), (0.0, 1.0e3), (0.0, 1.0e3))
 
-# Hand-set gate thresholds written into the artifact. The starter's tight model is degenerate
-# (no positive class to fit on), so tight_min=0.0 no-ops the tight gate; loose_min=0.25 sits
-# in the empirical gap between the starter fit's loose=0 and loose=0.5 clusters. The corpus
-# run is expected to derive both from the success-cluster distribution; that wiring is a
-# deferred Phase 3 follow-up.
 STARTER_LOOSE_MIN = 0.25
 STARTER_TIGHT_MIN = 0.0
 
@@ -171,7 +165,7 @@ async def _run(
             resolved: list[UUID] = []
             for capture_id in capture_ids:
                 frames_csv_bytes = await api.get_capture_session_frames_csv(id=capture_id)
-                held_out_timestamps = selector(frames_csv_bytes.decode("utf-8"), selector_options)
+                held_out_timestamps = selector(frames_csv_bytes, selector_options)
                 requested = ReconstructionOptions(held_out_frame_timestamps=held_out_timestamps)
                 reconstruction_id = await match_or_create_reconstruction(api, capture_id, requested)
                 resolved.append(reconstruction_id)
@@ -218,17 +212,6 @@ async def _run(
 async def match_or_create_reconstruction(
     api: DefaultApi, capture_id: UUID, requested_options: ReconstructionOptions
 ) -> UUID:
-    # Match on the FULL ReconstructionOptions blob so calibrations are fit against one
-    # pipeline configuration only — mixing reconstructions built with different options
-    # into one corpus contaminates the fit. Pydantic equality compares every field
-    # including held_out_frame_timestamps, so a row built with a different held-out set
-    # is correctly treated as a different reconstruction.
-    #
-    # Ideas for later:
-    #   - Options-hash column on reconstructions to avoid the per-candidate manifest fetch.
-    #   - Opt-in --match-options-on=held_out_only flag for development workflows where
-    #     the operator knows other options are immaterial (e.g. iterating on selector
-    #     logic against a fixed parameter set).
     candidate_ids = await api.get_capture_session_reconstructions(id=capture_id)
     for candidate_id in candidate_ids:
         reconstruction = await api.get_reconstruction(id=candidate_id)
@@ -289,14 +272,10 @@ async def _populate_evaluations(api: DefaultApi, reconstruction_id: UUID, pipeli
     axis_convention = AxisConvention(capture_manifest.axis_convention.value)
 
     frames_csv_bytes = await api.get_capture_session_frames_csv(id=capture_id)
-    truth_by_timestamp: dict[int, _TruthPose] = {}
-    for row in DictReader(StringIO(frames_csv_bytes.decode("utf-8"))):
-        truth_by_timestamp[int(row["timestamp_ms"])] = _TruthPose(
-            translation=asarray([float(row["tx"]), float(row["ty"]), float(row["tz"])], dtype=float64),
-            rotation_quat_xyzw=asarray(
-                [float(row["qx"]), float(row["qy"]), float(row["qz"]), float(row["qw"])], dtype=float64
-            ),
-        )
+    truth_by_timestamp: dict[int, _TruthPose] = {
+        frame.timestamp_ms: _TruthPose(translation=frame.translation, rotation_quat_xyzw=frame.rotation_quat_xyzw)
+        for frame in parse_frames_csv(frames_csv_bytes)
+    }
 
     try:
         map_id = await api.get_reconstruction_localization_map(id=reconstruction_id)
