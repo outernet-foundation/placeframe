@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 
 from botocore.exceptions import ClientError, EndpointConnectionError
-from pydantic import AnyHttpUrl
+from pydantic import AnyHttpUrl, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .boto_client import BucketClient, create_s3_client
@@ -15,10 +15,12 @@ ENDPOINT_RETRY_INTERVAL_SECONDS = 2.0
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env")
 
-    s3_endpoint_url: AnyHttpUrl
-    s3_access_key: str
-    s3_secret_key: str
-    s3_buckets: str
+    s3_endpoint_url: AnyHttpUrl = Field(
+        description="S3 endpoint URL the initializer waits for and creates buckets against."
+    )
+    s3_access_key: str = Field(description="S3 access key for the endpoint.")
+    s3_secret_key: str = Field(description="S3 secret key for the endpoint.")
+    s3_buckets: str = Field(description="Space-separated bucket names the initializer verifies or creates.")
 
 
 def main() -> None:

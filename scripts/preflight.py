@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 import time
 
 from bashrun.bash import bash, bash_check, bash_output
@@ -8,6 +9,22 @@ from bashrun.bash import bash, bash_check, bash_output
 
 def main() -> None:
     bash("uv run --locked preflight-python")
+
+    # Run the docs gates after preflight-python because its sync installs the mkdocs toolchain
+    print("Docs")
+    # Silence the Material end-of-life banner the theme prints on every build
+    os.environ.update(NO_MKDOCS_2_WARNING="1")
+    # Build into a throwaway site directory because the repo does not ignore site/
+    with tempfile.TemporaryDirectory() as site_directory:
+        bash(f"uv run mkdocs build --strict --site-dir {site_directory}")
+    # Refuse a modified page before regeneration because regeneration overwrites hand edits
+    page_modifications = bash_output("git status --porcelain -- docs/Deployment/configuration.md")
+    if page_modifications.strip():
+        raise SystemExit(
+            "docs/Deployment/configuration.md is a generated page and is modified. Restore it or"
+            " commit the regeneration under 'Run generate-docs'."
+        )
+    _check_generated("configuration page", "uv run generate-docs", "docs/Deployment/configuration.md")
 
     print("Database setup")
     os.environ.update(
