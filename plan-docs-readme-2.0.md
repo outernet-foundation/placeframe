@@ -48,7 +48,9 @@ Part A commits are staging-repo scaffolding only. The real commit series is cons
 | A5b — Migration, router, Concepts index | done | 2026-12-08 | c45979ec1d0990c2e4e1ca16c181a1f9757ae039 |
 | A6 — README draft | done | 2026-12-08 | 7b1ba43d736d552541e501e9eebdbef545ed0d64 |
 | B1 — Landing: move-in | done | 2026-12-08 | d31647a4e97a16b5530a0e074a91e9f92a959f79 |
-| B2 — Landing: config generation and gates | pending | | |
+| B2a — Config annotations and pins | pending | | |
+| B2b — The generate-docs verb | pending | | |
+| B2c — Gates, workflow lint, landing shape | pending | | |
 | B3 — Landing: reconciliation, AGENTS.md, handoff | pending | | |
 
 No coherence brackets: Part A keeps the strict build green by landing the stub tree first (A1) and filling pages in place; Part B lands full content before any gate exists to fail on it, then wires the gates (B2).
@@ -243,27 +245,60 @@ No coherence brackets: Part A keeps the strict build green by landing the stub t
 
 ---
 
-## Phase B2 — Landing: config generation and gates
+## Phase B2a — Config annotations and pins
 
-**Goal:** The toolchain is pinned in the repo, `generate-docs` is deterministic, the gates are wired and negative-tested, and the workflow validates.
+**Goal:** The toolchain is pinned, the values sample is annotated, and every settings field carries a description.
 
-**ADR citations:** §5 (config reference generation), §2.
+**ADR citations:** §5, §2.
 
 **Steps:**
 
-1. Add to `scripts/pyproject.toml` dev group, pinned exactly to the pins recorded in the A1 yield: `mkdocs`, `mkdocs-material`, `markdown-callouts`. These are never imported by `src/` code; document the deptry exception in that `pyproject.toml` per the repo's existing per-rule exception convention.
-2. Run `uv sync --all-packages`, then `uv run lock-python` (lock files must reflect the new dev dependency).
-3. Annotate `boatyard.values.sample.yml`: add one `# @docs: <required|optional> | <type> | <default or -> | <description>` line above each key, at every nesting depth, keeping existing freeform comments. `bundles` and other structural keys carry the annotation only when they steer configuration; a key intentionally outside the docs surface carries `# @docs: ignore`.
+1. Add to `scripts/pyproject.toml` dev group, pinned exactly to the pins recorded in the A1 yield: `mkdocs==1.6.1`, `mkdocs-material==9.8.2`, `markdown-callouts==0.4.0`. These are never imported by `src/` code; document the deptry exception in that `pyproject.toml` per the repo's existing per-rule exception convention.
+2. Run `uv sync --all-packages` from the repo root, then `uv run lock-python` (lock files must reflect the new dev dependency).
+3. Annotate `boatyard.values.sample.yml`: add one `# @docs: <required|optional> | <type> | <default or -> | <description>` line above each key, at every nesting depth, keeping existing freeform comments. `bundles` and other structural keys carry the annotation only when they steer configuration; a key intentionally outside the docs surface carries `# @docs: ignore`. The `values:` container itself is structural and carries no annotation.
 4. Add `Field(description="...")` with literal strings to every field of every pydantic-settings class under `images/*/src`. Find the classes by searching for `BaseSettings` subclasses; at minimum this covers `images/api/src/settings.py` and `images/gpu-orchestrator/src/gpu_orchestrator/settings.py`. Description changes are pure metadata: no behavior, no defaults, no validation changes.
-5. Implement the verb `generate-docs` in `scripts/src/scripts/` (typer app, `:app` entry point, wired into `pyproject.toml` following the existing script-alias pattern). It: (a) source-parses each settings module and extracts `Field(...)` literal keyword arguments — description, default, validation alias — refusing any field whose description is missing or non-literal; (b) line-parses the values sample for `# @docs:` annotations, tracking YAML indentation to build dotted key paths, with no YAML library dependency; (c) discovers every `${VAR}` interpolation in `deploy/score/*.yaml` and derives the values-key to env-var mapping from the score config files; (d) fails on any referenced var without an annotation and any annotated key without a reference or ignore marker; (e) emits `docs/configuration.md` in two sections — deployment values, per-service environment — as `Env var | Type | Default | Required | Description` tables grouped by concern, with a generated-page banner. The page is a committed artifact: never hand-edit it.
-6. Run `uv run generate-docs`; commit the output.
-7. Extend `scripts/preflight.py`: a docs check that runs `uv run mkdocs build --strict` into a temporary site directory, and a staleness check that regenerates `docs/configuration.md` and fails on any diff. Follow the file's existing in-process check patterns; shell out through the bashrun helpers.
-8. Negative self-tests, then restore: remove one `# @docs:` line, confirm the verb fails naming the orphaned `${VAR}`; confirm the staleness gate fails when the committed page is edited by hand; restore both and re-run.
-9. Validate the landed workflow through the repo's workflow-lint path (actionlint via the existing toolchain if the repo provides it; otherwise the toolkit's `lint-workflows` equivalent locally).
 
-**Verification:** `uv run --locked scripts/preflight.py` fully green including the new gates; `uv run ruff check .` and `uv run basedpyright` green on the new module; the workflow lints; the emitted page contains every `${VAR}` referenced in `deploy/score/`; both negative tests fail as specified.
+**Verification:** `uv run --locked scripts/preflight.py` green (no new gates exist yet); `uv run ruff check .`, `uv run ruff format --check .`, and `uv run basedpyright` green; deptry clean on `scripts/src`; lock checks green; every `BaseSettings` field carries a literal description (report the count).
 
-**Commits:** code: `Add config annotations, the generate-docs verb, and the docs gates` — toolchain pins in the scripts dev group plus lock files, values-sample annotations, Field descriptions, the verb, preflight wiring, all in ONE commit; codegen: `Run generate-docs` — the generated page, exactly this message, nothing else in the commit.
+**Commits:** code: `Annotate the deployment values and service settings` — pins + deptry exception, lock files, sample annotations, Field descriptions. Transient: B2c squashes it into the single config-generation commit.
+
+---
+
+## Phase B2b — The generate-docs verb
+
+**Goal:** The verb exists, runs deterministically, and the generated page is committed.
+
+**ADR citations:** §5.
+
+**Steps:**
+
+1. Implement the verb `generate-docs` in `scripts/src/scripts/` (typer app, `:app` entry point, wired into `pyproject.toml` following the existing script-alias pattern). It: (a) source-parses each settings module and extracts `Field(...)` literal keyword arguments — description, default, validation alias — refusing any field whose description is missing or non-literal; (b) line-parses the values sample for `# @docs:` annotations, tracking YAML indentation to build dotted key paths, with no YAML library dependency; (c) discovers every `${VAR}` interpolation in `deploy/score/*.yaml` and derives the values-key to env-var mapping from the score config files; (d) fails on any referenced var without an annotation and any annotated key without a reference or ignore marker; (e) emits the page in two sections — deployment values, per-service environment — as `Env var | Type | Default | Required | Description` tables grouped by concern, with a generated-page banner. The page is a committed artifact: never hand-edit it.
+2. Output path: `docs/Deployment/configuration.md` (the ADR §4 tree and the stub live there; the ADR §5 prose's `docs/configuration.md` is an erratum — do not create that path).
+3. Gate semantics for boatyard-minted slots: `PUBLIC_URL` and `*_SHA` are minted by boatyard at `up` and refused as hand-set keys, so the literal both-ways gate cannot hold for them. The verb classifies them and renders a "Minted values" group; the both-ways membership gate runs on the values surface only, with top-level annotated keys exempt from the "must be referenced" direction.
+4. Run `uv run generate-docs`; commit the output.
+
+**Verification:** the verb runs clean and is deterministic (two consecutive runs produce byte-identical output); the page contains every `${VAR}` referenced in `deploy/score/` (mechanical check); the strict mkdocs build stays green (the page is in the nav); `uv run ruff check .`, `uv run ruff format --check .`, and `uv run basedpyright` green on the new module.
+
+**Commits:** code: `Add the generate-docs verb` (transient: B2c squashes it); codegen: `Run generate-docs` — the generated page, exactly this message, nothing else in the commit.
+
+---
+
+## Phase B2c — Gates, workflow lint, landing shape
+
+**Goal:** The gates are wired and negative-tested, the workflow validates, and the branch carries the operator's merge shape.
+
+**ADR citations:** §5, §2.
+
+**Steps:**
+
+1. Extend `scripts/preflight.py`: a docs check that runs the strict mkdocs build into a temporary site directory, and a staleness check that regenerates `docs/Deployment/configuration.md` and fails on any diff. Follow the file's existing in-process check patterns; shell out through the bashrun helpers.
+2. Negative self-tests, then restore: remove one `# @docs:` line, confirm the verb fails naming the orphaned `${VAR}`; confirm the staleness gate fails when the committed page is edited by hand; restore both and re-run everything green.
+3. Validate the landed workflow through the repo's workflow-lint path (actionlint via the existing toolchain if the repo provides it; otherwise the toolkit's `lint-workflows` equivalent locally). Known finding: the workflow's checkout steps lack `persist-credentials: false` (zizmor `artipacked`); fix by adding it to both checkout steps and fold the fix into the machinery commit via a scripted `--fixup` + `--autosquash` rebase — sanctioned by the Conventions merge-shape ruling, keeps the permanent-commit count at four.
+4. Land the merge shape: squash the B2a and B2b code commits plus this sub-phase's gate commit into ONE commit `Add config annotations, the generate-docs verb, and the docs gates`, with the `Run generate-docs` codegen commit rebased on top. Scripted rebase only (fixed todo list, no interactive editor); unpushed pointer moves.
+
+**Verification:** negative tests fail as specified then restored green; `uv run --locked scripts/preflight.py` fully green including the new gates; the workflow lints; `git log` shows exactly the operator's permanent commits plus the transient ADR/plan and plan-flip commits; `git status` clean; nothing pushed.
+
+**Commits:** code: `Add the docs preflight gates` (transient, squashed in step 4); the squash rebase itself; plan status flip as prose.
 
 ---
 
@@ -275,7 +310,7 @@ No coherence brackets: Part A keeps the strict build green by landing the stub t
 
 **Steps:**
 
-1. Add a short docs-tier section to the root `AGENTS.md`, at the pruned register (facts an agent needs): `docs/` is user-facing product documentation organized by reader job; single-home-per-fact across README, docs, and AGENTS.md; `docs/configuration.md` is generated (`uv run generate-docs`, staleness-gated, canonical commit message `Run generate-docs`); the site is a generated artifact deployed by `.github/workflows/docs.yml`; content changes go through normal PR review. Interim repo-scoped rule pending the AGENTS-SHARED amendment.
+1. Add a short docs-tier section to the root `AGENTS.md`, at the pruned register (facts an agent needs): `docs/` is user-facing product documentation organized by reader job; single-home-per-fact across README, docs, and AGENTS.md; `docs/Deployment/configuration.md` is generated (`uv run generate-docs`, staleness-gated, canonical commit message `Run generate-docs`); the site is a generated artifact deployed by `.github/workflows/docs.yml`; content changes go through normal PR review. Interim repo-scoped rule pending the AGENTS-SHARED amendment.
 2. Reconciliation (ADR §10): diff the *final* pruned AGENTS.md files against the landed docs pages. Every operator-audience fact surviving in AGENTS.md that now has a docs home: move it to docs and trim AGENTS.md, or record it as a deliberate both-tiers exception for the operator. Every prune-deleted fact with no docs home: rescue it or record it as consciously dropped. Record the full ledger in the yield.
 3. Freshness check: re-verify every docs page's repo-facing claims — file paths, command names, container names, env vars, service names — against the current repo. Part A drafted against a pre-landing repo; fix what moved.
 4. Execute the README quick start against the sandbox's pre-configured `boatyard.values.yaml`: `uv run boatyard up --quiet-pull` (ten-minute Bash timeout per root `AGENTS.md`), confirm the OpenAPI UI answers at the public URL, `uv run boatyard down`. Record any failure in the yield with its resolution.
@@ -301,7 +336,7 @@ No coherence brackets: Part A keeps the strict build green by landing the stub t
 
 ## Conventions
 
-- Merge shape (operator ruling 2026-12-08, post-B1): the branch carries exactly four permanent commits — all authored markdown (docs tree + README) in one commit, the mkdocs machinery (mkdocs.yml, stylesheet, deploy workflow) in one commit, the config-generation code in one commit, and the generated configuration page alone under `Run generate-docs`. The five per-section commits B1 landed were squashed into the single markdown commit by a verified rebase. Transient commits (ADR/plan, plan-status flips) stay separate and are expunged from branch history before the merge lands.
+- Merge shape (operator ruling 2026-12-08, post-B1): the branch carries exactly four permanent commits — all authored markdown (docs tree + README) in one commit, the mkdocs machinery (mkdocs.yml, stylesheet, deploy workflow) in one commit, the config-generation code in one commit, and the generated configuration page alone under `Run generate-docs`. The five per-section commits B1 landed were squashed into the single markdown commit by a verified rebase; B2c squashes the B2a/B2b/B2c code commits into the single config-generation commit the same way. Transient commits (ADR/plan, plan-status flips) stay separate and are expunged from branch history before the merge lands.
 
 - Part A commits land in the staging repo only — scaffolding, never pushed, discarded at landing. The real commit series is constructed in Part B.
 - Never push. The final yield hands the branch and SHA to the operator.
