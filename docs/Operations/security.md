@@ -19,11 +19,11 @@ Identity rows are created lazily. The first request that arrives with a new `sub
 
 The cleartext combination is refused rather than warned about: setting the issuer while `PUBLIC_URL` is cleartext `http` fails at API boot, whatever the network. The [deployment shapes page](../Deployment/deployment-shapes.md) covers the refusal, the three supported combinations, and why the air-gap shape is anonymous by design.
 
-With the auth bundle mounted, Keycloak's realm administration answers at `<your-public-url>/auth/` behind the bootstrap admin credentials, whose password is your `KEYCLOAK_ADMIN_PASSWORD`. The realm is rebuilt from the committed realm export at every boot and starts with no users. Mint them with `SEED_TEST_USERS` or through the admin console. Token and session lifespans ride the `KEYCLOAK_*` values keys.
+With the auth bundle mounted, Keycloak's realm administration answers at `<your-public-url>/auth/` behind the bootstrap admin credentials, whose password is your `KEYCLOAK_ADMIN_PASSWORD`.
 
 ## Anonymous mode boundaries
 
-When the issuer is unset, the API ignores client identity entirely. Every request authenticates as one shared anonymous user, a fixed sentinel UUID, scoped to one shared tenant. All anonymous clients read and write the same data. A map captured on one device is visible to any other. An identification header a client volunteers, Unity sends `X-Anonymous-Identity`, is ignored. The [deployment shapes page](../Deployment/deployment-shapes.md) covers when that trade is acceptable.
+When the issuer is unset, the API ignores client identity entirely. Every request authenticates as one shared anonymous user, a fixed sentinel UUID, scoped to one shared tenant. All anonymous clients read and write the same data. A map captured on one device is visible to any other. The [deployment shapes page](../Deployment/deployment-shapes.md) covers when that trade is acceptable.
 
 The boundary of the mode: anonymous disables the API's application auth only. The adjacent services keep their own logins in every mode, Grafana through the identity provider or its anonymous access, and the object-store admin console through its own password. And the edge never authenticates anything itself. Whatever protection a route has lives in the service behind it.
 
@@ -60,7 +60,6 @@ Every path that answers without credentials, so the exposure is a decision rathe
 - On the API: `/server-info`, `/health`, the OpenAPI schema console at `/schema`, and the root redirect to it. `/server-info` reports the auth shape and the public OIDC parameters, never the internal JWKS endpoint, so it is safe to call before any login.
 - The edge's `/loki` prefix. Loki runs with authentication disabled and the edge routes the whole Loki HTTP API, so anyone who can reach the public URL can read and push the deployment's logs. The phone relies on this path to ship its own and the ZED box's logs. The [monitoring page](monitoring.md) covers the route and its query forms.
 - Grafana in a deployment without the auth bundle: anonymous admin access, because the evaluation shape runs over plain HTTP. The [monitoring page](monitoring.md) covers Grafana access in both shapes.
-- The ngrok inspector in tunnel shapes: the host port 4040 is published but connects to nothing, because the agent binds the inspector to the container's own loopback. Read it with `docker exec` into the tunnel container, as the [getting started page](../Deployment/getting-started.md) shows.
 
 Of these, only the `/loki` family and the anonymous-shape Grafana expose data. Size that exposure against who can reach your public URL before choosing the anonymous tunneled shape.
 

@@ -114,20 +114,6 @@ public class PlaceframeLocalize : MonoBehaviour
 
 The handler must have its `InnerHandler` set before it reaches the facade, or the first request throws. On a backend with logins enabled, replace the anonymous handler with a `TokenServerHttpHandler` after its `Login` call, as [client authentication](client-auth.md) shows.
 
-### Reading the session state
-
-| Member | What it reports |
-|---|---|
-| `Localizing` | Whether a stream is running |
-| `EcefToUnityWorldTransform` / `UnityWorldToEcefTransform` | The published alignment, as a `double4x4` |
-| `CurrentUncertainty` | The filter's current pose covariance, summarized |
-| `MostRecentMetrics` / `LastReceivedMetrics` | Per-localization metrics, after filtering and as received |
-| `IsLocalizationLost` | The stream is running but measurements stopped being accepted |
-| `FilterHealth.Snapshot()` | A struct with the rejection count, seconds since the last accept, the last rejection reason, and the localizer's retry hint when it is unavailable |
-| `Api` | The underlying generated client, for calls the facade does not cover |
-
-Two events fire during a session. `OnEcefToUnityWorldTransformUpdated` fires whenever the published transform changes, by snap or by slew tick, and `OnMetricsReceived` fires per accepted measurement. Subscribe after `Initialize`, since the events are on the static facade.
-
 ## Anchor content with GeoPose
 
 The published transform maps ECEF, the Earth-centered coordinate frame the backend speaks, onto your Unity world. Unity is Y-up and left-handed, ECEF is Z-up and right-handed, and the package performs the basis change, so you never hand-translate between them.
@@ -162,15 +148,9 @@ The `WGS84` utility converts between cartographic coordinates and the ECEF posit
 
 For a custom platform, implement the `ICameraProvider` interface: `CameraConfig()` emits the camera's pinhole configuration once known, and `Frames(intervalSeconds)` emits `CameraFrame` values carrying JPEG bytes plus the camera's Unity-world pose. One contract is load-bearing: the EXIF orientation the provider reports must match the rotation of the JPEG bytes it emits, because the backend canonicalizes each query image by that reported value. `NoOpCameraProvider` emits nothing, for editor scenes and tests.
 
-## Limits
-
-The facade is static and single-session by design: one map set, one filter, one camera per process. A second `Initialize` call throws rather than rebuilding, and re-login mid-process works because the auth handler refreshes tokens in place, not because the session restarts.
-
-The API client underneath is generated code. Its names follow the backend's OpenAPI schema, the repo regenerates it whenever routes change, and a regeneration ships as a new package version. Pin your package versions so the client you compile against matches the server you deploy, and re-pin when you upgrade the server.
-
 ## See also
 
 - [Client authentication](client-auth.md): building the handler this page's `Initialize` call takes.
-- [The C# client](csharp-client.md): the same generated API client outside Unity, with the NuGet install.
+- [Typed clients](typed-clients.md): the same generated API client outside Unity, with the NuGet install.
 - [Placeframe Capture Tool](https://github.com/outernet-foundation/placeframe-capture-tool): the reference Android Mobile application, including capture and map creation.
 - [Concepts: reconstruction](../Concepts/reconstruction.md): where the maps you localize against come from.

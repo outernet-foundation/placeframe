@@ -40,9 +40,6 @@ The role model: `placeframe_owner` owns every table, and the three services conn
 
 The `database-migrator` container applies the schema directory on every `uv run boatyard up`, so a schema upgrade is part of a normal restart.
 
-> [!NOTE]
-> Two schema-evolution hazards come from the migration tooling. A schema change that removes an enum value cannot migrate at all: Postgres cannot drop an enum value, so the change requires rebuilding the database from the schema directory. Grant changes against an existing database abort at the `AUTHZ_UPDATE` gate until you run `uv run migrate --allow-hazard AUTHZ_UPDATE`.
-
 ## What deletion removes
 
 Deletion is refused upward and performed downward. The API checks references before it deletes anything, so you delete a capture's lineage from the bottom up:
@@ -66,21 +63,6 @@ Three artifacts, no more:
 
     ```bash
     docker exec placeframe-core-cuda-pf-postgres-1 pg_dump -U placeframe_owner -d placeframe > placeframe.sql
-    ```
-
-    Output from a real run, the schema section:
-
-    ```text
-    CREATE TABLE auth.memberships (
-    CREATE TABLE auth.tenants (
-    CREATE TABLE auth.users (
-    CREATE TABLE public.capture_sessions (
-    CREATE TABLE public.localization_evaluations (
-    CREATE TABLE public.localization_map_camera_positions (
-    CREATE TABLE public.localization_maps (
-    CREATE TABLE public.localization_sessions (
-    CREATE TABLE public.reconstructions (
-    CREATE EXTENSION IF NOT EXISTS postgis WITH SCHEMA public;
     ```
 
     The dump includes the `postgis` and `uuid-ossp` extensions because the schema uses spatial indexes and UUID generation. Restore into a Postgres that carries both. The stack's own `placeframe/postgres` image ships them.

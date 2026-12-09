@@ -16,11 +16,7 @@ An anonymous deployment answers:
 {"auth_mode":"disabled","issuer_url":null,"auth_url":null,"token_url":null,"audience":null}
 ```
 
-A deployment with the auth bundle answers with the public OIDC parameters:
-
-```json
-{"auth_mode":"keycloak","issuer_url":"https://<your-server>/auth/realms/placeframe-dev","auth_url":"https://<your-server>/auth/realms/placeframe-dev/protocol/openid-connect/auth","token_url":"https://<your-server>/auth/realms/placeframe-dev/protocol/openid-connect/token","audience":"placeframe-api"}
-```
+A deployment with the auth bundle answers with the public OIDC parameters. [Getting started](../Deployment/getting-started.md#turn-on-logins) walks through turning logins on.
 
 The response fields:
 
@@ -65,7 +61,7 @@ Failed logins answer the same endpoint with `error` and `error_description` fiel
 
 When the access token expires, post `grant_type=refresh_token` with `client_id` and the current `refresh_token` to the same endpoint. Keycloak rotates the refresh token on every refresh, so replace the whole stored response, not just the access token. When the refresh token itself is expired or refused, fall back to a full login again.
 
-The Unity auth package automates this entire flow in `TokenServerHttpHandler`. It performs the login, injects the bearer header on every request, refreshes inside `SendAsync` with a 60-second clock skew so tokens are replaced early rather than late, and falls back to a full re-login when a refresh fails. Its `Login(authTokenUrl, clientId, username, password)` method takes the `token_url` and `audience` reported by `/server-info`, and the handler keeps the credentials in memory for the process lifetime to make that re-login fallback possible.
+The Unity auth package automates this entire flow in `TokenServerHttpHandler`. It performs the login, injects the bearer header on every request, refreshes inside `SendAsync`, and falls back to a full re-login when a refresh fails. Its `Login(authTokenUrl, clientId, username, password)` method takes the `token_url` and `audience` reported by `/server-info`.
 
 Two facts worth knowing before you ship this flow. Resource Owner Password Credentials is deprecated in OAuth 2.1, and Placeframe ships it anyway: XR users typing credentials into a Unity-rendered form is the lowest-friction path, and a browser-redirect code flow is awkward on headsets. A browser-based client can instead run an authorization-code flow against the reported `auth_url`, which is exactly what the API console at the server's public URL does.
 
@@ -73,19 +69,13 @@ Two facts worth knowing before you ship this flow. Resource Owner Password Crede
 
 When `/server-info` reports `"disabled"`, the server accepts API requests with no token and no credentials. There is nothing to configure client-side.
 
-One consequence shapes whether you deploy this way at all: every request is authenticated as one shared anonymous user scoped to one shared tenant, so all anonymous clients read and write the same data. A map captured on one device is visible to another. See [deployment shapes](../Deployment/deployment-shapes.md) for when that is acceptable and what the alternatives cost.
+See [deployment shapes](../Deployment/deployment-shapes.md) for the shared anonymous identity behind this mode, when it is acceptable, and what the alternatives cost.
 
 The Unity auth package provides `AnonymousIdentityHttpHandler`, which sends an `X-Anonymous-Identity` header carrying the device's unique identifier. The server discards the header, so it changes nothing on the wire. The handler exists to give Unity code one uniform authorized-handler shape in both modes.
 
 ## Attaching tokens in the typed clients
 
-The generated Python, TypeScript, and C# clients do not run the token flow themselves. Obtain the token as shown above, then attach it where each client sends requests:
-
-- Python: pass the header pair to the `ApiClient` constructor, `ApiClient(configuration, header_name="Authorization", header_value=f"Bearer {access_token}")`, or call `set_default_header` later. See the [Python client](python-client.md).
-- TypeScript: set it once in the configuration, `new Configuration({ basePath, headers: { Authorization: "Bearer " + access_token } })`. See the [TypeScript client](typescript-client.md).
-- C#: construct the `DefaultApi` with your own `HttpClient` and set `DefaultRequestHeaders.Authorization`, or add the header to `Configuration.DefaultHeaders`. See the [C# client](csharp-client.md).
-
-In Unity you rarely touch the header at all: hand the auth package's handler to `VisualPositioningSystem.Initialize` and the facade's internal client carries it. See [the Unity SDK](unity.md).
+The generated Python, TypeScript, and C# clients do not run the token flow themselves. Obtain the token as shown above, then attach it where each client sends requests. [Typed clients](typed-clients.md) carries the snippet for each language. In Unity, hand the auth package's handler to `VisualPositioningSystem.Initialize` as [the Unity SDK](unity.md) shows.
 
 ## See also
 

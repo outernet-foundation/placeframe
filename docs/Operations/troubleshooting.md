@@ -12,15 +12,6 @@ The application tables are owned by the `placeframe_owner` user, and row-level s
 docker exec placeframe-core-cuda-pf-postgres-1 psql -U placeframe_owner -d placeframe -c "<query>"
 ```
 
-Output from a real run:
-
-```text
- count
--------
-     8
-(1 row)
-```
-
 A bare `psql -U postgres` lands in a default schema with no application tables visible. If your query returns nothing where you expect rows, check the user before suspecting the data.
 
 ## Inspect the object store
@@ -32,13 +23,6 @@ docker run --rm --network placeframe-shared \
   -e AWS_ACCESS_KEY_ID=admin -e AWS_SECRET_ACCESS_KEY=password -e AWS_DEFAULT_REGION=us-east-1 \
   $(grep -A3 'INITIALIZE_S3_IMAGE:' boatyard.lock.yml | grep 'linux/amd64' | awk '{print $2}') \
   s3 ls s3://captures/ --recursive --endpoint-url http://seaweedfs:8333
-```
-
-Output from a real run, trimmed:
-
-```text
-2026-12-06 07:34:41  191590400 3edc7cad-f7bc-48a2-b307-1da03d6cf712.tar
-2026-12-06 07:34:44  606443520 a5c4356d-22b1-4612-9a0d-6d359890f362.tar
 ```
 
 Single objects need no credentials at all. The object store's filer serves buckets unauthenticated from inside the deployment's network, so the fastest single-object read runs inside the store's own container:
@@ -98,14 +82,6 @@ Check a finished map against its capture: pull the reconstruction's SfM artifact
      FROM reconstructions WHERE id='<rid>';"
    ```
 
-   Output from a real run, trimmed to the metric columns:
-
-   ```text
-    ?column? | ?column? | ?column?
-   ----------+----------+----------
-    {...}    | 7281     | 372
-   ```
-
 5. Run the audit verbs against the pulled files:
 
    ```bash
@@ -160,12 +136,6 @@ For the live state rather than the history, the orchestrator answers on the host
 
 ```bash
 curl http://127.0.0.1:5687/state
-```
-
-Output from a real run, trimmed:
-
-```json
-{"running_localizers":1,"running_reconstructors":0,"healthy_localizers":1,"desired_localizers":1,"desired_reconstructors":0,"localization_demand_active":false,"reconstruction_demand_active":false,"queued":0,"in_flight":0,"effective_slots":1}
 ```
 
 The `uv run gpu-policy status` and `uv run gpu-policy set` verbs drive the same surface, and the orchestrator's own schema console at `http://127.0.0.1:5687/schema` documents the state and policy endpoints in full.
