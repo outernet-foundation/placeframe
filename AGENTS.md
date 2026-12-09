@@ -44,6 +44,15 @@ When changing both schema and API routes, run in this order: `generate-datamodel
 
 **Codegen commit hygiene**: always commit regenerated artifacts under `packages/generated/` and `deploy/generated/` in their own dedicated commit with the message exactly `Run generate-clients`, `Run generate-datamodels`, `Run generate-clients and generate-datamodels`, or `Run generate-score` — no body. The commit's contents must reflect the cumulative source state at the commit's position (regeneration against that tree is a no-op diff).
 
+## Docs tier
+
+- `docs/` is user-facing product documentation for operators and integrators, organized by reader job, never by code topology. `docs/*.md` files never auto-inject into agent context.
+- One fact, one home, across the README, `docs/`, and every `AGENTS.md`. The home is the tier whose audience owns the fact.
+- `docs/Deployment/configuration.md` is generated output of `uv run generate-docs`. Never hand-edit it; the preflight staleness gate fails on drift. Regenerated output lands in its own commit with the message exactly `Run generate-docs`.
+- The rendered site is a generated artifact. `.github/workflows/docs.yml` builds and deploys it on push to the release branch.
+- Content changes in `docs/` and the README go through normal PR review.
+- These rules are repo-scoped interim law, pending the `AGENTS-SHARED.md` `docs/` amendment. Amend all copies in one sitting when it lands.
+
 ## Sandbox notes
 
 The COI-sandbox environment facts (repo mounts, GPU passthrough, token capability boundary, push-handoff protocol, uv/Unity invocation guards) are stated in `/pulsar/AGENTS-SHARED.md`. Placeframe-specific residue:

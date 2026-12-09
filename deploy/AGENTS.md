@@ -17,12 +17,8 @@ The score tier: one authored description per service. `generate-score` compiles 
 ## Deploy: Kubernetes
 
 - On the real cluster, Argo CD applies the k8s artifact (see the infra repo).
-- Against a local cluster (k3d), generate with `--local`: the `--local` flag selects the `local-path` storage class and writes to the gitignored `deploy/generated/k8s/manifests.local.yaml`.
-- If `local-path` reaches the real cluster, the Postgres and SeaweedFS volumes become unbindable on the next rebuild.
-- Create the cluster with `k3d cluster create score-poc --no-lb --k3s-arg "--disable=traefik@server:0"`.
 - Install KEDA next — the operator is cluster tier (infra's Pulumi release on the real cluster; the operator is not part of the artifact): `kubectl apply -f https://github.com/kedacore/keda/releases/download/v2.20.2/keda-2.20.2-core.yaml`.
-- Without KEDA's CRDs the artifact's ScaledObject does not apply. Without the operator the reconstructor remains at zero replicas.
-- k3d pulls through Docker Hub. Docker Hub's unauthenticated rate limit is low enough to fail a cold cluster. Preload slow images with `docker save <image> | docker exec -i k3d-score-poc-server-0 ctr -n k8s.io images import -`.
+- Without KEDA's CRDs the artifact's ScaledObject does not apply.
 
 ## Constraints
 
