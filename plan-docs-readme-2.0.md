@@ -48,7 +48,7 @@ Part A commits are staging-repo scaffolding only. The real commit series is cons
 | A5b — Migration, router, Concepts index | done | 2026-12-08 | c45979ec1d0990c2e4e1ca16c181a1f9757ae039 |
 | A6 — README draft | done | 2026-12-08 | 7b1ba43d736d552541e501e9eebdbef545ed0d64 |
 | B1 — Landing: move-in | done | 2026-12-08 | d31647a4e97a16b5530a0e074a91e9f92a959f79 |
-| B2a — Config annotations and pins | pending | | |
+| B2a — Config annotations and pins | done | 2026-12-08 | cae331625bcbd8524c33fa1270526587005a3f33 |
 | B2b — The generate-docs verb | pending | | |
 | B2c — Gates, workflow lint, landing shape | pending | | |
 | B3 — Landing: reconciliation, AGENTS.md, handoff | pending | | |
