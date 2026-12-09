@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Placeframe.Core;
@@ -150,6 +151,7 @@ namespace Placeframe.Core.AndroidXR
 
         private void VerifyStillSize(AndroidJavaObject cameraManager)
         {
+            var advertisedSizes = new List<string>();
             using (var characteristics = cameraManager.Call<AndroidJavaObject>("getCameraCharacteristics", WorldCameraId))
             using (var characteristicsClass = new AndroidJavaClass("android.hardware.camera2.CameraCharacteristics"))
             using (var mapKey = characteristicsClass.GetStatic<AndroidJavaObject>("SCALER_STREAM_CONFIGURATION_MAP"))
@@ -167,10 +169,10 @@ namespace Placeframe.Core.AndroidXR
                 {
                     using (size)
                     {
-                        if (
-                            size.Call<int>("getWidth") == _cameraConfig.Width
-                            && size.Call<int>("getHeight") == _cameraConfig.Height
-                        )
+                        var width = size.Call<int>("getWidth");
+                        var height = size.Call<int>("getHeight");
+                        advertisedSizes.Add(width + "x" + height);
+                        if (width == _cameraConfig.Width && height == _cameraConfig.Height)
                             return;
                     }
                 }
@@ -181,6 +183,8 @@ namespace Placeframe.Core.AndroidXR
                     + _cameraConfig.Width
                     + "x"
                     + _cameraConfig.Height
+                    + "; the advertised JPEG sizes are "
+                    + string.Join(", ", advertisedSizes)
                     + ", so supply the out-of-band intrinsics for an advertised size"
             );
         }

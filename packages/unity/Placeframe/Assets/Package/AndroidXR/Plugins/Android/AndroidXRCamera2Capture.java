@@ -6,11 +6,15 @@ import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CaptureRequest;
+import android.media.ExifInterface;
 import android.media.Image;
 import android.media.ImageReader;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.util.Log;
 import android.view.Surface;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
@@ -22,6 +26,8 @@ public final class AndroidXRCamera2Capture implements AutoCloseable
 {
     private static final int MaxImages = 2;
 
+    private static final String LogTag = "PlaceframeAndroidXRCamera";
+
     private final CameraManager cameraManager;
     private final String cameraId;
     private final int width;
@@ -32,6 +38,8 @@ public final class AndroidXRCamera2Capture implements AutoCloseable
 
     private volatile CountDownLatch stillReady;
     private volatile byte[] stillBytes;
+
+    private boolean exifOrientationLogged;
 
     private HandlerThread captureThread;
     private Handler captureHandler;
@@ -192,11 +200,33 @@ public final class AndroidXRCamera2Capture implements AutoCloseable
                 throw new IllegalStateException("The JPEG still is empty");
             }
 
+            logExifOrientationOnce(bytes);
+
             return bytes;
         }
         finally
         {
             stillReady = null;
+        }
+    }
+
+    // The out-of-band intrinsics config must report the rotation the delivered JPEG carries, so log it for the first still
+    private void logExifOrientationOnce(byte[] bytes)
+    {
+        if (exifOrientationLogged)
+        {
+            return;
+        }
+        exifOrientationLogged = true;
+
+        try
+        {
+            ExifInterface exif = new ExifInterface(new ByteArrayInputStream(bytes));
+            Log.i(LogTag, "First JPEG still EXIF orientation: " + exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, -1));
+        }
+        catch (IOException exception)
+        {
+            Log.w(LogTag, "The first JPEG still carries no readable EXIF orientation", exception);
         }
     }
 
