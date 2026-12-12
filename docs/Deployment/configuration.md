@@ -84,9 +84,9 @@ Boatyard mints these slots at `up` from the public face and the working tree. Ha
 | `AUTH_TOKEN_ENDPOINT` | URL | - | required | Token endpoint the API advertises to clients; required whenever AUTH_ISSUER_URL is set |
 | `AUTH_AUDIENCE` | string | placeframe-api | optional | Access-token audience the API validates |
 | `KEYCLOAK_ADMIN_PASSWORD` | string | - | required | Bootstrap admin password for the Keycloak realm |
-| `KEYCLOAK_ACCESS_TOKEN_LIFESPAN` | integer | - | required | Access-token lifetime in seconds the configurator sets on the realm |
-| `KEYCLOAK_SSO_SESSION_IDLE_TIMEOUT` | integer | - | required | SSO session idle timeout in seconds the configurator sets on the realm |
-| `KEYCLOAK_SSO_SESSION_MAX_LIFESPAN` | integer | - | required | SSO session maximum lifetime in seconds the configurator sets on the realm |
+| `KEYCLOAK_ACCESS_TOKEN_LIFESPAN` | integer | 3600 | optional | Access-token lifetime in seconds the configurator sets on the realm |
+| `KEYCLOAK_SSO_SESSION_IDLE_TIMEOUT` | integer | 2592000 | optional | SSO session idle timeout in seconds the configurator sets on the realm |
+| `KEYCLOAK_SSO_SESSION_MAX_LIFESPAN` | integer | 2592000 | optional | SSO session maximum lifetime in seconds the configurator sets on the realm |
 | `SEED_TEST_USERS` | string | - | optional | Comma-separated username:password test users the configurator seeds into the realm |
 
 ### Telemetry
