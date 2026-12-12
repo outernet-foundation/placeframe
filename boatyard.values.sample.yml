@@ -59,9 +59,10 @@ values:
   # DATABASE_AUTH_USER_PASSWORD: password
   # @docs: optional | string | password | Password for the placeframe_orchestration_user role the lease-server connects as
   # DATABASE_ORCHESTRATION_USER_PASSWORD: password
-  # OIDC edge — uncomment with auth-keycloak in bundles. The four KEYCLOAK_*
-  # slots are required (no defaults); AUTH_* carry the ${PUBLIC_URL}/${EDGE_BASE_URL}
-  # refs boatyard mints from public_host/public_scheme; SEED_TEST_USERS is optional.
+  # OIDC edge — uncomment with auth-keycloak in bundles. KEYCLOAK_ADMIN_PASSWORD is
+  # required (no default); the three lifespan/session KEYCLOAK_* slots default if
+  # unset; AUTH_* carry the ${PUBLIC_URL}/${EDGE_BASE_URL} refs boatyard mints from
+  # public_host/public_scheme; SEED_TEST_USERS is optional.
   # @docs: required | URL | - | OIDC issuer URL (${PUBLIC_URL}/auth/realms/placeframe-dev with auth-keycloak); setting it switches the API to OIDC mode
   # AUTH_ISSUER_URL: ${PUBLIC_URL}/auth/realms/placeframe-dev
   # @docs: required | URL | - | JWKS endpoint the API fetches token-signing keys from; required whenever AUTH_ISSUER_URL is set
@@ -74,11 +75,11 @@ values:
   # AUTH_AUDIENCE: placeframe-api
   # @docs: required | string | - | Bootstrap admin password for the Keycloak realm
   # KEYCLOAK_ADMIN_PASSWORD: <your-keycloak-admin-password>
-  # @docs: required | integer | - | Access-token lifetime in seconds the configurator sets on the realm
+  # @docs: optional | integer | 3600 | Access-token lifetime in seconds the configurator sets on the realm
   # KEYCLOAK_ACCESS_TOKEN_LIFESPAN: 3600
-  # @docs: required | integer | - | SSO session idle timeout in seconds the configurator sets on the realm
+  # @docs: optional | integer | 2592000 | SSO session idle timeout in seconds the configurator sets on the realm
   # KEYCLOAK_SSO_SESSION_IDLE_TIMEOUT: 2592000
-  # @docs: required | integer | - | SSO session maximum lifetime in seconds the configurator sets on the realm
+  # @docs: optional | integer | 2592000 | SSO session maximum lifetime in seconds the configurator sets on the realm
   # KEYCLOAK_SSO_SESSION_MAX_LIFESPAN: 2592000
   # @docs: optional | string | - | Comma-separated username:password test users the configurator seeds into the realm
   # SEED_TEST_USERS: user:password
