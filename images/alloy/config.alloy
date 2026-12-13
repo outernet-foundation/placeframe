@@ -39,5 +39,7 @@ otelcol.exporter.loki "default" {
 loki.write "default" {
   endpoint {
     url = sys.env("LOKI_WRITE_ENDPOINT")
+    // Auth-disabled Loki ignores the header, so the shared config still serves the ZED box stack.
+    tenant_id = "server"
   }
 }
