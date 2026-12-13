@@ -18,7 +18,7 @@ namespace MagicLeap.Settings
 {
     static class MagicLeapProjectSettingsUIElementsRegister
     {
-        private const string styleSheetPath = "Packages/com.magicleap.unitysdk/Editor/SettingsProviders/MagicLeapProjectSettings/MagicLeapProjectSettingsStyle.uss";
+        private const string styleSheetPath = "Packages/org.outernet.magicleap-unitysdk/Editor/SettingsProviders/MagicLeapProjectSettings/MagicLeapProjectSettingsStyle.uss";
 
         [SettingsProvider]
         public static SettingsProvider CreateMagicLeapProjectSettingsProvider()

@@ -48,7 +48,7 @@ packages:
     path: packages/unity/Vendor/com.magicleap.unitysdk
     major_minor: "2.0"
     registry: npm
-    identity: com.magicleap.unitysdk
+    identity: org.outernet.magicleap-unitysdk
   placeframe-common:
     path: packages/python/common
     major_minor: "2.0"

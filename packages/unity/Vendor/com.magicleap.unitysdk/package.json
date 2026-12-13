@@ -1,5 +1,5 @@
 {
-    "name": "com.magicleap.unitysdk",
+    "name": "org.outernet.magicleap-unitysdk",
     "displayName": "Magic Leap SDK",
     "version": "2.6.0",
     "unity": "2022.3",
