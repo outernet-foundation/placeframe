@@ -4,6 +4,11 @@
     "version": "2.6.0",
     "unity": "2022.3",
     "description": "Provides implementations of Magic Leap OpenXR extension APIs and XR subsystems for building and running on the Magic Leap 2.",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/outernet-foundation/placeframe.git",
+        "directory": "packages/unity/Vendor/com.magicleap.unitysdk"
+    },
     "keywords": [
         "magicleap",
         "ar",
