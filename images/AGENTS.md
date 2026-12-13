@@ -14,6 +14,13 @@ Placeframe's server-side stack: a set of cooperating microservices. The microser
 - `SHARED_ANONYMOUS_TENANT`/`SHARED_ANONYMOUS_USER` are sentinel UUIDs that the personal-tenant trigger's `gen_random_uuid()` can never emit, so neither UUID collides with a real tenant or user.
 - The ZED box consumes the same stock images and its own configs from the [placeframe-capture-tool](https://github.com/outernet-foundation/placeframe-capture-tool) repo.
 - `config.alloy` in the placeframe-capture-tool repo is a mirror of `images/alloy/config.alloy` — the only config the server-side stack and the capture tier share. The `LOKI_WRITE_ENDPOINT` env causes the only difference.
+- Loki runs multi-tenant (`auth_enabled: true`): every request needs `X-Scope-OrgID`, and a headerless request 401s with `no org id` (as of Loki 3.5.0).
+- Cross-tenant queries are off by default in Loki: `querier.multi_tenant_queries_enabled: true` enables the `X-Scope-OrgID: a|b` pipe form, on query endpoints only.
+- alloy stamps tenant `server` for all OTLP-derived server telemetry. Auth-disabled Loki (the ZED box) ignores the org header, so the shared config serves both stacks.
+- A deployment edge stamps per-user Loki tenants onto validated app pushes. Randori implements the stamping edge; nothing in this repo does.
+- The auth-initializer reconciles the `logs-reader` realm role from the realm template on every realm update; a deployment edge requires that role on Loki reads.
+- Data written before the flip lives under Loki's implicit `fake` tenant and goes invisible once `auth_enabled: true`.
+- The make-it-sing LokiSink and the capture-tool log drain send no org header. Do not bump their stacks to this bundle until a stamping edge or client-side tenant support exists.
 - The published OCI bundle contains the same inlined `content:` configs. Boatyard's bind-inlining post-pass rewrites the configs at generation, `$`-doubled so env expansion happens in the container.
 
 ## See also

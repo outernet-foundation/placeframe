@@ -525,6 +525,8 @@ configs:
       loki.write "default" {
         endpoint {
           url = sys.env("LOKI_WRITE_ENDPOINT")
+          // Auth-disabled Loki ignores the header, so the shared config still serves the ZED box stack.
+          tenant_id = "server"
         }
       }
   datasources.yaml:
@@ -536,11 +538,19 @@ configs:
           access: proxy
           url: http://loki:3100
           isDefault: true
+          # Multi-tenant Loki rejects headerless requests with 401 "no org id".
+          jsonData:
+            httpHeaderName1: X-Scope-OrgID
+          secureJsonData:
+            httpHeaderValue1: server
   config.yaml:
     content: |
-      auth_enabled: false
+      auth_enabled: true
       server:
         http_listen_port: 3100
+      querier:
+        # Off by default. The pipe-separated cross-tenant query form (X-Scope-OrgID "a|b") returns 400 without it.
+        multi_tenant_queries_enabled: true
       common:
         ring:
           instance_addr: 127.0.0.1

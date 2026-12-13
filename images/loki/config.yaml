@@ -1,6 +1,9 @@
-auth_enabled: false
+auth_enabled: true
 server:
   http_listen_port: 3100
+querier:
+  # Off by default. The pipe-separated cross-tenant query form (X-Scope-OrgID "a|b") returns 400 without it.
+  multi_tenant_queries_enabled: true
 common:
   ring:
     instance_addr: 127.0.0.1

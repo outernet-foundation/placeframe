@@ -81,6 +81,7 @@ def sync_realm(client: httpx.Client, base_url: str, token: str, realm: dict[str,
         raise RuntimeError(f"Realm update failed with HTTP {updated.status_code}")
     print(f"Realm {name} updated")
     sync_clients(client, base_url, token, name, realm.get("clients", []))
+    sync_roles(client, base_url, token, name, realm.get("roles", {}).get("realm", []))
 
 
 def sync_clients(client: httpx.Client, base_url: str, token: str, realm: str, clients: list[dict[str, Any]]) -> None:
@@ -108,6 +109,28 @@ def sync_clients(client: httpx.Client, base_url: str, token: str, realm: str, cl
         if updated.status_code != 204:
             raise RuntimeError(f"Client {client_id} update failed with HTTP {updated.status_code}")
         print(f"Client {client_id} updated")
+
+
+def sync_roles(client: httpx.Client, base_url: str, token: str, realm: str, roles: list[dict[str, Any]]) -> None:
+    for role_definition in roles:
+        role_name = str(role_definition["name"])
+        lookup = admin_request(client, base_url, token, "GET", f"/admin/realms/{realm}/roles/{role_name}", None)
+        if lookup.status_code == 404:
+            created = admin_request(client, base_url, token, "POST", f"/admin/realms/{realm}/roles", role_definition)
+            if created.status_code != 201:
+                raise RuntimeError(f"Role {role_name} create failed with HTTP {created.status_code}")
+            print(f"Role {role_name} created")
+            continue
+
+        if lookup.status_code != 200:
+            raise RuntimeError(f"Role {role_name} lookup failed with HTTP {lookup.status_code}")
+
+        updated = admin_request(
+            client, base_url, token, "PUT", f"/admin/realms/{realm}/roles/{role_name}", role_definition
+        )
+        if updated.status_code != 204:
+            raise RuntimeError(f"Role {role_name} update failed with HTTP {updated.status_code}")
+        print(f"Role {role_name} updated")
 
 
 def sync_users(client: httpx.Client, base_url: str, token: str, realm: str) -> None:
