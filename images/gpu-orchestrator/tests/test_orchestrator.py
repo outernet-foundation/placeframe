@@ -237,6 +237,143 @@ async def test_a_pin_holds_the_warm_door_so_no_floating_warm_replica_starts() ->
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    (
+        "heartbeat",
+        "queued",
+        "gpu_slots",
+        "pinned_localizers",
+        "pinned_reconstructors",
+        "expected_localizers",
+        "expected_reconstructors",
+        "expected_events",
+    ),
+    [
+        (
+            True,
+            5,
+            4,
+            0,
+            0,
+            2,
+            2,
+            ["localizer-1:start", "localizer-2:start", "reconstructor-1:start", "reconstructor-2:start"],
+        ),
+        (True, 0, 4, 0, 0, 2, 0, ["localizer-1:start", "localizer-2:start"]),
+        (
+            False,
+            5,
+            4,
+            0,
+            0,
+            0,
+            4,
+            [
+                "reconstructor-1:start",
+                "reconstructor-2:start",
+                "reconstructor-3:start",
+                "reconstructor-4:start",
+            ],
+        ),
+        (False, 0, 4, 0, 0, 1, 0, ["localizer-1:start"]),
+        (
+            True,
+            5,
+            6,
+            1,
+            1,
+            3,
+            3,
+            [
+                "localizer-1:start",
+                "localizer-2:start",
+                "localizer-3:start",
+                "reconstructor-1:start",
+                "reconstructor-2:start",
+                "reconstructor-3:start",
+            ],
+        ),
+        (True, 5, 3, 0, 0, 2, 1, ["localizer-1:start", "localizer-2:start", "reconstructor-1:start"]),
+    ],
+)
+async def test_k3_split_cells(
+    heartbeat: bool,
+    queued: int,
+    gpu_slots: int,
+    pinned_localizers: int,
+    pinned_reconstructors: int,
+    expected_localizers: int,
+    expected_reconstructors: int,
+    expected_events: list[str],
+) -> None:
+    events: list[str] = []
+    containers = {
+        "localizer": make_containers("localizer", "exited", events, gpu_slots),
+        "reconstructor": make_containers("reconstructor", "exited", events, gpu_slots),
+    }
+    orchestrator, _, _ = boot_the_loop(
+        events,
+        script=[Queue(queued=queued, in_flight=0, paused=0)],
+        containers=containers,
+        gpu_slots=gpu_slots,
+        pinned_localizers=pinned_localizers,
+        pinned_reconstructors=pinned_reconstructors,
+    )
+    if heartbeat:
+        simulate_heartbeat(orchestrator)
+
+    task = await start_the_loop(orchestrator)
+    try:
+        assert orchestrator.desired_localizers == expected_localizers
+        assert orchestrator.desired_reconstructors == expected_reconstructors
+        assert events == expected_events
+    finally:
+        await stop_the_loop(task)
+
+
+@pytest.mark.asyncio
+async def test_a_localizer_started_beyond_the_slice_yields_to_batch_demand(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events: list[str] = []
+    monkeypatch.setattr(orchestrator_module, "sleep", SleepRecorder(events))
+    containers = {
+        "localizer": make_containers("localizer", "exited", events, 4),
+        "reconstructor": make_containers("reconstructor", "exited", events, 4),
+    }
+    idle = Queue(queued=0, in_flight=0, paused=0)
+    busy = Queue(queued=5, in_flight=0, paused=0)
+    orchestrator, _, clock = boot_the_loop(
+        events, script=[idle, busy], containers=containers, gpu_slots=4
+    )
+    simulate_heartbeat(orchestrator)
+
+    task = await start_the_loop(orchestrator)
+    try:
+        assert orchestrator.desired_localizers == 2
+        clock.advance(601)
+        await poke_for_a_pass(orchestrator)
+        assert orchestrator.desired_localizers == 0
+        assert orchestrator.desired_reconstructors == 4
+        assert events == [
+            "localizer-1:start",
+            "localizer-2:start",
+            f"sleep:{LOCALIZATION_DRAIN_SECONDS}",
+            "localizer-2:stop",
+            "localizer-2:wait",
+            f"sleep:{LOCALIZATION_DRAIN_SECONDS}",
+            "localizer-1:stop",
+            "localizer-1:wait",
+            "reconstructor-1:start",
+            "reconstructor-2:start",
+            "reconstructor-3:start",
+            "reconstructor-4:start",
+        ]
+    finally:
+        await stop_the_loop(task)
+
+
+@pytest.mark.asyncio
 async def test_the_warm_door_yields_to_batch_demand() -> None:
     events: list[str] = []
     containers = {
