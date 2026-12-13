@@ -74,7 +74,7 @@ namespace UnityEngine.XR.MagicLeap
                 MagicLeapXrProviderNativeBindings.MLSdkLoaderUnloadAllLibraries();
 
                 // always do this so that xr package always uses the sdk loader lib.
-                string packagePath = Path.GetFullPath("Packages/com.magicleap.unitysdk");
+                string packagePath = Path.GetFullPath("Packages/org.outernet.magicleap-unitysdk");
                 string loaderLibPath = Path.Combine(packagePath, "Plugins", LibHostDir);
                 if (!Directory.Exists(loaderLibPath))
                 {

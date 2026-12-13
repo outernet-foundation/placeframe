@@ -21,7 +21,7 @@ namespace MagicLeap.Settings
     internal class PermissionsSettingsProviderPresenter : SettingsProvider
     {
         private const string PathToUss =
-            @"Packages\com.magicleap.unitysdk\Editor\SettingsProviders\Permissions\SettingsProviderStyle.uss";
+            @"Packages\org.outernet.magicleap-unitysdk\Editor\SettingsProviders\Permissions\SettingsProviderStyle.uss";
 
         private const string instructionsText = "Use this page to add or remove permissions to your AndroidManifest.xml template located " +
             "in Assets/Plugins/Android. Change the Minimum API Level dropdown to filter the list of permissions by their minimum API level.";

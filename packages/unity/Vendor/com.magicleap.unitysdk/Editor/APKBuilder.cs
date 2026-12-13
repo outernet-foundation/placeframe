@@ -83,7 +83,7 @@ namespace MagicLeap
                     }
                 }
 
-                var jsonPath = Path.GetFullPath("Packages/com.magicleap.unitysdk/package.json");
+                var jsonPath = Path.GetFullPath("Packages/org.outernet.magicleap-unitysdk/package.json");
                 var jsonText = File.ReadAllText(jsonPath);
                 if (string.IsNullOrEmpty(jsonText))
                 {

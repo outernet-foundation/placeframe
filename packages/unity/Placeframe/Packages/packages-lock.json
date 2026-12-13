@@ -16,7 +16,7 @@
       "dependencies": {},
       "url": "https://package.openupm.com"
     },
-    "com.magicleap.unitysdk": {
+    "org.outernet.magicleap-unitysdk": {
       "version": "file:../../Vendor/com.magicleap.unitysdk",
       "depth": 0,
       "source": "local",

@@ -17,7 +17,7 @@ namespace MagicLeap.Settings
     internal class PermissionSettingsLoader
     {
         private const string manifestFileName = "ml_permissions.json";
-        public string ManifestFilePath => Path.Combine("Packages/com.magicleap.unitysdk/Editor/SettingsProviders/Permissions/data~", manifestFileName);
+        public string ManifestFilePath => Path.Combine("Packages/org.outernet.magicleap-unitysdk/Editor/SettingsProviders/Permissions/data~", manifestFileName);
         internal PermissionsListJson settingJson { get; private set; }
 
         public PermissionSettingsLoader() => Initialize();

@@ -56,8 +56,8 @@ namespace Placeframe.Core.Tests
             var packageJson = JObject.Parse(File.ReadAllText(packageJsonPath));
             Assert.That(
                 packageJson.Value<string>("name"),
-                Is.EqualTo("com.magicleap.unitysdk"),
-                "The vendored copy must keep the package name com.magicleap.unitysdk"
+                Is.EqualTo("org.outernet.magicleap-unitysdk"),
+                "The vendored fork must carry the package name org.outernet.magicleap-unitysdk, because Magic Leap owns com.magicleap.unitysdk on npm"
             );
             Assert.That(
                 packageJson.Value<string>("version"),
@@ -120,22 +120,22 @@ namespace Placeframe.Core.Tests
             );
             var manifest = JObject.Parse(File.ReadAllText(manifestPath));
 
-            var reference = (manifest["dependencies"] as JObject)?.Value<string>("com.magicleap.unitysdk");
+            var reference = (manifest["dependencies"] as JObject)?.Value<string>("org.outernet.magicleap-unitysdk");
             Assert.That(
                 reference,
                 Is.Not.Null,
-                "The harness manifest must declare com.magicleap.unitysdk"
+                "The harness manifest must declare org.outernet.magicleap-unitysdk"
             );
             Assert.That(
                 reference.StartsWith("file:", StringComparison.Ordinal),
                 Is.True,
-                "The harness manifest must reference com.magicleap.unitysdk at the vendored folder through a file path, in place of the registry version 2.6.0"
+                "The harness manifest must reference org.outernet.magicleap-unitysdk at the vendored folder through a file path, in place of the registry version 2.6.0"
             );
 
             Assert.That(
                 ResolvePackageReference(reference),
                 Is.EqualTo(VendoredDir),
-                "The harness manifest file reference for com.magicleap.unitysdk must resolve to packages/unity/Vendor/com.magicleap.unitysdk"
+                "The harness manifest file reference for org.outernet.magicleap-unitysdk must resolve to packages/unity/Vendor/com.magicleap.unitysdk"
             );
         }
 
@@ -150,29 +150,29 @@ namespace Placeframe.Core.Tests
             );
             var packagesLock = JObject.Parse(File.ReadAllText(lockPath));
 
-            var entry = (packagesLock["dependencies"] as JObject)?["com.magicleap.unitysdk"] as JObject;
+            var entry = (packagesLock["dependencies"] as JObject)?["org.outernet.magicleap-unitysdk"] as JObject;
             Assert.That(
                 entry,
                 Is.Not.Null,
-                "The harness lock must record com.magicleap.unitysdk"
+                "The harness lock must record org.outernet.magicleap-unitysdk"
             );
 
             Assert.That(
                 entry.Value<string>("source"),
                 Is.EqualTo("local"),
-                "The harness lock must record the vendored com.magicleap.unitysdk as a local source, in place of the registry source"
+                "The harness lock must record the vendored org.outernet.magicleap-unitysdk as a local source, in place of the registry source"
             );
 
             var recordedPath = entry.Value<string>("version");
             Assert.That(
                 string.IsNullOrEmpty(recordedPath),
                 Is.False,
-                "The harness lock must record the vendored com.magicleap.unitysdk at its file path"
+                "The harness lock must record the vendored org.outernet.magicleap-unitysdk at its file path"
             );
             Assert.That(
                 ResolvePackageReference(recordedPath),
                 Is.EqualTo(VendoredDir),
-                "The harness lock file path for com.magicleap.unitysdk must resolve to packages/unity/Vendor/com.magicleap.unitysdk"
+                "The harness lock file path for org.outernet.magicleap-unitysdk must resolve to packages/unity/Vendor/com.magicleap.unitysdk"
             );
         }
 

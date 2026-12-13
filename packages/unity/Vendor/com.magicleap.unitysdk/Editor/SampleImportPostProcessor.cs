@@ -12,7 +12,7 @@ using UnityEditor;
 public class SampleImportPostProcessor : AssetPostprocessor
 {
     private const string samplesPath = "Assets/Samples/Magic Leap SDK";
-    private const string inputsPath = "Packages/com.magicleap.unitysdk/Samples~/MLInputs.unitypackage";
+    private const string inputsPath = "Packages/org.outernet.magicleap-unitysdk/Samples~/MLInputs.unitypackage";
     private string[] searchFolders = { "Assets" };
 
     private void OnPreprocessAsset()
