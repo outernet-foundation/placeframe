@@ -37,5 +37,13 @@
       "redirectUris": ["${PUBLIC_URL}/grafana/login/generic_oauth"],
       "webOrigins": ["${PUBLIC_URL}"]
     }
-  ]
+  ],
+  "roles": {
+    "realm": [
+      {
+        "name": "logs-reader",
+        "description": "Grants cross-tenant Loki read access at a deployment edge"
+      }
+    ]
+  }
 }
