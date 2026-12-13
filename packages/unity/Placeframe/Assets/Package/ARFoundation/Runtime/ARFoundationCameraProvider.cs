@@ -149,7 +149,7 @@ namespace Placeframe.Core.ARFoundation
 
         public async UniTask<PinholeCameraConfig> PrepareCamera(CancellationToken cancellationToken)
         {
-            // Ensure we have camera permission (this should be requested at the app level)
+            // ARCore's session start requests the camera permission; the provider only checks it
             if (!Permission.HasUserAuthorizedPermission(Permission.Camera))
                 throw new Exception("Camera permission not granted");
 
