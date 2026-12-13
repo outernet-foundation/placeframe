@@ -105,6 +105,8 @@ data:
     loki.write "default" {
       endpoint {
         url = sys.env("LOKI_WRITE_ENDPOINT")
+        // Auth-disabled Loki ignores the header, so the shared config still serves the ZED box stack.
+        tenant_id = "server"
       }
     }
 kind: ConfigMap
@@ -143,7 +145,11 @@ data:
     datasources:
     - access: proxy
       isDefault: true
+      jsonData:
+        httpHeaderName1: X-Scope-OrgID
       name: Loki
+      secureJsonData:
+        httpHeaderValue1: server
       type: loki
       url: http://loki:3100
 ---
@@ -161,7 +167,7 @@ metadata:
 data:
   config.yaml: |
     
-    auth_enabled: false
+    auth_enabled: true
     common:
       path_prefix: /loki
       ring:
@@ -178,6 +184,8 @@ data:
       reject_old_samples: true
       reject_old_samples_max_age: 720h
       retention_period: 720h
+    querier:
+      multi_tenant_queries_enabled: true
     schema_config:
       configs:
       - from: "2024-01-01"
@@ -735,7 +743,7 @@ spec:
         app.kubernetes.io/instance: grafana
         app.kubernetes.io/version: "11.6.0"
       annotations:
-        checksum/config: 605efb751c3b28e0e0ac495b63887f7c1a6077c51928466ccefd2c5575a374f5
+        checksum/config: 48ae743a1d611c005300e74e290ab94325b4127115d8aa1c104ee3361534f38b
         checksum/sc-dashboard-provider-config: e70bf6a851099d385178a76de9757bb0bef8299da6d8443602590e44f05fdf24
         kubectl.kubernetes.io/default-container: grafana
     spec:
@@ -1488,7 +1496,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 02b9b15701f991c2a22f58950167c7513cb431248178db0b4062a8ac7cf741ca
+        checksum/config: 2a0e64abb2a7a2a6d85de01747e9ca8d392038ca9a3ff5a421b74b43a34e68fc
         storage/size: "10Gi"
         kubectl.kubernetes.io/default-container: "loki"
       labels:
