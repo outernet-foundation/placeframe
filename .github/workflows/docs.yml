@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: outernet-foundation/github-actions-toolkit/.github/actions/setup-uv@91f416fbddce3d4346b47cfec174a4b4533f9859
+      - uses: outernet-foundation/github-actions-toolkit/.github/actions/setup-uv@bae9203465c78890b1c7dfe9baf7c36ebc49bd5e
       - name: Build the docs site
         run: uvx --with mkdocs==1.6.1 --with mkdocs-material==9.8.2 --with markdown-callouts==0.4.0 mkdocs build --strict --clean
         env:
