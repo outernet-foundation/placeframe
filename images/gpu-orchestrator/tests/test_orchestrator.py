@@ -343,9 +343,7 @@ async def test_a_localizer_started_beyond_the_slice_yields_to_batch_demand(
     }
     idle = Queue(queued=0, in_flight=0, paused=0)
     busy = Queue(queued=5, in_flight=0, paused=0)
-    orchestrator, _, clock = boot_the_loop(
-        events, script=[idle, busy], containers=containers, gpu_slots=4
-    )
+    orchestrator, _, clock = boot_the_loop(events, script=[idle, busy], containers=containers, gpu_slots=4)
     simulate_heartbeat(orchestrator)
 
     task = await start_the_loop(orchestrator)

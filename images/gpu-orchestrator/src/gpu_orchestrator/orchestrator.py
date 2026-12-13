@@ -142,10 +142,8 @@ async def run_forever(state: OrchestratorState) -> None:
             # Localization demand claims a bounded slice of the floating remainder, never the whole card
             if localization_demand:
                 floating_localizers = min(LOCALIZATION_DEMAND_SLOTS, floating)
-            elif reconstruction_demand:
-                floating_localizers = 0
-            # With nothing demanded keep one warm front door, unless a pin already holds it open
-            elif state.policy.pinned_localizers > 0:
+            # With batch demand or a localizer pin, no floating localizer runs
+            elif reconstruction_demand or state.policy.pinned_localizers > 0:
                 floating_localizers = 0
             else:
                 floating_localizers = min(1, floating)
