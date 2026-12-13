@@ -34,11 +34,21 @@ packages:
     major_minor: "2.0"
     registry: npm
     identity: org.outernet.placeframe.auth
+  placeframe-androidxr:
+    path: packages/unity/Placeframe/Assets/Package/AndroidXR
+    major_minor: "2.0"
+    registry: npm
+    identity: org.outernet.placeframe.androidxr
   placeframe-logging:
     path: packages/unity/Logging/Assets/Package
     major_minor: "2.0"
     registry: npm
     identity: org.outernet.logging
+  magicleap-vendored-sdk:
+    path: packages/unity/Vendor/com.magicleap.unitysdk
+    major_minor: "2.0"
+    registry: npm
+    identity: com.magicleap.unitysdk
   placeframe-common:
     path: packages/python/common
     major_minor: "2.0"
