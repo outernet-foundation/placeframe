@@ -47,6 +47,9 @@ namespace Outernet.Logging
 
             public void Emit(LogEvent logEvent)
             {
+                if (ConsoleSinkSuppression.active)
+                    return;
+
                 string logGroup = (string)(logEvent.Properties.GetValueOrDefault("logGroup") as ScalarValue).Value;
                 string prelude = colorCache.TryGetValue(logGroup, out var color) ?
                     $"<color={color}>[{logGroup}]</color>" :
