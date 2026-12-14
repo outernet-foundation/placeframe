@@ -86,7 +86,7 @@ The API ships the same export and import paths a backup script would use, one ta
 - `GET /reconstructions/{id}/tar` streams a reconstruction tar. Only succeeded rows export, and the tar carries the whole artifact prefix plus a metadata member holding the row.
 - `POST /reconstructions` with the tar imports it. Artifacts upload before rows insert. A missing capture session is refused unless you pass `allow_missing_capture_session=true`, in which case the import synthesizes a stand-in capture row and an identity-pose map so the capture tool can list and validate the map.
 
-The `uv run reconstruction export` and `uv run reconstruction import` verbs drive the same endpoints from the command line. Importing into a fresh deployment is the restore path for single maps. Rebuilding a whole deployment from tars is the volume-restore path above, not one import at a time.
+A full deployment move is three steps in order: `POST /capture_sessions` with each capture tar (preserving the session id the reconstruction tars name), `POST /reconstructions` with each reconstruction tar, then `POST /localization-maps` with each map row to restore the real map poses. Driving the endpoints with raw REST is the supported path; the `allow_missing_capture_session` stand-in mode is for sharing a single map, not for moving a deployment — a stand-in session has no capture tar, so any reconstruction created from it fails at its first object-store read.
 
 ## The Kubernetes tier
 
