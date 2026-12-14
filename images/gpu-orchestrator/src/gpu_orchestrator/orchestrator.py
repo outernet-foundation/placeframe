@@ -19,6 +19,7 @@ from .settings import Settings
 LOCALIZATION_DRAIN_SECONDS = 0.7
 RECONSTRUCTOR_STOP_TIMEOUT_S = 60
 QUEUE_POLL_TIMEOUT_S = 10.0
+LOCALIZATION_DEMAND_SLOTS = 2
 
 logger = getLogger(__name__)
 
@@ -138,16 +139,16 @@ async def run_forever(state: OrchestratorState) -> None:
 
             # Split the slots the operator left unpinned, which demand then steers on or off
             floating = state.policy.gpu_slots - state.policy.pinned_localizers - state.policy.pinned_reconstructors
-            # Localization demand takes the whole floating remainder, ties included
+            # Localization demand claims a bounded slice of the floating remainder, never the whole card
             if localization_demand:
-                floating_localizers, floating_reconstructors = floating, 0
-            elif reconstruction_demand:
-                floating_localizers, floating_reconstructors = 0, floating
-            # With nothing demanded keep one warm front door, unless a pin already holds it open
-            elif state.policy.pinned_localizers > 0:
-                floating_localizers, floating_reconstructors = 0, 0
+                floating_localizers = min(LOCALIZATION_DEMAND_SLOTS, floating)
+            # With batch demand or a localizer pin, no floating localizer runs
+            elif reconstruction_demand or state.policy.pinned_localizers > 0:
+                floating_localizers = 0
             else:
-                floating_localizers, floating_reconstructors = min(1, floating), 0
+                floating_localizers = min(1, floating)
+            # Reconstruction demand takes whatever localization demand left of the floating remainder
+            floating_reconstructors = floating - floating_localizers if reconstruction_demand else 0
             desired_localizers = state.policy.pinned_localizers + floating_localizers
             desired_reconstructors = state.policy.pinned_reconstructors + floating_reconstructors
             state.desired_localizers = desired_localizers
