@@ -44,7 +44,7 @@ Two more surfaces exist for browsing and cluster operations:
 
 Check a finished map against its capture: pull the reconstruction's SfM artifacts and the capture's pose priors side by side, read the run's options and metrics from the database, then run the audit verbs.
 
-1. Find the IDs. List reconstructions with `uv run reconstruction list`, then read the capture session id from the database:
+1. Find the IDs. List reconstructions with `GET /reconstructions` (any authenticated client), then read the capture session id from the database:
 
    ```bash
    docker exec placeframe-core-cuda-pf-postgres-1 psql -U placeframe_owner -d placeframe \
@@ -118,9 +118,6 @@ docker exec placeframe-core-cuda-pf-postgres-1 psql -U placeframe_owner -d place
 ```
 
 Watch the rerun take its turn in the reconstructor's stream: `{service_name="reconstructor"} |= "reconstruction_id=<new_id>"`.
-
-> [!NOTE]
-> The `uv run reconstruction` verb offers export, import, and list only. Creating a rerun goes through the API or the database, not the verb.
 
 ## Read the GPU actuation timeline
 
