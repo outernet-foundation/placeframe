@@ -19,7 +19,7 @@ namespace Placeframe.Core.AndroidXR
         private const string CaptureClassName = "org.outernet.placeframe.androidxr.AndroidXRCamera2Capture";
 
         private readonly PinholeCameraConfig _cameraConfig;
-        private readonly Vector3 _cameraTranslationHeadFromCamera;
+        private readonly Pose _cameraPoseHeadFromCamera;
 
         private sealed class JavaCapture : IDisposable
         {
@@ -72,14 +72,11 @@ namespace Placeframe.Core.AndroidXR
             private void OnAnswered(string permission) => _answered.TrySetResult(true);
         }
 
-        public AndroidXRCameraProvider(
-            PinholeCameraConfig cameraConfig,
-            Vector3 cameraTranslationHeadFromCamera = default
-        )
+        public AndroidXRCameraProvider(PinholeCameraConfig cameraConfig, Pose cameraPoseHeadFromCamera = default)
         {
-            // Accept the intrinsics and the camera-to-head translation out of band because the Aura reports neither
+            // Accept the intrinsics and the camera pose in the head frame out of band because the Aura reports them through no API
             _cameraConfig = cameraConfig;
-            _cameraTranslationHeadFromCamera = cameraTranslationHeadFromCamera;
+            _cameraPoseHeadFromCamera = cameraPoseHeadFromCamera;
         }
 
         public Observable<PinholeCameraConfig> CameraConfig() => Observable.Return(_cameraConfig);
@@ -92,7 +89,7 @@ namespace Placeframe.Core.AndroidXR
                     Observable
                         .EveryUpdate(UnityFrameProvider.Update)
                         .ThrottleLast(TimeSpan.FromSeconds(intervalSeconds))
-                        .Select(_ => TryCaptureFrame(capture, _cameraTranslationHeadFromCamera))
+                        .Select(_ => TryCaptureFrame(capture, _cameraPoseHeadFromCamera))
                         .WhereNotNull()
                         .Do(onDispose: capture.Dispose)
                 );
@@ -238,7 +235,7 @@ namespace Placeframe.Core.AndroidXR
         }
 
         // The still poll stays on the main thread because Unity's JNI bridge returns null for object calls from other threads
-        private static CameraFrame? TryCaptureFrame(JavaCapture capture, Vector3 cameraTranslationHeadFromCamera)
+        private static CameraFrame? TryCaptureFrame(JavaCapture capture, Pose cameraPoseHeadFromCamera)
         {
             var jpegBytes = capture.TryTakeStill();
             if (jpegBytes == null)
@@ -252,8 +249,8 @@ namespace Placeframe.Core.AndroidXR
             {
                 ImageBytes = jpegBytes,
                 CameraTranslationUnityWorldFromCamera = headCamera.transform.position
-                    + headCamera.transform.rotation * cameraTranslationHeadFromCamera,
-                CameraRotationUnityWorldFromCamera = headCamera.transform.rotation,
+                    + headCamera.transform.rotation * cameraPoseHeadFromCamera.position,
+                CameraRotationUnityWorldFromCamera = headCamera.transform.rotation * cameraPoseHeadFromCamera.rotation,
             };
         }
     }
