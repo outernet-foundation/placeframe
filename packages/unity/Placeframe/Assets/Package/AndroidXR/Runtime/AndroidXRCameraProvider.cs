@@ -19,7 +19,7 @@ namespace Placeframe.Core.AndroidXR
         private const string CaptureClassName = "org.outernet.placeframe.androidxr.AndroidXRCamera2Capture";
 
         private readonly PinholeCameraConfig _cameraConfig;
-        private readonly Vector3 _cameraTranslationHeadFromCamera;
+        private readonly Pose _cameraPoseHeadFromCamera;
 
         private sealed class JavaCapture : IDisposable
         {
@@ -33,6 +33,11 @@ namespace Placeframe.Core.AndroidXR
             public byte[] TryTakeStill()
             {
                 return _capture.Call<byte[]>("tryTakeStill");
+            }
+
+            public long GetLastStillExposureMidpointNanos()
+            {
+                return _capture.Call<long>("getLastStillExposureMidpointNanos");
             }
 
             public void Dispose()
@@ -72,14 +77,176 @@ namespace Placeframe.Core.AndroidXR
             private void OnAnswered(string permission) => _answered.TrySetResult(true);
         }
 
-        public AndroidXRCameraProvider(
-            PinholeCameraConfig cameraConfig,
-            Vector3 cameraTranslationHeadFromCamera = default
-        )
+        // Ring buffer of head poses, each stamped on the Android elapsedRealtimeNanos clock, supporting interpolated
+        // lookup of the head pose at any past instant the buffer covers
+        private sealed class HeadPoseBuffer
         {
-            // Accept the intrinsics and the camera-to-head translation out of band because the Aura reports neither
+            // A jump between consecutive samples larger than real head motion can produce means a recenter moved the
+            // world, so the samples spanning the jump must never be interpolated across
+            private const float MaxSamplePositionDeltaMeters = 0.5f;
+            private const float MaxSampleRotationDeltaDegrees = 30f;
+
+            private readonly long[] _timestampsNanos;
+            private readonly Vector3[] _positions;
+            private readonly Quaternion[] _rotations;
+            private int _nextWriteIndex;
+            private int _sampleCount;
+
+            public HeadPoseBuffer(int capacity)
+            {
+                _timestampsNanos = new long[capacity];
+                _positions = new Vector3[capacity];
+                _rotations = new Quaternion[capacity];
+            }
+
+            public void Sample(long timestampNanos, Vector3 position, Quaternion rotation)
+            {
+                if (_sampleCount > 0 && IsImplausibleJump(position, rotation))
+                {
+                    Invalidate();
+                }
+
+                _timestampsNanos[_nextWriteIndex] = timestampNanos;
+                _positions[_nextWriteIndex] = position;
+                _rotations[_nextWriteIndex] = rotation;
+                _nextWriteIndex = WrapIndex(_nextWriteIndex + 1);
+                _sampleCount = Math.Min(_sampleCount + 1, _timestampsNanos.Length);
+            }
+
+            public bool TryGetPoseAt(long timestampNanos, out Vector3 position, out Quaternion rotation)
+            {
+                position = default;
+                rotation = default;
+
+                // Walk from the newest sample backwards to the first entry at or before the requested instant
+                for (int offset = 1; offset <= _sampleCount; offset++)
+                {
+                    int lowerIndex = WrapIndex(_nextWriteIndex - offset);
+                    if (_timestampsNanos[lowerIndex] > timestampNanos)
+                    {
+                        continue;
+                    }
+
+                    if (offset == 1)
+                    {
+                        return false;
+                    }
+
+                    int upperIndex = WrapIndex(lowerIndex + 1);
+                    long spanNanos = _timestampsNanos[upperIndex] - _timestampsNanos[lowerIndex];
+                    if (spanNanos <= 0)
+                    {
+                        return false;
+                    }
+
+                    float fraction = (float)(timestampNanos - _timestampsNanos[lowerIndex]) / spanNanos;
+                    position = Vector3.Lerp(_positions[lowerIndex], _positions[upperIndex], fraction);
+                    rotation = Quaternion.Slerp(_rotations[lowerIndex], _rotations[upperIndex], fraction);
+                    return true;
+                }
+
+                return false;
+            }
+
+            private bool IsImplausibleJump(Vector3 position, Quaternion rotation)
+            {
+                int previousIndex = WrapIndex(_nextWriteIndex - 1);
+                return Vector3.Distance(_positions[previousIndex], position) > MaxSamplePositionDeltaMeters
+                    || Quaternion.Angle(_rotations[previousIndex], rotation) > MaxSampleRotationDeltaDegrees;
+            }
+
+            private void Invalidate()
+            {
+                Debug.Log("AndroidXRCameraProvider: head pose jumped beyond head motion; clearing the pose history");
+                _nextWriteIndex = 0;
+                _sampleCount = 0;
+            }
+
+            private int WrapIndex(int index)
+            {
+                return (index + _timestampsNanos.Length) % _timestampsNanos.Length;
+            }
+        }
+
+        // Pairs each consumed still with the head pose interpolated at the still's mid-exposure instant, both on the
+        // Android elapsedRealtimeNanos clock the camera reports its sensor timestamps on
+        private sealed class StillCaptureStream : IDisposable
+        {
+            // 512 samples cover over 7 s at 72 fps, beyond the 1 s localization interval plus any single stall
+            private const int PoseHistoryCapacity = 512;
+
+            private readonly JavaCapture _capture;
+            private readonly Pose _cameraPoseHeadFromCamera;
+            private readonly AndroidJavaClass _systemClock;
+            private readonly HeadPoseBuffer _poseHistory = new(PoseHistoryCapacity);
+
+            public StillCaptureStream(JavaCapture capture, Pose cameraPoseHeadFromCamera)
+            {
+                _capture = capture;
+                _cameraPoseHeadFromCamera = cameraPoseHeadFromCamera;
+                _systemClock = new AndroidJavaClass("android.os.SystemClock");
+            }
+
+            // Runs on every main-thread update tick; Camera.main and its transform are main-thread-only Unity APIs
+            public void SampleHeadPose()
+            {
+                var headCamera = Camera.main;
+                if (headCamera == null)
+                {
+                    return;
+                }
+
+                var timestampNanos = _systemClock.CallStatic<long>("elapsedRealtimeNanos");
+                _poseHistory.Sample(timestampNanos, headCamera.transform.position, headCamera.transform.rotation);
+            }
+
+            // The still poll stays on the main thread because Unity's JNI bridge returns null for object calls from other threads
+            public CameraFrame? TryCaptureFrame()
+            {
+                var jpegBytes = _capture.TryTakeStill();
+                if (jpegBytes == null || jpegBytes.Length == 0)
+                {
+                    return null;
+                }
+
+                var exposureMidpointNanos = _capture.GetLastStillExposureMidpointNanos();
+                if (!_poseHistory.TryGetPoseAt(exposureMidpointNanos, out var headPosition, out var headRotation))
+                {
+                    Debug.Log(
+                        "AndroidXRCameraProvider: dropping the still with exposureMidpointNanos="
+                            + exposureMidpointNanos
+                            + " because no pose history samples bracket it"
+                    );
+                    return null;
+                }
+
+                var pollTimeNanos = _systemClock.CallStatic<long>("elapsedRealtimeNanos");
+                Debug.Log(
+                    "AndroidXRCameraProvider: paired still with exposure midpoint "
+                        + ((pollTimeNanos - exposureMidpointNanos) / 1000000.0).ToString("F1")
+                        + " ms before the poll"
+                );
+
+                return new CameraFrame
+                {
+                    ImageBytes = jpegBytes,
+                    CameraTranslationUnityWorldFromCamera = headPosition + headRotation * _cameraPoseHeadFromCamera.position,
+                    CameraRotationUnityWorldFromCamera = headRotation * _cameraPoseHeadFromCamera.rotation,
+                };
+            }
+
+            public void Dispose()
+            {
+                _capture.Dispose();
+                _systemClock.Dispose();
+            }
+        }
+
+        public AndroidXRCameraProvider(PinholeCameraConfig cameraConfig, Pose cameraPoseHeadFromCamera = default)
+        {
+            // Accept the intrinsics and the camera pose in the head frame out of band because the Aura reports them through no API
             _cameraConfig = cameraConfig;
-            _cameraTranslationHeadFromCamera = cameraTranslationHeadFromCamera;
+            _cameraPoseHeadFromCamera = cameraPoseHeadFromCamera;
         }
 
         public Observable<PinholeCameraConfig> CameraConfig() => Observable.Return(_cameraConfig);
@@ -89,13 +256,16 @@ namespace Placeframe.Core.AndroidXR
             return Observable
                 .FromAsync(async cancellationToken => await OpenCapture(cancellationToken))
                 .SelectMany(capture =>
-                    Observable
+                {
+                    var stream = new StillCaptureStream(capture, _cameraPoseHeadFromCamera);
+                    return Observable
                         .EveryUpdate(UnityFrameProvider.Update)
+                        .Do(_ => stream.SampleHeadPose())
                         .ThrottleLast(TimeSpan.FromSeconds(intervalSeconds))
-                        .Select(_ => TryCaptureFrame(capture, _cameraTranslationHeadFromCamera))
+                        .Select(_ => stream.TryCaptureFrame())
                         .WhereNotNull()
-                        .Do(onDispose: capture.Dispose)
-                );
+                        .Do(onDispose: stream.Dispose);
+                });
         }
 
         private async UniTask<JavaCapture> OpenCapture(CancellationToken cancellationToken)
@@ -163,6 +333,22 @@ namespace Placeframe.Core.AndroidXR
                 );
 
             Debug.Log("AndroidXRCameraProvider: lensFacing verified");
+
+            int timestampSourceRealtime;
+            using (var cameraMetadataClass = new AndroidJavaClass("android.hardware.camera2.CameraMetadata"))
+                timestampSourceRealtime = cameraMetadataClass.GetStatic<int>("SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME");
+
+            using (var timestampSourceKey = characteristicsClass.GetStatic<AndroidJavaObject>("SENSOR_INFO_TIMESTAMP_SOURCE"))
+            using (var timestampSource = characteristics.Call<AndroidJavaObject>("get", timestampSourceKey))
+            {
+                // A non-REALTIME source puts the sensor timestamps on an unknown clock, so the exposure pairing would be silently wrong
+                if (timestampSource == null || timestampSource.Call<int>("intValue") != timestampSourceRealtime)
+                    Debug.LogError(
+                        "AndroidXRCameraProvider: the world camera does not report REALTIME sensor timestamps; still-to-pose pairing will be wrong"
+                    );
+            }
+
+            Debug.Log("AndroidXRCameraProvider: timestampSource verified");
 
             VerifyStillSize(cameraManager, streamConfigurationMapKey, jpegFormat);
 
@@ -235,26 +421,6 @@ namespace Placeframe.Core.AndroidXR
                     + string.Join(", ", advertisedSizes)
                     + ", so supply the out-of-band intrinsics for an advertised size"
             );
-        }
-
-        // The still poll stays on the main thread because Unity's JNI bridge returns null for object calls from other threads
-        private static CameraFrame? TryCaptureFrame(JavaCapture capture, Vector3 cameraTranslationHeadFromCamera)
-        {
-            var jpegBytes = capture.TryTakeStill();
-            if (jpegBytes == null)
-                return null;
-
-            var headCamera = Camera.main;
-            if (headCamera == null)
-                throw new Exception("The head camera is not available");
-
-            return new CameraFrame
-            {
-                ImageBytes = jpegBytes,
-                CameraTranslationUnityWorldFromCamera = headCamera.transform.position
-                    + headCamera.transform.rotation * cameraTranslationHeadFromCamera,
-                CameraRotationUnityWorldFromCamera = headCamera.transform.rotation,
-            };
         }
     }
 }

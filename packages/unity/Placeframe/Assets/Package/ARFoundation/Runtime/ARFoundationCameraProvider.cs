@@ -111,7 +111,16 @@ namespace Placeframe.Core.ARFoundation
         }
 
         public Observable<PinholeCameraConfig> CameraConfig() =>
-            Observable.FromAsync(async cancellationToken => await PrepareCamera(cancellationToken));
+            Observable
+                .FromAsync(async cancellationToken => await PrepareCamera(cancellationToken))
+                .SelectMany(config =>
+                    Observable
+                        .EveryUpdate(UnityFrameProvider.Update)
+                        .Select(_ => Screen.orientation)
+                        .Prepend(Screen.orientation)
+                        .DistinctUntilChanged()
+                        .Select(screenOrientation => WithOrientation(config, screenOrientation))
+                );
 
         public Observable<CameraFrame> Frames(float intervalSeconds, bool useCameraPoseAnchoring = false)
         {
@@ -202,7 +211,7 @@ namespace Placeframe.Core.ARFoundation
             }
 
             return new PinholeCameraConfig(
-                orientation: PinholeCameraConfig.OrientationEnum.LEFTTOP,
+                orientation: OrientationFor(Screen.orientation),
                 width: intrinsics.resolution.x,
                 height: intrinsics.resolution.y,
                 fx: intrinsics.focalLength.x,
@@ -341,5 +350,25 @@ namespace Placeframe.Core.ARFoundation
 
             return await chain.SampleCameraPose(Camera.main);
         }
+
+        private static PinholeCameraConfig WithOrientation(PinholeCameraConfig config, ScreenOrientation screenOrientation) =>
+            new PinholeCameraConfig(
+                config.Width,
+                config.Height,
+                OrientationFor(screenOrientation),
+                config.Fx,
+                config.Fy,
+                config.Cx,
+                config.Cy
+            );
+
+        public static PinholeCameraConfig.OrientationEnum OrientationFor(ScreenOrientation screenOrientation) =>
+            screenOrientation switch
+            {
+                ScreenOrientation.PortraitUpsideDown => PinholeCameraConfig.OrientationEnum.RIGHTBOTTOM,
+                ScreenOrientation.LandscapeLeft => PinholeCameraConfig.OrientationEnum.BOTTOMLEFT,
+                ScreenOrientation.LandscapeRight => PinholeCameraConfig.OrientationEnum.TOPRIGHT,
+                _ => PinholeCameraConfig.OrientationEnum.LEFTTOP,
+            };
     }
 }
