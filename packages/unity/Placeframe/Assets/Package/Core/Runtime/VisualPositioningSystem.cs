@@ -188,9 +188,7 @@ namespace Placeframe.Core
         {
             if (_localizationSubscription != null)
                 throw new InvalidOperationException("VisualPositioningSystem is already localizing");
-            if (_maps.Count == 0)
-                throw new InvalidOperationException("VisualPositioningSystem has no maps loaded; call SetLocalizationMaps or AddLocalizationMap first");
-
+                
             // Re-bootstrap filter history so a Stop→Start cycle is a real recovery, not a no-op against a locked posterior.
             ApplyStepResult(RelocalizationFilter.Reset(_state, _state.AlignmentCurrent));
             _lastAcceptedTime = -1f;
@@ -204,6 +202,8 @@ namespace Placeframe.Core
                 .CameraConfig()
                 // Observe CameraFrames and emit a (PinholeCameraConfig, CameraFrame) tuple for each new CameraFrame
                 .SelectMany(cameraConfig => _cameraProvider.Frames(intervalSeconds).Select(frame => (cameraConfig, frame)))
+                // Skip frames when there are no maps to localize against
+                .SkipWhile(_ => _maps.Count == 0)
                 // Localize this client using each new CameraFrame
                 .SubscribeAwait(
                     async (data, cancellationToken) => await Localize(data.cameraConfig, data.frame, cancellationToken),
