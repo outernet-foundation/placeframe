@@ -5,7 +5,10 @@ import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.CaptureFailure;
 import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.CaptureResult;
+import android.hardware.camera2.TotalCaptureResult;
 import android.media.ExifInterface;
 import android.media.Image;
 import android.media.ImageReader;
@@ -31,6 +34,19 @@ public final class AndroidXRCamera2Capture implements AutoCloseable
     // The Unity JNI bridge must poll from the main thread, so this object must never block the caller
     private static final long SessionTimeoutMillis = 10000;
 
+    // A JPEG still paired with the mid-exposure instant its pixels represent, on the elapsedRealtimeNanos base
+    private static final class StillFrame
+    {
+        final byte[] bytes;
+        final long exposureMidpointNanos;
+
+        StillFrame(byte[] bytes, long exposureMidpointNanos)
+        {
+            this.bytes = bytes;
+            this.exposureMidpointNanos = exposureMidpointNanos;
+        }
+    }
+
     private final CameraManager cameraManager;
     private final String cameraId;
     private final int width;
@@ -39,7 +55,14 @@ public final class AndroidXRCamera2Capture implements AutoCloseable
     private final CountDownLatch sessionReady = new CountDownLatch(1);
     private final AtomicReference<String> failure = new AtomicReference<String>();
 
-    private volatile byte[] stillBytes;
+    // The completed pair is published here by the capture handler thread and consumed by the main thread
+    private volatile StillFrame pendingStill;
+    // The three fields below are touched only on the capture handler thread, in either callback arrival order
+    private byte[] pendingStillBytes;
+    private boolean pendingStillResultArrived;
+    private long pendingStillExposureMidpointNanos;
+    // Valid for the still returned by the most recent successful tryTakeStill call; written and read only on the main thread
+    private long lastStillExposureMidpointNanos;
 
     private boolean exifOrientationLogged;
     private long startedAtMillis;
@@ -89,7 +112,8 @@ public final class AndroidXRCamera2Capture implements AutoCloseable
                     ByteBuffer buffer = image.getPlanes()[0].getBuffer();
                     byte[] bytes = new byte[buffer.remaining()];
                     buffer.get(bytes);
-                    stillBytes = bytes;
+                    pendingStillBytes = bytes;
+                    publishPendingStill();
                 }
                 finally
                 {
@@ -180,18 +204,26 @@ public final class AndroidXRCamera2Capture implements AutoCloseable
             return null;
         }
 
-        byte[] bytes = stillBytes;
-        stillBytes = null;
-        if (bytes == null || bytes.length == 0)
+        StillFrame still = pendingStill;
+        pendingStill = null;
+        if (still == null)
         {
             // A capture is already in flight
             return null;
         }
 
+        lastStillExposureMidpointNanos = still.exposureMidpointNanos;
         requestStill();
-        logExifOrientationOnce(bytes);
+        logExifOrientationOnce(still.bytes);
 
-        return bytes;
+        return still.bytes;
+    }
+
+    // Returns the mid-exposure instant, on the elapsedRealtimeNanos base, of the still that the most recent
+    // successful tryTakeStill call returned
+    public long getLastStillExposureMidpointNanos()
+    {
+        return lastStillExposureMidpointNanos;
     }
 
     private void requestStill() throws CameraAccessException
@@ -206,7 +238,58 @@ public final class AndroidXRCamera2Capture implements AutoCloseable
         request.addTarget(imageReader.getSurface());
         captureSession.capture(request.build(), new CameraCaptureSession.CaptureCallback()
         {
+            @Override
+            public void onCaptureCompleted(CameraCaptureSession session, CaptureRequest request,
+                    TotalCaptureResult result)
+            {
+                Long sensorTimestamp = result.get(CaptureResult.SENSOR_TIMESTAMP);
+                Long exposureTime = result.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+                if (sensorTimestamp == null || exposureTime == null)
+                {
+                    Log.e(LogTag, "The capture result carries no sensor timestamp or exposure time");
+                    pendingStillExposureMidpointNanos = 0L;
+                }
+                else
+                {
+                    // SENSOR_TIMESTAMP is the start of the exposure of the first sensor row
+                    pendingStillExposureMidpointNanos = sensorTimestamp + exposureTime / 2;
+                }
+                pendingStillResultArrived = true;
+                publishPendingStill();
+            }
+
+            @Override
+            public void onCaptureFailed(CameraCaptureSession session, CaptureRequest request,
+                    CaptureFailure captureFailure)
+            {
+                Log.i(LogTag, "Still capture failed with reason " + captureFailure.getReason()
+                        + "; requesting a replacement");
+                pendingStillBytes = null;
+                pendingStillResultArrived = false;
+                try
+                {
+                    requestStill();
+                }
+                catch (CameraAccessException e)
+                {
+                    fail("Replacement capture request failed: " + e.getMessage());
+                }
+            }
         }, captureHandler);
+    }
+
+    // Runs on the capture handler thread; publishes the pair once both halves of the in-flight capture have arrived,
+    // in either arrival order, so the consumed bytes and timestamp can never belong to different captures
+    private void publishPendingStill()
+    {
+        if (pendingStillBytes == null || !pendingStillResultArrived)
+        {
+            return;
+        }
+
+        pendingStill = new StillFrame(pendingStillBytes, pendingStillExposureMidpointNanos);
+        pendingStillBytes = null;
+        pendingStillResultArrived = false;
     }
 
     // The out-of-band intrinsics config must report the rotation the delivered JPEG carries, so log it for the first still
