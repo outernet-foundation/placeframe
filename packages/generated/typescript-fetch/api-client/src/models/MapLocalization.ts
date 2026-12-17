@@ -13,6 +13,13 @@
  */
 
 import { mapValues } from '../runtime';
+import type { CalibrationEstimate } from './CalibrationEstimate';
+import {
+    CalibrationEstimateFromJSON,
+    CalibrationEstimateFromJSONTyped,
+    CalibrationEstimateToJSON,
+    CalibrationEstimateToJSONTyped,
+} from './CalibrationEstimate';
 import type { Transform } from './Transform';
 import {
     TransformFromJSON,
@@ -45,19 +52,31 @@ export interface MapLocalization {
      * @type {Transform}
      * @memberof MapLocalization
      */
-    cameraFromMapTransform: Transform;
+    cameraFromMapTransform?: Transform;
     /**
      * 
      * @type {Transform}
      * @memberof MapLocalization
      */
-    mapTransform: Transform;
+    mapTransform?: Transform;
     /**
      * 
      * @type {LocalizationMetrics}
      * @memberof MapLocalization
      */
-    metrics: LocalizationMetrics;
+    metrics?: LocalizationMetrics;
+    /**
+     * 
+     * @type {string}
+     * @memberof MapLocalization
+     */
+    stateBundle: string;
+    /**
+     * 
+     * @type {CalibrationEstimate}
+     * @memberof MapLocalization
+     */
+    calibrationEstimate?: CalibrationEstimate;
 }
 
 /**
@@ -65,9 +84,7 @@ export interface MapLocalization {
  */
 export function instanceOfMapLocalization(value: object): value is MapLocalization {
     if (!('id' in value) || value['id'] === undefined) return false;
-    if (!('cameraFromMapTransform' in value) || value['cameraFromMapTransform'] === undefined) return false;
-    if (!('mapTransform' in value) || value['mapTransform'] === undefined) return false;
-    if (!('metrics' in value) || value['metrics'] === undefined) return false;
+    if (!('stateBundle' in value) || value['stateBundle'] === undefined) return false;
     return true;
 }
 
@@ -82,9 +99,11 @@ export function MapLocalizationFromJSONTyped(json: any, ignoreDiscriminator: boo
     return {
         
         'id': json['id'],
-        'cameraFromMapTransform': TransformFromJSON(json['camera_from_map_transform']),
-        'mapTransform': TransformFromJSON(json['map_transform']),
-        'metrics': LocalizationMetricsFromJSON(json['metrics']),
+        'cameraFromMapTransform': json['camera_from_map_transform'] == null ? undefined : TransformFromJSON(json['camera_from_map_transform']),
+        'mapTransform': json['map_transform'] == null ? undefined : TransformFromJSON(json['map_transform']),
+        'metrics': json['metrics'] == null ? undefined : LocalizationMetricsFromJSON(json['metrics']),
+        'stateBundle': json['state_bundle'],
+        'calibrationEstimate': json['calibration_estimate'] == null ? undefined : CalibrationEstimateFromJSON(json['calibration_estimate']),
     };
 }
 
@@ -103,6 +122,8 @@ export function MapLocalizationToJSONTyped(value?: MapLocalization | null, ignor
         'camera_from_map_transform': TransformToJSON(value['cameraFromMapTransform']),
         'map_transform': TransformToJSON(value['mapTransform']),
         'metrics': LocalizationMetricsToJSON(value['metrics']),
+        'state_bundle': value['stateBundle'],
+        'calibration_estimate': CalibrationEstimateToJSON(value['calibrationEstimate']),
     };
 }
 

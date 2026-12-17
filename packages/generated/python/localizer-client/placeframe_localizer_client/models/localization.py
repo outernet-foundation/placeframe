@@ -17,9 +17,10 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict
-from typing import Any, ClassVar, Dict, List
+from pydantic import BaseModel, ConfigDict, StrictStr
+from typing import Any, ClassVar, Dict, List, Optional
 from uuid import UUID
+from placeframe_localizer_client.models.calibration_estimate import CalibrationEstimate
 from placeframe_localizer_client.models.localization_metrics import LocalizationMetrics
 from placeframe_localizer_client.models.transform import Transform
 from typing import Optional, Set
@@ -31,10 +32,12 @@ class Localization(BaseModel):
     Localization
     """ # noqa: E501
     id: UUID
-    transform: Transform
-    metrics: LocalizationMetrics
+    transform: Optional[Transform] = None
+    metrics: Optional[LocalizationMetrics] = None
+    state_bundle: StrictStr
+    calibration_estimate: Optional[CalibrationEstimate] = None
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["id", "transform", "metrics"]
+    __properties: ClassVar[List[str]] = ["id", "transform", "metrics", "state_bundle", "calibration_estimate"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -83,6 +86,9 @@ class Localization(BaseModel):
         # override the default output from pydantic by calling `to_dict()` of metrics
         if self.metrics:
             _dict['metrics'] = self.metrics.to_dict()
+        # override the default output from pydantic by calling `to_dict()` of calibration_estimate
+        if self.calibration_estimate:
+            _dict['calibration_estimate'] = self.calibration_estimate.to_dict()
         # puts key-value pairs in additional_properties in the top level
         if self.additional_properties is not None:
             for _key, _value in self.additional_properties.items():
@@ -102,7 +108,9 @@ class Localization(BaseModel):
         _obj = cls.model_validate({
             "id": obj.get("id"),
             "transform": Transform.from_dict(obj["transform"]) if obj.get("transform") is not None else None,
-            "metrics": LocalizationMetrics.from_dict(obj["metrics"]) if obj.get("metrics") is not None else None
+            "metrics": LocalizationMetrics.from_dict(obj["metrics"]) if obj.get("metrics") is not None else None,
+            "state_bundle": obj.get("state_bundle"),
+            "calibration_estimate": CalibrationEstimate.from_dict(obj["calibration_estimate"]) if obj.get("calibration_estimate") is not None else None
         })
         # store additional fields in additional_properties
         for _key in obj.keys():

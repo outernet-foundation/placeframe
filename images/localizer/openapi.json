@@ -21,6 +21,11 @@
                 "$ref": "#/components/schemas/LocalizationRequest"
               },
               "encoding": {
+                "calibration_estimate": {
+                  "contentType": "application/json",
+                  "explode": false,
+                  "allowReserved": false
+                },
                 "camera_config": {
                   "contentType": "application/json",
                   "explode": false,
@@ -32,6 +37,11 @@
                   "allowReserved": false
                 },
                 "reconstruction_ids": {
+                  "contentType": "application/json",
+                  "explode": false,
+                  "allowReserved": false
+                },
+                "vio_pose": {
                   "contentType": "application/json",
                   "explode": false,
                   "allowReserved": false
@@ -132,6 +142,110 @@
         ],
         "title": "AxisConvention"
       },
+      "CalibrationEstimate": {
+        "properties": {
+          "camera_config": {
+            "$ref": "#/components/schemas/CameraConfig"
+          },
+          "head_from_camera_pose": {
+            "$ref": "#/components/schemas/Transform"
+          },
+          "held_out_residual": {
+            "nullable": true,
+            "type": "number",
+            "format": "double"
+          },
+          "sample_count": {
+            "type": "integer",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "camera_config",
+          "head_from_camera_pose"
+        ],
+        "title": "CalibrationEstimate"
+      },
+      "CameraConfig": {
+        "properties": {
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "orientation": {
+            "type": "string",
+            "enum": [
+              "TOP_LEFT",
+              "TOP_RIGHT",
+              "BOTTOM_RIGHT",
+              "BOTTOM_LEFT",
+              "LEFT_TOP",
+              "RIGHT_TOP",
+              "RIGHT_BOTTOM",
+              "LEFT_BOTTOM"
+            ]
+          },
+          "fx": {
+            "type": "number",
+            "format": "double"
+          },
+          "fy": {
+            "type": "number",
+            "format": "double"
+          },
+          "cx": {
+            "type": "number",
+            "format": "double"
+          },
+          "cy": {
+            "type": "number",
+            "format": "double"
+          },
+          "k1": {
+            "type": "number",
+            "format": "double",
+            "default": 0.0
+          },
+          "k2": {
+            "type": "number",
+            "format": "double",
+            "default": 0.0
+          },
+          "p1": {
+            "type": "number",
+            "format": "double",
+            "default": 0.0
+          },
+          "p2": {
+            "type": "number",
+            "format": "double",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "cx",
+          "cy",
+          "fx",
+          "fy",
+          "height",
+          "orientation",
+          "width"
+        ],
+        "title": "CameraConfig"
+      },
+      "DiagnosticLevel": {
+        "type": "string",
+        "enum": [
+          "none",
+          "summary",
+          "full"
+        ],
+        "title": "DiagnosticLevel"
+      },
       "Float3": {
         "properties": {
           "x": {
@@ -190,17 +304,25 @@
             "format": "uuid"
           },
           "transform": {
+            "nullable": true,
             "$ref": "#/components/schemas/Transform"
           },
           "metrics": {
+            "nullable": true,
             "$ref": "#/components/schemas/LocalizationMetrics"
+          },
+          "state_bundle": {
+            "type": "string"
+          },
+          "calibration_estimate": {
+            "nullable": true,
+            "$ref": "#/components/schemas/CalibrationEstimate"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "metrics",
-          "transform"
+          "state_bundle"
         ],
         "title": "Localization"
       },
@@ -238,7 +360,17 @@
           "confidence_is_calibrated": {
             "type": "boolean"
           },
+          "hypothesis_count": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "hypothesis_probability": {
+            "nullable": true,
+            "type": "number",
+            "format": "double"
+          },
           "measurement_covariance": {
+            "nullable": true,
             "items": {
               "items": {
                 "type": "number",
@@ -249,6 +381,7 @@
             "type": "array"
           },
           "pnp_covariance": {
+            "nullable": true,
             "items": {
               "items": {
                 "type": "number",
@@ -269,12 +402,10 @@
           "confidence_tight",
           "inlier_coverage",
           "inlier_ratio",
-          "measurement_covariance",
           "num_correspondences",
           "num_inliers",
           "num_matches",
           "pipeline_version",
-          "pnp_covariance",
           "reprojection_error_median"
         ],
         "title": "LocalizationMetrics"
@@ -295,10 +426,26 @@
             "type": "object"
           },
           "camera_config": {
-            "$ref": "#/components/schemas/PinholeCameraConfig"
+            "$ref": "#/components/schemas/CameraConfig"
           },
           "axis_convention": {
             "$ref": "#/components/schemas/AxisConvention"
+          },
+          "vio_pose": {
+            "nullable": true,
+            "$ref": "#/components/schemas/Transform"
+          },
+          "state_bundle": {
+            "nullable": true,
+            "type": "string"
+          },
+          "calibration_estimate": {
+            "nullable": true,
+            "$ref": "#/components/schemas/CalibrationEstimate"
+          },
+          "diagnostics": {
+            "nullable": true,
+            "$ref": "#/components/schemas/DiagnosticLevel"
           },
           "retrieval_top_k": {
             "nullable": true,
@@ -342,56 +489,6 @@
           "phase"
         ],
         "title": "PhaseTiming"
-      },
-      "PinholeCameraConfig": {
-        "properties": {
-          "width": {
-            "type": "integer"
-          },
-          "height": {
-            "type": "integer"
-          },
-          "orientation": {
-            "type": "string",
-            "enum": [
-              "TOP_LEFT",
-              "TOP_RIGHT",
-              "BOTTOM_RIGHT",
-              "BOTTOM_LEFT",
-              "LEFT_TOP",
-              "RIGHT_TOP",
-              "RIGHT_BOTTOM",
-              "LEFT_BOTTOM"
-            ]
-          },
-          "fx": {
-            "type": "number",
-            "format": "double"
-          },
-          "fy": {
-            "type": "number",
-            "format": "double"
-          },
-          "cx": {
-            "type": "number",
-            "format": "double"
-          },
-          "cy": {
-            "type": "number",
-            "format": "double"
-          }
-        },
-        "type": "object",
-        "required": [
-          "cx",
-          "cy",
-          "fx",
-          "fy",
-          "height",
-          "orientation",
-          "width"
-        ],
-        "title": "PinholeCameraConfig"
       },
       "ReconstructionMetrics": {
         "properties": {

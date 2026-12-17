@@ -14,6 +14,8 @@
 
 # import models into model package
 from placeframe_api_client.models.axis_convention import AxisConvention
+from placeframe_api_client.models.calibration_estimate import CalibrationEstimate
+from placeframe_api_client.models.camera_config import CameraConfig
 from placeframe_api_client.models.capture_session_batch_update import CaptureSessionBatchUpdate
 from placeframe_api_client.models.capture_session_create import CaptureSessionCreate
 from placeframe_api_client.models.capture_session_manifest import CaptureSessionManifest
@@ -24,6 +26,7 @@ from placeframe_api_client.models.delete_capture_session404_response import Dele
 from placeframe_api_client.models.delete_capture_session409_response import DeleteCaptureSession409Response
 from placeframe_api_client.models.delete_reconstruction409_response import DeleteReconstruction409Response
 from placeframe_api_client.models.device_type import DeviceType
+from placeframe_api_client.models.diagnostic_level import DiagnosticLevel
 from placeframe_api_client.models.expanded_capture_session import ExpandedCaptureSession
 from placeframe_api_client.models.expanded_reconstruction import ExpandedReconstruction
 from placeframe_api_client.models.float3 import Float3
@@ -39,7 +42,6 @@ from placeframe_api_client.models.localization_map_update import LocalizationMap
 from placeframe_api_client.models.localization_metrics import LocalizationMetrics
 from placeframe_api_client.models.map_localization import MapLocalization
 from placeframe_api_client.models.phase_timing import PhaseTiming
-from placeframe_api_client.models.pinhole_camera_config import PinholeCameraConfig
 from placeframe_api_client.models.reconstruction_create import ReconstructionCreate
 from placeframe_api_client.models.reconstruction_create_with_options import ReconstructionCreateWithOptions
 from placeframe_api_client.models.reconstruction_metrics import ReconstructionMetrics

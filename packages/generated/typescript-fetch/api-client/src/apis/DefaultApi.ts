@@ -19,6 +19,16 @@ import {
     AxisConventionToJSON,
 } from '../models/AxisConvention';
 import {
+    type CalibrationEstimate,
+    CalibrationEstimateFromJSON,
+    CalibrationEstimateToJSON,
+} from '../models/CalibrationEstimate';
+import {
+    type CameraConfig,
+    CameraConfigFromJSON,
+    CameraConfigToJSON,
+} from '../models/CameraConfig';
+import {
     type CaptureSessionBatchUpdate,
     CaptureSessionBatchUpdateFromJSON,
     CaptureSessionBatchUpdateToJSON,
@@ -69,6 +79,11 @@ import {
     DeviceTypeToJSON,
 } from '../models/DeviceType';
 import {
+    type DiagnosticLevel,
+    DiagnosticLevelFromJSON,
+    DiagnosticLevelToJSON,
+} from '../models/DiagnosticLevel';
+import {
     type GetCaptureSessions400Response,
     GetCaptureSessions400ResponseFromJSON,
     GetCaptureSessions400ResponseToJSON,
@@ -109,11 +124,6 @@ import {
     MapLocalizationToJSON,
 } from '../models/MapLocalization';
 import {
-    type PinholeCameraConfig,
-    PinholeCameraConfigFromJSON,
-    PinholeCameraConfigToJSON,
-} from '../models/PinholeCameraConfig';
-import {
     type ReconstructionCreateWithOptions,
     ReconstructionCreateWithOptionsFromJSON,
     ReconstructionCreateWithOptionsToJSON,
@@ -133,6 +143,11 @@ import {
     ServerInfoFromJSON,
     ServerInfoToJSON,
 } from '../models/ServerInfo';
+import {
+    type Transform,
+    TransformFromJSON,
+    TransformToJSON,
+} from '../models/Transform';
 
 export interface CreateCaptureSessionRequest {
     deviceType: DeviceType;
@@ -261,9 +276,13 @@ export interface ListLocalizationEvaluationsRequest {
 
 export interface LocalizeImageRequest {
     mapIds: Array<string>;
-    cameraConfig: PinholeCameraConfig;
+    cameraConfig: CameraConfig;
     axisConvention: AxisConvention;
     image: Blob;
+    vioPose?: Transform;
+    stateBundle?: string | null;
+    calibrationEstimate?: CalibrationEstimate;
+    diagnostics?: DiagnosticLevel;
     retrievalTopK?: number | null;
     ransacThreshold?: number | null;
 }
@@ -1830,11 +1849,27 @@ export class DefaultApi extends runtime.BaseAPI {
         }
 
         if (requestParameters['cameraConfig'] != null) {
-            formParams.append('camera_config', new Blob([JSON.stringify(PinholeCameraConfigToJSON(requestParameters['cameraConfig']))], { type: "application/json", }));
+            formParams.append('camera_config', new Blob([JSON.stringify(CameraConfigToJSON(requestParameters['cameraConfig']))], { type: "application/json", }));
                     }
 
         if (requestParameters['axisConvention'] != null) {
             formParams.append('axis_convention', requestParameters['axisConvention'] as any);
+        }
+
+        if (requestParameters['vioPose'] != null) {
+            formParams.append('vio_pose', new Blob([JSON.stringify(TransformToJSON(requestParameters['vioPose']))], { type: "application/json", }));
+                    }
+
+        if (requestParameters['stateBundle'] != null) {
+            formParams.append('state_bundle', requestParameters['stateBundle'] as any);
+        }
+
+        if (requestParameters['calibrationEstimate'] != null) {
+            formParams.append('calibration_estimate', new Blob([JSON.stringify(CalibrationEstimateToJSON(requestParameters['calibrationEstimate']))], { type: "application/json", }));
+                    }
+
+        if (requestParameters['diagnostics'] != null) {
+            formParams.append('diagnostics', requestParameters['diagnostics'] as any);
         }
 
         if (requestParameters['retrievalTopK'] != null) {

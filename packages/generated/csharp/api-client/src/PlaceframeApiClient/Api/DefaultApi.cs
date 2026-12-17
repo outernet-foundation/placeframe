@@ -603,10 +603,14 @@ namespace PlaceframeApiClient.Api
         /// <param name="cameraConfig"></param>
         /// <param name="axisConvention"></param>
         /// <param name="image"></param>
+        /// <param name="vioPose"> (optional)</param>
+        /// <param name="stateBundle"> (optional)</param>
+        /// <param name="calibrationEstimate"> (optional)</param>
+        /// <param name="diagnostics"> (optional)</param>
         /// <param name="retrievalTopK"> (optional)</param>
         /// <param name="ransacThreshold"> (optional)</param>
         /// <returns>List&lt;MapLocalization&gt;</returns>
-        List<MapLocalization> LocalizeImage(List<Guid> mapIds, PinholeCameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, int? retrievalTopK = default, double? ransacThreshold = default);
+        List<MapLocalization> LocalizeImage(List<Guid> mapIds, CameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, Transform? vioPose = default, string? stateBundle = default, CalibrationEstimate? calibrationEstimate = default, DiagnosticLevel? diagnostics = default, int? retrievalTopK = default, double? ransacThreshold = default);
 
         /// <summary>
         /// LocalizeImage
@@ -619,10 +623,14 @@ namespace PlaceframeApiClient.Api
         /// <param name="cameraConfig"></param>
         /// <param name="axisConvention"></param>
         /// <param name="image"></param>
+        /// <param name="vioPose"> (optional)</param>
+        /// <param name="stateBundle"> (optional)</param>
+        /// <param name="calibrationEstimate"> (optional)</param>
+        /// <param name="diagnostics"> (optional)</param>
         /// <param name="retrievalTopK"> (optional)</param>
         /// <param name="ransacThreshold"> (optional)</param>
         /// <returns>ApiResponse of List&lt;MapLocalization&gt;</returns>
-        ApiResponse<List<MapLocalization>> LocalizeImageWithHttpInfo(List<Guid> mapIds, PinholeCameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, int? retrievalTopK = default, double? ransacThreshold = default);
+        ApiResponse<List<MapLocalization>> LocalizeImageWithHttpInfo(List<Guid> mapIds, CameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, Transform? vioPose = default, string? stateBundle = default, CalibrationEstimate? calibrationEstimate = default, DiagnosticLevel? diagnostics = default, int? retrievalTopK = default, double? ransacThreshold = default);
         /// <summary>
         /// PauseReconstruction
         /// </summary>
@@ -1497,11 +1505,15 @@ namespace PlaceframeApiClient.Api
         /// <param name="cameraConfig"></param>
         /// <param name="axisConvention"></param>
         /// <param name="image"></param>
+        /// <param name="vioPose"> (optional)</param>
+        /// <param name="stateBundle"> (optional)</param>
+        /// <param name="calibrationEstimate"> (optional)</param>
+        /// <param name="diagnostics"> (optional)</param>
         /// <param name="retrievalTopK"> (optional)</param>
         /// <param name="ransacThreshold"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of List&lt;MapLocalization&gt;</returns>
-        System.Threading.Tasks.Task<List<MapLocalization>> LocalizeImageAsync(List<Guid> mapIds, PinholeCameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, int? retrievalTopK = default, double? ransacThreshold = default, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<List<MapLocalization>> LocalizeImageAsync(List<Guid> mapIds, CameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, Transform? vioPose = default, string? stateBundle = default, CalibrationEstimate? calibrationEstimate = default, DiagnosticLevel? diagnostics = default, int? retrievalTopK = default, double? ransacThreshold = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// LocalizeImage
@@ -1514,11 +1526,15 @@ namespace PlaceframeApiClient.Api
         /// <param name="cameraConfig"></param>
         /// <param name="axisConvention"></param>
         /// <param name="image"></param>
+        /// <param name="vioPose"> (optional)</param>
+        /// <param name="stateBundle"> (optional)</param>
+        /// <param name="calibrationEstimate"> (optional)</param>
+        /// <param name="diagnostics"> (optional)</param>
         /// <param name="retrievalTopK"> (optional)</param>
         /// <param name="ransacThreshold"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (List&lt;MapLocalization&gt;)</returns>
-        System.Threading.Tasks.Task<ApiResponse<List<MapLocalization>>> LocalizeImageWithHttpInfoAsync(List<Guid> mapIds, PinholeCameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, int? retrievalTopK = default, double? ransacThreshold = default, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ApiResponse<List<MapLocalization>>> LocalizeImageWithHttpInfoAsync(List<Guid> mapIds, CameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, Transform? vioPose = default, string? stateBundle = default, CalibrationEstimate? calibrationEstimate = default, DiagnosticLevel? diagnostics = default, int? retrievalTopK = default, double? ransacThreshold = default, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// PauseReconstruction
         /// </summary>
@@ -5373,12 +5389,16 @@ namespace PlaceframeApiClient.Api
         /// <param name="cameraConfig"></param>
         /// <param name="axisConvention"></param>
         /// <param name="image"></param>
+        /// <param name="vioPose"> (optional)</param>
+        /// <param name="stateBundle"> (optional)</param>
+        /// <param name="calibrationEstimate"> (optional)</param>
+        /// <param name="diagnostics"> (optional)</param>
         /// <param name="retrievalTopK"> (optional)</param>
         /// <param name="ransacThreshold"> (optional)</param>
         /// <returns>List&lt;MapLocalization&gt;</returns>
-        public List<MapLocalization> LocalizeImage(List<Guid> mapIds, PinholeCameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, int? retrievalTopK = default, double? ransacThreshold = default)
+        public List<MapLocalization> LocalizeImage(List<Guid> mapIds, CameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, Transform? vioPose = default, string? stateBundle = default, CalibrationEstimate? calibrationEstimate = default, DiagnosticLevel? diagnostics = default, int? retrievalTopK = default, double? ransacThreshold = default)
         {
-            PlaceframeApiClient.Client.ApiResponse<List<MapLocalization>> localVarResponse = LocalizeImageWithHttpInfo(mapIds, cameraConfig, axisConvention, image, retrievalTopK, ransacThreshold);
+            PlaceframeApiClient.Client.ApiResponse<List<MapLocalization>> localVarResponse = LocalizeImageWithHttpInfo(mapIds, cameraConfig, axisConvention, image, vioPose, stateBundle, calibrationEstimate, diagnostics, retrievalTopK, ransacThreshold);
             return localVarResponse.Data;
         }
 
@@ -5390,10 +5410,14 @@ namespace PlaceframeApiClient.Api
         /// <param name="cameraConfig"></param>
         /// <param name="axisConvention"></param>
         /// <param name="image"></param>
+        /// <param name="vioPose"> (optional)</param>
+        /// <param name="stateBundle"> (optional)</param>
+        /// <param name="calibrationEstimate"> (optional)</param>
+        /// <param name="diagnostics"> (optional)</param>
         /// <param name="retrievalTopK"> (optional)</param>
         /// <param name="ransacThreshold"> (optional)</param>
         /// <returns>ApiResponse of List&lt;MapLocalization&gt;</returns>
-        public PlaceframeApiClient.Client.ApiResponse<List<MapLocalization>> LocalizeImageWithHttpInfo(List<Guid> mapIds, PinholeCameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, int? retrievalTopK = default, double? ransacThreshold = default)
+        public PlaceframeApiClient.Client.ApiResponse<List<MapLocalization>> LocalizeImageWithHttpInfo(List<Guid> mapIds, CameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, Transform? vioPose = default, string? stateBundle = default, CalibrationEstimate? calibrationEstimate = default, DiagnosticLevel? diagnostics = default, int? retrievalTopK = default, double? ransacThreshold = default)
         {
             // verify the required parameter 'mapIds' is set
             if (mapIds == null)
@@ -5444,6 +5468,47 @@ namespace PlaceframeApiClient.Api
             }
             // Primitive types (int, string, bool) go as standard form fields
             localVarRequestOptions.FormParameters.Add("axis_convention", PlaceframeApiClient.Client.ClientUtils.ParameterToString(axisConvention));
+            if (vioPose != null)
+            {
+                // COMPLEX TYPE: Serialize to JSON and add as a "File" with application/json header
+                if (vioPose != null)
+                {
+                    var _json_vioPose = Newtonsoft.Json.JsonConvert.SerializeObject(vioPose, this.ApiClient.SerializerSettings);
+                    var _stream_vioPose = new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes(_json_vioPose));
+
+                    // Add as a file parameter with null filename and application/json content type
+                    localVarRequestOptions.FileParameters.Add("vio_pose", new PlaceframeApiClient.Client.FileParameter(null, "application/json", _stream_vioPose));
+                }
+            }
+            if (stateBundle != null)
+            {
+                // Primitive types (int, string, bool) go as standard form fields
+                localVarRequestOptions.FormParameters.Add("state_bundle", PlaceframeApiClient.Client.ClientUtils.ParameterToString(stateBundle));
+            }
+            if (calibrationEstimate != null)
+            {
+                // COMPLEX TYPE: Serialize to JSON and add as a "File" with application/json header
+                if (calibrationEstimate != null)
+                {
+                    var _json_calibrationEstimate = Newtonsoft.Json.JsonConvert.SerializeObject(calibrationEstimate, this.ApiClient.SerializerSettings);
+                    var _stream_calibrationEstimate = new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes(_json_calibrationEstimate));
+
+                    // Add as a file parameter with null filename and application/json content type
+                    localVarRequestOptions.FileParameters.Add("calibration_estimate", new PlaceframeApiClient.Client.FileParameter(null, "application/json", _stream_calibrationEstimate));
+                }
+            }
+            if (diagnostics != null)
+            {
+                // COMPLEX TYPE: Serialize to JSON and add as a "File" with application/json header
+                if (diagnostics != null)
+                {
+                    var _json_diagnostics = Newtonsoft.Json.JsonConvert.SerializeObject(diagnostics, this.ApiClient.SerializerSettings);
+                    var _stream_diagnostics = new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes(_json_diagnostics));
+
+                    // Add as a file parameter with null filename and application/json content type
+                    localVarRequestOptions.FileParameters.Add("diagnostics", new PlaceframeApiClient.Client.FileParameter(null, "application/json", _stream_diagnostics));
+                }
+            }
             if (retrievalTopK != null)
             {
                 // Primitive types (int, string, bool) go as standard form fields
@@ -5477,13 +5542,17 @@ namespace PlaceframeApiClient.Api
         /// <param name="cameraConfig"></param>
         /// <param name="axisConvention"></param>
         /// <param name="image"></param>
+        /// <param name="vioPose"> (optional)</param>
+        /// <param name="stateBundle"> (optional)</param>
+        /// <param name="calibrationEstimate"> (optional)</param>
+        /// <param name="diagnostics"> (optional)</param>
         /// <param name="retrievalTopK"> (optional)</param>
         /// <param name="ransacThreshold"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of List&lt;MapLocalization&gt;</returns>
-        public async System.Threading.Tasks.Task<List<MapLocalization>> LocalizeImageAsync(List<Guid> mapIds, PinholeCameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, int? retrievalTopK = default, double? ransacThreshold = default, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<List<MapLocalization>> LocalizeImageAsync(List<Guid> mapIds, CameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, Transform? vioPose = default, string? stateBundle = default, CalibrationEstimate? calibrationEstimate = default, DiagnosticLevel? diagnostics = default, int? retrievalTopK = default, double? ransacThreshold = default, System.Threading.CancellationToken cancellationToken = default)
         {
-            PlaceframeApiClient.Client.ApiResponse<List<MapLocalization>> localVarResponse = await LocalizeImageWithHttpInfoAsync(mapIds, cameraConfig, axisConvention, image, retrievalTopK, ransacThreshold, cancellationToken).ConfigureAwait(false);
+            PlaceframeApiClient.Client.ApiResponse<List<MapLocalization>> localVarResponse = await LocalizeImageWithHttpInfoAsync(mapIds, cameraConfig, axisConvention, image, vioPose, stateBundle, calibrationEstimate, diagnostics, retrievalTopK, ransacThreshold, cancellationToken).ConfigureAwait(false);
             return localVarResponse.Data;
         }
 
@@ -5495,11 +5564,15 @@ namespace PlaceframeApiClient.Api
         /// <param name="cameraConfig"></param>
         /// <param name="axisConvention"></param>
         /// <param name="image"></param>
+        /// <param name="vioPose"> (optional)</param>
+        /// <param name="stateBundle"> (optional)</param>
+        /// <param name="calibrationEstimate"> (optional)</param>
+        /// <param name="diagnostics"> (optional)</param>
         /// <param name="retrievalTopK"> (optional)</param>
         /// <param name="ransacThreshold"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (List&lt;MapLocalization&gt;)</returns>
-        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<List<MapLocalization>>> LocalizeImageWithHttpInfoAsync(List<Guid> mapIds, PinholeCameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, int? retrievalTopK = default, double? ransacThreshold = default, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<PlaceframeApiClient.Client.ApiResponse<List<MapLocalization>>> LocalizeImageWithHttpInfoAsync(List<Guid> mapIds, CameraConfig cameraConfig, AxisConvention axisConvention, FileParameter image, Transform? vioPose = default, string? stateBundle = default, CalibrationEstimate? calibrationEstimate = default, DiagnosticLevel? diagnostics = default, int? retrievalTopK = default, double? ransacThreshold = default, System.Threading.CancellationToken cancellationToken = default)
         {
             // verify the required parameter 'mapIds' is set
             if (mapIds == null)
@@ -5552,6 +5625,47 @@ namespace PlaceframeApiClient.Api
             }
             // Primitive types (int, string, bool) go as standard form fields
             localVarRequestOptions.FormParameters.Add("axis_convention", PlaceframeApiClient.Client.ClientUtils.ParameterToString(axisConvention));
+            if (vioPose != null)
+            {
+                // COMPLEX TYPE: Serialize to JSON and add as a "File" with application/json header
+                if (vioPose != null)
+                {
+                    var _json_vioPose = Newtonsoft.Json.JsonConvert.SerializeObject(vioPose, this.ApiClient.SerializerSettings);
+                    var _stream_vioPose = new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes(_json_vioPose));
+
+                    // Add as a file parameter with null filename and application/json content type
+                    localVarRequestOptions.FileParameters.Add("vio_pose", new PlaceframeApiClient.Client.FileParameter(null, "application/json", _stream_vioPose));
+                }
+            }
+            if (stateBundle != null)
+            {
+                // Primitive types (int, string, bool) go as standard form fields
+                localVarRequestOptions.FormParameters.Add("state_bundle", PlaceframeApiClient.Client.ClientUtils.ParameterToString(stateBundle));
+            }
+            if (calibrationEstimate != null)
+            {
+                // COMPLEX TYPE: Serialize to JSON and add as a "File" with application/json header
+                if (calibrationEstimate != null)
+                {
+                    var _json_calibrationEstimate = Newtonsoft.Json.JsonConvert.SerializeObject(calibrationEstimate, this.ApiClient.SerializerSettings);
+                    var _stream_calibrationEstimate = new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes(_json_calibrationEstimate));
+
+                    // Add as a file parameter with null filename and application/json content type
+                    localVarRequestOptions.FileParameters.Add("calibration_estimate", new PlaceframeApiClient.Client.FileParameter(null, "application/json", _stream_calibrationEstimate));
+                }
+            }
+            if (diagnostics != null)
+            {
+                // COMPLEX TYPE: Serialize to JSON and add as a "File" with application/json header
+                if (diagnostics != null)
+                {
+                    var _json_diagnostics = Newtonsoft.Json.JsonConvert.SerializeObject(diagnostics, this.ApiClient.SerializerSettings);
+                    var _stream_diagnostics = new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes(_json_diagnostics));
+
+                    // Add as a file parameter with null filename and application/json content type
+                    localVarRequestOptions.FileParameters.Add("diagnostics", new PlaceframeApiClient.Client.FileParameter(null, "application/json", _stream_diagnostics));
+                }
+            }
             if (retrievalTopK != null)
             {
                 // Primitive types (int, string, bool) go as standard form fields

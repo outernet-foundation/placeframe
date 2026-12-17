@@ -29,6 +29,9 @@ __all__ = [
     "ApiAttributeError",
     "ApiException",
     "AxisConvention",
+    "CalibrationEstimate",
+    "CameraConfig",
+    "DiagnosticLevel",
     "Float3",
     "Float4",
     "Localization",
@@ -36,7 +39,6 @@ __all__ = [
     "LocalizeImage400Response",
     "LocalizeImage400ResponseExtra",
     "PhaseTiming",
-    "PinholeCameraConfig",
     "ReconstructionMetrics",
     "Transform",
 ]
@@ -57,6 +59,9 @@ from placeframe_localizer_client.exceptions import ApiException as ApiException
 
 # import models into sdk package
 from placeframe_localizer_client.models.axis_convention import AxisConvention as AxisConvention
+from placeframe_localizer_client.models.calibration_estimate import CalibrationEstimate as CalibrationEstimate
+from placeframe_localizer_client.models.camera_config import CameraConfig as CameraConfig
+from placeframe_localizer_client.models.diagnostic_level import DiagnosticLevel as DiagnosticLevel
 from placeframe_localizer_client.models.float3 import Float3 as Float3
 from placeframe_localizer_client.models.float4 import Float4 as Float4
 from placeframe_localizer_client.models.localization import Localization as Localization
@@ -64,7 +69,6 @@ from placeframe_localizer_client.models.localization_metrics import Localization
 from placeframe_localizer_client.models.localize_image400_response import LocalizeImage400Response as LocalizeImage400Response
 from placeframe_localizer_client.models.localize_image400_response_extra import LocalizeImage400ResponseExtra as LocalizeImage400ResponseExtra
 from placeframe_localizer_client.models.phase_timing import PhaseTiming as PhaseTiming
-from placeframe_localizer_client.models.pinhole_camera_config import PinholeCameraConfig as PinholeCameraConfig
 from placeframe_localizer_client.models.reconstruction_metrics import ReconstructionMetrics as ReconstructionMetrics
 from placeframe_localizer_client.models.transform import Transform as Transform
 

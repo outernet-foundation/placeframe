@@ -6,6 +6,8 @@ src/apis/DefaultApi.ts
 src/apis/index.ts
 src/index.ts
 src/models/AxisConvention.ts
+src/models/CalibrationEstimate.ts
+src/models/CameraConfig.ts
 src/models/CaptureSessionBatchUpdate.ts
 src/models/CaptureSessionCreate.ts
 src/models/CaptureSessionManifest.ts
@@ -16,6 +18,7 @@ src/models/DeleteCaptureSession404Response.ts
 src/models/DeleteCaptureSession409Response.ts
 src/models/DeleteReconstruction409Response.ts
 src/models/DeviceType.ts
+src/models/DiagnosticLevel.ts
 src/models/ExpandedCaptureSession.ts
 src/models/ExpandedReconstruction.ts
 src/models/Float3.ts
@@ -31,7 +34,6 @@ src/models/LocalizationMapUpdate.ts
 src/models/LocalizationMetrics.ts
 src/models/MapLocalization.ts
 src/models/PhaseTiming.ts
-src/models/PinholeCameraConfig.ts
 src/models/ReconstructionCreate.ts
 src/models/ReconstructionCreateWithOptions.ts
 src/models/ReconstructionMetrics.ts

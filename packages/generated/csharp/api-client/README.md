@@ -173,6 +173,8 @@ Class | Method | HTTP request | Description
 ## Documentation for Models
 
  - [Model.AxisConvention](docs/AxisConvention.md)
+ - [Model.CalibrationEstimate](docs/CalibrationEstimate.md)
+ - [Model.CameraConfig](docs/CameraConfig.md)
  - [Model.CaptureSessionBatchUpdate](docs/CaptureSessionBatchUpdate.md)
  - [Model.CaptureSessionCreate](docs/CaptureSessionCreate.md)
  - [Model.CaptureSessionManifest](docs/CaptureSessionManifest.md)
@@ -183,6 +185,7 @@ Class | Method | HTTP request | Description
  - [Model.DeleteCaptureSession409Response](docs/DeleteCaptureSession409Response.md)
  - [Model.DeleteReconstruction409Response](docs/DeleteReconstruction409Response.md)
  - [Model.DeviceType](docs/DeviceType.md)
+ - [Model.DiagnosticLevel](docs/DiagnosticLevel.md)
  - [Model.ExpandedCaptureSession](docs/ExpandedCaptureSession.md)
  - [Model.ExpandedReconstruction](docs/ExpandedReconstruction.md)
  - [Model.Float3](docs/Float3.md)
@@ -198,7 +201,6 @@ Class | Method | HTTP request | Description
  - [Model.LocalizationMetrics](docs/LocalizationMetrics.md)
  - [Model.MapLocalization](docs/MapLocalization.md)
  - [Model.PhaseTiming](docs/PhaseTiming.md)
- - [Model.PinholeCameraConfig](docs/PinholeCameraConfig.md)
  - [Model.ReconstructionCreate](docs/ReconstructionCreate.md)
  - [Model.ReconstructionCreateWithOptions](docs/ReconstructionCreateWithOptions.md)
  - [Model.ReconstructionMetrics](docs/ReconstructionMetrics.md)

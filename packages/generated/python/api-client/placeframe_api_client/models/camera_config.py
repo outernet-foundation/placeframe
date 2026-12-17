@@ -18,14 +18,14 @@ import re  # noqa: F401
 import json
 
 from pydantic import BaseModel, ConfigDict, StrictFloat, StrictInt, StrictStr, field_validator
-from typing import Any, ClassVar, Dict, List, Union
+from typing import Any, ClassVar, Dict, List, Optional, Union
 from typing import Optional, Set
 from typing_extensions import Self
 from pydantic_core import to_jsonable_python
 
-class PinholeCameraConfig(BaseModel):
+class CameraConfig(BaseModel):
     """
-    PinholeCameraConfig
+    CameraConfig
     """ # noqa: E501
     width: StrictInt
     height: StrictInt
@@ -34,8 +34,12 @@ class PinholeCameraConfig(BaseModel):
     fy: Union[StrictFloat, StrictInt]
     cx: Union[StrictFloat, StrictInt]
     cy: Union[StrictFloat, StrictInt]
+    k1: Optional[Union[StrictFloat, StrictInt]] = 0.0
+    k2: Optional[Union[StrictFloat, StrictInt]] = 0.0
+    p1: Optional[Union[StrictFloat, StrictInt]] = 0.0
+    p2: Optional[Union[StrictFloat, StrictInt]] = 0.0
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["width", "height", "orientation", "fx", "fy", "cx", "cy"]
+    __properties: ClassVar[List[str]] = ["width", "height", "orientation", "fx", "fy", "cx", "cy", "k1", "k2", "p1", "p2"]
 
     @field_validator('orientation')
     def orientation_validate_enum(cls, value):
@@ -62,7 +66,7 @@ class PinholeCameraConfig(BaseModel):
 
     @classmethod
     def from_json(cls, json_str: str) -> Optional[Self]:
-        """Create an instance of PinholeCameraConfig from a JSON string"""
+        """Create an instance of CameraConfig from a JSON string"""
         return cls.from_dict(json.loads(json_str))
 
     def to_dict(self) -> Dict[str, Any]:
@@ -94,7 +98,7 @@ class PinholeCameraConfig(BaseModel):
 
     @classmethod
     def from_dict(cls, obj: Optional[Dict[str, Any]]) -> Optional[Self]:
-        """Create an instance of PinholeCameraConfig from a dict"""
+        """Create an instance of CameraConfig from a dict"""
         if obj is None:
             return None
 
@@ -108,7 +112,11 @@ class PinholeCameraConfig(BaseModel):
             "fx": obj.get("fx"),
             "fy": obj.get("fy"),
             "cx": obj.get("cx"),
-            "cy": obj.get("cy")
+            "cy": obj.get("cy"),
+            "k1": obj.get("k1") if obj.get("k1") is not None else 0.0,
+            "k2": obj.get("k2") if obj.get("k2") is not None else 0.0,
+            "p1": obj.get("p1") if obj.get("p1") is not None else 0.0,
+            "p2": obj.get("p2") if obj.get("p2") is not None else 0.0
         })
         # store additional fields in additional_properties
         for _key in obj.keys():

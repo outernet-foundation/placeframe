@@ -91,6 +91,9 @@ Class | Method | HTTP request | Description
 ## Documentation For Models
 
  - [AxisConvention](docs/AxisConvention.md)
+ - [CalibrationEstimate](docs/CalibrationEstimate.md)
+ - [CameraConfig](docs/CameraConfig.md)
+ - [DiagnosticLevel](docs/DiagnosticLevel.md)
  - [Float3](docs/Float3.md)
  - [Float4](docs/Float4.md)
  - [Localization](docs/Localization.md)
@@ -98,7 +101,6 @@ Class | Method | HTTP request | Description
  - [LocalizeImage400Response](docs/LocalizeImage400Response.md)
  - [LocalizeImage400ResponseExtra](docs/LocalizeImage400ResponseExtra.md)
  - [PhaseTiming](docs/PhaseTiming.md)
- - [PinholeCameraConfig](docs/PinholeCameraConfig.md)
  - [ReconstructionMetrics](docs/ReconstructionMetrics.md)
  - [Transform](docs/Transform.md)
 

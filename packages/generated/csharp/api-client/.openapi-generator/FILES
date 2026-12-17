@@ -24,6 +24,8 @@ src/PlaceframeApiClient/Client/RetryConfiguration.cs
 src/PlaceframeApiClient/Client/WebRequestPathBuilder.cs
 src/PlaceframeApiClient/Model/AbstractOpenAPISchema.cs
 src/PlaceframeApiClient/Model/AxisConvention.cs
+src/PlaceframeApiClient/Model/CalibrationEstimate.cs
+src/PlaceframeApiClient/Model/CameraConfig.cs
 src/PlaceframeApiClient/Model/CaptureSessionBatchUpdate.cs
 src/PlaceframeApiClient/Model/CaptureSessionCreate.cs
 src/PlaceframeApiClient/Model/CaptureSessionManifest.cs
@@ -34,6 +36,7 @@ src/PlaceframeApiClient/Model/DeleteCaptureSession404Response.cs
 src/PlaceframeApiClient/Model/DeleteCaptureSession409Response.cs
 src/PlaceframeApiClient/Model/DeleteReconstruction409Response.cs
 src/PlaceframeApiClient/Model/DeviceType.cs
+src/PlaceframeApiClient/Model/DiagnosticLevel.cs
 src/PlaceframeApiClient/Model/ExpandedCaptureSession.cs
 src/PlaceframeApiClient/Model/ExpandedReconstruction.cs
 src/PlaceframeApiClient/Model/Float3.cs
@@ -49,7 +52,6 @@ src/PlaceframeApiClient/Model/LocalizationMapUpdate.cs
 src/PlaceframeApiClient/Model/LocalizationMetrics.cs
 src/PlaceframeApiClient/Model/MapLocalization.cs
 src/PlaceframeApiClient/Model/PhaseTiming.cs
-src/PlaceframeApiClient/Model/PinholeCameraConfig.cs
 src/PlaceframeApiClient/Model/ReconstructionCreate.cs
 src/PlaceframeApiClient/Model/ReconstructionCreateWithOptions.cs
 src/PlaceframeApiClient/Model/ReconstructionMetrics.cs

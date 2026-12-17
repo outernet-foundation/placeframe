@@ -10,6 +10,9 @@ placeframe_localizer_client/configuration.py
 placeframe_localizer_client/exceptions.py
 placeframe_localizer_client/models/__init__.py
 placeframe_localizer_client/models/axis_convention.py
+placeframe_localizer_client/models/calibration_estimate.py
+placeframe_localizer_client/models/camera_config.py
+placeframe_localizer_client/models/diagnostic_level.py
 placeframe_localizer_client/models/float3.py
 placeframe_localizer_client/models/float4.py
 placeframe_localizer_client/models/localization.py
@@ -17,7 +20,6 @@ placeframe_localizer_client/models/localization_metrics.py
 placeframe_localizer_client/models/localize_image400_response.py
 placeframe_localizer_client/models/localize_image400_response_extra.py
 placeframe_localizer_client/models/phase_timing.py
-placeframe_localizer_client/models/pinhole_camera_config.py
 placeframe_localizer_client/models/reconstruction_metrics.py
 placeframe_localizer_client/models/transform.py
 placeframe_localizer_client/py.typed

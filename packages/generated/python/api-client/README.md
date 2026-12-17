@@ -132,6 +132,8 @@ Class | Method | HTTP request | Description
 ## Documentation For Models
 
  - [AxisConvention](docs/AxisConvention.md)
+ - [CalibrationEstimate](docs/CalibrationEstimate.md)
+ - [CameraConfig](docs/CameraConfig.md)
  - [CaptureSessionBatchUpdate](docs/CaptureSessionBatchUpdate.md)
  - [CaptureSessionCreate](docs/CaptureSessionCreate.md)
  - [CaptureSessionManifest](docs/CaptureSessionManifest.md)
@@ -142,6 +144,7 @@ Class | Method | HTTP request | Description
  - [DeleteCaptureSession409Response](docs/DeleteCaptureSession409Response.md)
  - [DeleteReconstruction409Response](docs/DeleteReconstruction409Response.md)
  - [DeviceType](docs/DeviceType.md)
+ - [DiagnosticLevel](docs/DiagnosticLevel.md)
  - [ExpandedCaptureSession](docs/ExpandedCaptureSession.md)
  - [ExpandedReconstruction](docs/ExpandedReconstruction.md)
  - [Float3](docs/Float3.md)
@@ -157,7 +160,6 @@ Class | Method | HTTP request | Description
  - [LocalizationMetrics](docs/LocalizationMetrics.md)
  - [MapLocalization](docs/MapLocalization.md)
  - [PhaseTiming](docs/PhaseTiming.md)
- - [PinholeCameraConfig](docs/PinholeCameraConfig.md)
  - [ReconstructionCreate](docs/ReconstructionCreate.md)
  - [ReconstructionCreateWithOptions](docs/ReconstructionCreateWithOptions.md)
  - [ReconstructionMetrics](docs/ReconstructionMetrics.md)

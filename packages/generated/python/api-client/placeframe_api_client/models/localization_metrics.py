@@ -18,7 +18,7 @@ import re  # noqa: F401
 import json
 
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictFloat, StrictInt, StrictStr
-from typing import Any, ClassVar, Dict, List, Union
+from typing import Any, ClassVar, Dict, List, Optional, Union
 from typing import Optional, Set
 from typing_extensions import Self
 from pydantic_core import to_jsonable_python
@@ -36,11 +36,13 @@ class LocalizationMetrics(BaseModel):
     confidence_tight: Union[StrictFloat, StrictInt]
     confidence_loose: Union[StrictFloat, StrictInt]
     confidence_is_calibrated: StrictBool
-    measurement_covariance: List[List[Union[StrictFloat, StrictInt]]]
-    pnp_covariance: List[List[Union[StrictFloat, StrictInt]]]
+    hypothesis_count: Optional[StrictInt] = None
+    hypothesis_probability: Optional[Union[StrictFloat, StrictInt]] = None
+    measurement_covariance: Optional[List[List[Union[StrictFloat, StrictInt]]]] = None
+    pnp_covariance: Optional[List[List[Union[StrictFloat, StrictInt]]]] = None
     pipeline_version: StrictStr
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["inlier_ratio", "reprojection_error_median", "num_inliers", "num_correspondences", "num_matches", "inlier_coverage", "confidence_tight", "confidence_loose", "confidence_is_calibrated", "measurement_covariance", "pnp_covariance", "pipeline_version"]
+    __properties: ClassVar[List[str]] = ["inlier_ratio", "reprojection_error_median", "num_inliers", "num_correspondences", "num_matches", "inlier_coverage", "confidence_tight", "confidence_loose", "confidence_is_calibrated", "hypothesis_count", "hypothesis_probability", "measurement_covariance", "pnp_covariance", "pipeline_version"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -88,6 +90,26 @@ class LocalizationMetrics(BaseModel):
             for _key, _value in self.additional_properties.items():
                 _dict[_key] = _value
 
+        # set to None if hypothesis_count (nullable) is None
+        # and model_fields_set contains the field
+        if self.hypothesis_count is None and "hypothesis_count" in self.model_fields_set:
+            _dict['hypothesis_count'] = None
+
+        # set to None if hypothesis_probability (nullable) is None
+        # and model_fields_set contains the field
+        if self.hypothesis_probability is None and "hypothesis_probability" in self.model_fields_set:
+            _dict['hypothesis_probability'] = None
+
+        # set to None if measurement_covariance (nullable) is None
+        # and model_fields_set contains the field
+        if self.measurement_covariance is None and "measurement_covariance" in self.model_fields_set:
+            _dict['measurement_covariance'] = None
+
+        # set to None if pnp_covariance (nullable) is None
+        # and model_fields_set contains the field
+        if self.pnp_covariance is None and "pnp_covariance" in self.model_fields_set:
+            _dict['pnp_covariance'] = None
+
         return _dict
 
     @classmethod
@@ -109,6 +131,8 @@ class LocalizationMetrics(BaseModel):
             "confidence_tight": obj.get("confidence_tight"),
             "confidence_loose": obj.get("confidence_loose"),
             "confidence_is_calibrated": obj.get("confidence_is_calibrated"),
+            "hypothesis_count": obj.get("hypothesis_count"),
+            "hypothesis_probability": obj.get("hypothesis_probability"),
             "measurement_covariance": obj.get("measurement_covariance"),
             "pnp_covariance": obj.get("pnp_covariance"),
             "pipeline_version": obj.get("pipeline_version")

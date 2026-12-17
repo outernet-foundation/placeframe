@@ -21,6 +21,8 @@ from typing import List, Optional, Tuple, Union
 from typing_extensions import Annotated
 from uuid import UUID
 from placeframe_api_client.models.axis_convention import AxisConvention
+from placeframe_api_client.models.calibration_estimate import CalibrationEstimate
+from placeframe_api_client.models.camera_config import CameraConfig
 from placeframe_api_client.models.capture_session_batch_update import CaptureSessionBatchUpdate
 from placeframe_api_client.models.capture_session_create import CaptureSessionCreate
 from placeframe_api_client.models.capture_session_manifest import CaptureSessionManifest
@@ -28,6 +30,7 @@ from placeframe_api_client.models.capture_session_read import CaptureSessionRead
 from placeframe_api_client.models.capture_session_update import CaptureSessionUpdate
 from placeframe_api_client.models.capture_sessions_expanded import CaptureSessionsExpanded
 from placeframe_api_client.models.device_type import DeviceType
+from placeframe_api_client.models.diagnostic_level import DiagnosticLevel
 from placeframe_api_client.models.localization_evaluation_create import LocalizationEvaluationCreate
 from placeframe_api_client.models.localization_evaluation_read import LocalizationEvaluationRead
 from placeframe_api_client.models.localization_map_batch_update import LocalizationMapBatchUpdate
@@ -35,11 +38,11 @@ from placeframe_api_client.models.localization_map_create import LocalizationMap
 from placeframe_api_client.models.localization_map_read import LocalizationMapRead
 from placeframe_api_client.models.localization_map_update import LocalizationMapUpdate
 from placeframe_api_client.models.map_localization import MapLocalization
-from placeframe_api_client.models.pinhole_camera_config import PinholeCameraConfig
 from placeframe_api_client.models.reconstruction_create_with_options import ReconstructionCreateWithOptions
 from placeframe_api_client.models.reconstruction_metrics import ReconstructionMetrics
 from placeframe_api_client.models.reconstruction_read_with_queue import ReconstructionReadWithQueue
 from placeframe_api_client.models.server_info import ServerInfo
+from placeframe_api_client.models.transform import Transform
 
 from placeframe_api_client.api_client import ApiClient, RequestSerialized
 from placeframe_api_client.api_response import ApiResponse
@@ -8186,9 +8189,13 @@ class DefaultApi:
     async def localize_image(
         self,
         map_ids: List[UUID],
-        camera_config: PinholeCameraConfig,
+        camera_config: CameraConfig,
         axis_convention: AxisConvention,
         image: Union[StrictBytes, StrictStr, Tuple[StrictStr, StrictBytes]],
+        vio_pose: Optional[Transform] = None,
+        state_bundle: Optional[StrictStr] = None,
+        calibration_estimate: Optional[CalibrationEstimate] = None,
+        diagnostics: Optional[DiagnosticLevel] = None,
         retrieval_top_k: Optional[StrictInt] = None,
         ransac_threshold: Optional[Union[StrictFloat, StrictInt]] = None,
         _request_timeout: Union[
@@ -8210,11 +8217,19 @@ class DefaultApi:
         :param map_ids: (required)
         :type map_ids: List[UUID]
         :param camera_config: (required)
-        :type camera_config: PinholeCameraConfig
+        :type camera_config: CameraConfig
         :param axis_convention: (required)
         :type axis_convention: AxisConvention
         :param image: (required)
         :type image: bytes
+        :param vio_pose:
+        :type vio_pose: Transform
+        :param state_bundle:
+        :type state_bundle: str
+        :param calibration_estimate:
+        :type calibration_estimate: CalibrationEstimate
+        :param diagnostics:
+        :type diagnostics: DiagnosticLevel
         :param retrieval_top_k:
         :type retrieval_top_k: int
         :param ransac_threshold:
@@ -8246,6 +8261,10 @@ class DefaultApi:
             camera_config=camera_config,
             axis_convention=axis_convention,
             image=image,
+            vio_pose=vio_pose,
+            state_bundle=state_bundle,
+            calibration_estimate=calibration_estimate,
+            diagnostics=diagnostics,
             retrieval_top_k=retrieval_top_k,
             ransac_threshold=ransac_threshold,
             _request_auth=_request_auth,
@@ -8273,9 +8292,13 @@ class DefaultApi:
     async def localize_image_with_http_info(
         self,
         map_ids: List[UUID],
-        camera_config: PinholeCameraConfig,
+        camera_config: CameraConfig,
         axis_convention: AxisConvention,
         image: Union[StrictBytes, StrictStr, Tuple[StrictStr, StrictBytes]],
+        vio_pose: Optional[Transform] = None,
+        state_bundle: Optional[StrictStr] = None,
+        calibration_estimate: Optional[CalibrationEstimate] = None,
+        diagnostics: Optional[DiagnosticLevel] = None,
         retrieval_top_k: Optional[StrictInt] = None,
         ransac_threshold: Optional[Union[StrictFloat, StrictInt]] = None,
         _request_timeout: Union[
@@ -8297,11 +8320,19 @@ class DefaultApi:
         :param map_ids: (required)
         :type map_ids: List[UUID]
         :param camera_config: (required)
-        :type camera_config: PinholeCameraConfig
+        :type camera_config: CameraConfig
         :param axis_convention: (required)
         :type axis_convention: AxisConvention
         :param image: (required)
         :type image: bytes
+        :param vio_pose:
+        :type vio_pose: Transform
+        :param state_bundle:
+        :type state_bundle: str
+        :param calibration_estimate:
+        :type calibration_estimate: CalibrationEstimate
+        :param diagnostics:
+        :type diagnostics: DiagnosticLevel
         :param retrieval_top_k:
         :type retrieval_top_k: int
         :param ransac_threshold:
@@ -8333,6 +8364,10 @@ class DefaultApi:
             camera_config=camera_config,
             axis_convention=axis_convention,
             image=image,
+            vio_pose=vio_pose,
+            state_bundle=state_bundle,
+            calibration_estimate=calibration_estimate,
+            diagnostics=diagnostics,
             retrieval_top_k=retrieval_top_k,
             ransac_threshold=ransac_threshold,
             _request_auth=_request_auth,
@@ -8360,9 +8395,13 @@ class DefaultApi:
     async def localize_image_without_preload_content(
         self,
         map_ids: List[UUID],
-        camera_config: PinholeCameraConfig,
+        camera_config: CameraConfig,
         axis_convention: AxisConvention,
         image: Union[StrictBytes, StrictStr, Tuple[StrictStr, StrictBytes]],
+        vio_pose: Optional[Transform] = None,
+        state_bundle: Optional[StrictStr] = None,
+        calibration_estimate: Optional[CalibrationEstimate] = None,
+        diagnostics: Optional[DiagnosticLevel] = None,
         retrieval_top_k: Optional[StrictInt] = None,
         ransac_threshold: Optional[Union[StrictFloat, StrictInt]] = None,
         _request_timeout: Union[
@@ -8384,11 +8423,19 @@ class DefaultApi:
         :param map_ids: (required)
         :type map_ids: List[UUID]
         :param camera_config: (required)
-        :type camera_config: PinholeCameraConfig
+        :type camera_config: CameraConfig
         :param axis_convention: (required)
         :type axis_convention: AxisConvention
         :param image: (required)
         :type image: bytes
+        :param vio_pose:
+        :type vio_pose: Transform
+        :param state_bundle:
+        :type state_bundle: str
+        :param calibration_estimate:
+        :type calibration_estimate: CalibrationEstimate
+        :param diagnostics:
+        :type diagnostics: DiagnosticLevel
         :param retrieval_top_k:
         :type retrieval_top_k: int
         :param ransac_threshold:
@@ -8420,6 +8467,10 @@ class DefaultApi:
             camera_config=camera_config,
             axis_convention=axis_convention,
             image=image,
+            vio_pose=vio_pose,
+            state_bundle=state_bundle,
+            calibration_estimate=calibration_estimate,
+            diagnostics=diagnostics,
             retrieval_top_k=retrieval_top_k,
             ransac_threshold=ransac_threshold,
             _request_auth=_request_auth,
@@ -8445,6 +8496,10 @@ class DefaultApi:
         camera_config,
         axis_convention,
         image,
+        vio_pose,
+        state_bundle,
+        calibration_estimate,
+        diagnostics,
         retrieval_top_k,
         ransac_threshold,
         _request_auth,
@@ -8478,6 +8533,14 @@ class DefaultApi:
             _form_params.append(('camera_config', camera_config))
         if axis_convention is not None:
             _form_params.append(('axis_convention', axis_convention))
+        if vio_pose is not None:
+            _form_params.append(('vio_pose', vio_pose))
+        if state_bundle is not None:
+            _form_params.append(('state_bundle', state_bundle))
+        if calibration_estimate is not None:
+            _form_params.append(('calibration_estimate', calibration_estimate))
+        if diagnostics is not None:
+            _form_params.append(('diagnostics', diagnostics))
         if retrieval_top_k is not None:
             _form_params.append(('retrieval_top_k', retrieval_top_k))
         if ransac_threshold is not None:

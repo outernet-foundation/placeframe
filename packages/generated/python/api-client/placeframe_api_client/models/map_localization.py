@@ -17,9 +17,10 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict
-from typing import Any, ClassVar, Dict, List
+from pydantic import BaseModel, ConfigDict, StrictStr
+from typing import Any, ClassVar, Dict, List, Optional
 from uuid import UUID
+from placeframe_api_client.models.calibration_estimate import CalibrationEstimate
 from placeframe_api_client.models.localization_metrics import LocalizationMetrics
 from placeframe_api_client.models.transform import Transform
 from typing import Optional, Set
@@ -31,11 +32,13 @@ class MapLocalization(BaseModel):
     MapLocalization
     """ # noqa: E501
     id: UUID
-    camera_from_map_transform: Transform
-    map_transform: Transform
-    metrics: LocalizationMetrics
+    camera_from_map_transform: Optional[Transform] = None
+    map_transform: Optional[Transform] = None
+    metrics: Optional[LocalizationMetrics] = None
+    state_bundle: StrictStr
+    calibration_estimate: Optional[CalibrationEstimate] = None
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["id", "camera_from_map_transform", "map_transform", "metrics"]
+    __properties: ClassVar[List[str]] = ["id", "camera_from_map_transform", "map_transform", "metrics", "state_bundle", "calibration_estimate"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -87,6 +90,9 @@ class MapLocalization(BaseModel):
         # override the default output from pydantic by calling `to_dict()` of metrics
         if self.metrics:
             _dict['metrics'] = self.metrics.to_dict()
+        # override the default output from pydantic by calling `to_dict()` of calibration_estimate
+        if self.calibration_estimate:
+            _dict['calibration_estimate'] = self.calibration_estimate.to_dict()
         # puts key-value pairs in additional_properties in the top level
         if self.additional_properties is not None:
             for _key, _value in self.additional_properties.items():
@@ -107,7 +113,9 @@ class MapLocalization(BaseModel):
             "id": obj.get("id"),
             "camera_from_map_transform": Transform.from_dict(obj["camera_from_map_transform"]) if obj.get("camera_from_map_transform") is not None else None,
             "map_transform": Transform.from_dict(obj["map_transform"]) if obj.get("map_transform") is not None else None,
-            "metrics": LocalizationMetrics.from_dict(obj["metrics"]) if obj.get("metrics") is not None else None
+            "metrics": LocalizationMetrics.from_dict(obj["metrics"]) if obj.get("metrics") is not None else None,
+            "state_bundle": obj.get("state_bundle"),
+            "calibration_estimate": CalibrationEstimate.from_dict(obj["calibration_estimate"]) if obj.get("calibration_estimate") is not None else None
         })
         # store additional fields in additional_properties
         for _key in obj.keys():

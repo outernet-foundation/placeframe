@@ -16,58 +16,82 @@ import { mapValues } from '../runtime';
 /**
  * 
  * @export
- * @interface PinholeCameraConfig
+ * @interface CameraConfig
  */
-export interface PinholeCameraConfig {
+export interface CameraConfig {
     /**
      * 
      * @type {number}
-     * @memberof PinholeCameraConfig
+     * @memberof CameraConfig
      */
     width: number;
     /**
      * 
      * @type {number}
-     * @memberof PinholeCameraConfig
+     * @memberof CameraConfig
      */
     height: number;
     /**
      * 
-     * @type {PinholeCameraConfigOrientationEnum}
-     * @memberof PinholeCameraConfig
+     * @type {CameraConfigOrientationEnum}
+     * @memberof CameraConfig
      */
-    orientation: PinholeCameraConfigOrientationEnum;
+    orientation: CameraConfigOrientationEnum;
     /**
      * 
      * @type {number}
-     * @memberof PinholeCameraConfig
+     * @memberof CameraConfig
      */
     fx: number;
     /**
      * 
      * @type {number}
-     * @memberof PinholeCameraConfig
+     * @memberof CameraConfig
      */
     fy: number;
     /**
      * 
      * @type {number}
-     * @memberof PinholeCameraConfig
+     * @memberof CameraConfig
      */
     cx: number;
     /**
      * 
      * @type {number}
-     * @memberof PinholeCameraConfig
+     * @memberof CameraConfig
      */
     cy: number;
+    /**
+     * 
+     * @type {number}
+     * @memberof CameraConfig
+     */
+    k1?: number;
+    /**
+     * 
+     * @type {number}
+     * @memberof CameraConfig
+     */
+    k2?: number;
+    /**
+     * 
+     * @type {number}
+     * @memberof CameraConfig
+     */
+    p1?: number;
+    /**
+     * 
+     * @type {number}
+     * @memberof CameraConfig
+     */
+    p2?: number;
 }
 
 
 /**
  * @export
  */
-export const PinholeCameraConfigOrientationEnum = {
+export const CameraConfigOrientationEnum = {
     TopLeft: 'TOP_LEFT',
     TopRight: 'TOP_RIGHT',
     BottomRight: 'BOTTOM_RIGHT',
@@ -77,13 +101,13 @@ export const PinholeCameraConfigOrientationEnum = {
     RightBottom: 'RIGHT_BOTTOM',
     LeftBottom: 'LEFT_BOTTOM'
 } as const;
-export type PinholeCameraConfigOrientationEnum = typeof PinholeCameraConfigOrientationEnum[keyof typeof PinholeCameraConfigOrientationEnum];
+export type CameraConfigOrientationEnum = typeof CameraConfigOrientationEnum[keyof typeof CameraConfigOrientationEnum];
 
 
 /**
- * Check if a given object implements the PinholeCameraConfig interface.
+ * Check if a given object implements the CameraConfig interface.
  */
-export function instanceOfPinholeCameraConfig(value: object): value is PinholeCameraConfig {
+export function instanceOfCameraConfig(value: object): value is CameraConfig {
     if (!('width' in value) || value['width'] === undefined) return false;
     if (!('height' in value) || value['height'] === undefined) return false;
     if (!('orientation' in value) || value['orientation'] === undefined) return false;
@@ -94,11 +118,11 @@ export function instanceOfPinholeCameraConfig(value: object): value is PinholeCa
     return true;
 }
 
-export function PinholeCameraConfigFromJSON(json: any): PinholeCameraConfig {
-    return PinholeCameraConfigFromJSONTyped(json, false);
+export function CameraConfigFromJSON(json: any): CameraConfig {
+    return CameraConfigFromJSONTyped(json, false);
 }
 
-export function PinholeCameraConfigFromJSONTyped(json: any, ignoreDiscriminator: boolean): PinholeCameraConfig {
+export function CameraConfigFromJSONTyped(json: any, ignoreDiscriminator: boolean): CameraConfig {
     if (json == null) {
         return json;
     }
@@ -111,14 +135,18 @@ export function PinholeCameraConfigFromJSONTyped(json: any, ignoreDiscriminator:
         'fy': json['fy'],
         'cx': json['cx'],
         'cy': json['cy'],
+        'k1': json['k1'] == null ? undefined : json['k1'],
+        'k2': json['k2'] == null ? undefined : json['k2'],
+        'p1': json['p1'] == null ? undefined : json['p1'],
+        'p2': json['p2'] == null ? undefined : json['p2'],
     };
 }
 
-export function PinholeCameraConfigToJSON(json: any): PinholeCameraConfig {
-    return PinholeCameraConfigToJSONTyped(json, false);
+export function CameraConfigToJSON(json: any): CameraConfig {
+    return CameraConfigToJSONTyped(json, false);
 }
 
-export function PinholeCameraConfigToJSONTyped(value?: PinholeCameraConfig | null, ignoreDiscriminator: boolean = false): any {
+export function CameraConfigToJSONTyped(value?: CameraConfig | null, ignoreDiscriminator: boolean = false): any {
     if (value == null) {
         return value;
     }
@@ -132,6 +160,10 @@ export function PinholeCameraConfigToJSONTyped(value?: PinholeCameraConfig | nul
         'fy': value['fy'],
         'cx': value['cx'],
         'cy': value['cy'],
+        'k1': value['k1'],
+        'k2': value['k2'],
+        'p1': value['p1'],
+        'p2': value['p2'],
     };
 }
 

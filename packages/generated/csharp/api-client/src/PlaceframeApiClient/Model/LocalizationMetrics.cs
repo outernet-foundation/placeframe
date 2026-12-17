@@ -48,10 +48,12 @@ namespace PlaceframeApiClient.Model
         /// <param name="confidenceTight">confidenceTight (required).</param>
         /// <param name="confidenceLoose">confidenceLoose (required).</param>
         /// <param name="confidenceIsCalibrated">confidenceIsCalibrated (required).</param>
-        /// <param name="measurementCovariance">measurementCovariance (required).</param>
-        /// <param name="pnpCovariance">pnpCovariance (required).</param>
+        /// <param name="hypothesisCount">hypothesisCount.</param>
+        /// <param name="hypothesisProbability">hypothesisProbability.</param>
+        /// <param name="measurementCovariance">measurementCovariance.</param>
+        /// <param name="pnpCovariance">pnpCovariance.</param>
         /// <param name="pipelineVersion">pipelineVersion (required).</param>
-        public LocalizationMetrics(double inlierRatio, double reprojectionErrorMedian, int numInliers, int numCorrespondences, int numMatches, double inlierCoverage, double confidenceTight, double confidenceLoose, bool confidenceIsCalibrated, List<List<double>> measurementCovariance, List<List<double>> pnpCovariance, string pipelineVersion)
+        public LocalizationMetrics(double inlierRatio, double reprojectionErrorMedian, int numInliers, int numCorrespondences, int numMatches, double inlierCoverage, double confidenceTight, double confidenceLoose, bool confidenceIsCalibrated, string pipelineVersion)
         {
             this.InlierRatio = inlierRatio;
             this.ReprojectionErrorMedian = reprojectionErrorMedian;
@@ -62,18 +64,6 @@ namespace PlaceframeApiClient.Model
             this.ConfidenceTight = confidenceTight;
             this.ConfidenceLoose = confidenceLoose;
             this.ConfidenceIsCalibrated = confidenceIsCalibrated;
-            // to ensure "measurementCovariance" is required (not null)
-            if (measurementCovariance == null)
-            {
-                throw new ArgumentNullException("measurementCovariance is a required property for LocalizationMetrics and cannot be null");
-            }
-            this.MeasurementCovariance = measurementCovariance;
-            // to ensure "pnpCovariance" is required (not null)
-            if (pnpCovariance == null)
-            {
-                throw new ArgumentNullException("pnpCovariance is a required property for LocalizationMetrics and cannot be null");
-            }
-            this.PnpCovariance = pnpCovariance;
             // to ensure "pipelineVersion" is required (not null)
             if (pipelineVersion == null)
             {
@@ -299,54 +289,6 @@ namespace PlaceframeApiClient.Model
             return _flagConfidenceIsCalibrated;
         }
         /// <summary>
-        /// Gets or Sets MeasurementCovariance
-        /// </summary>
-        [DataMember(Name = "measurement_covariance", IsRequired = true, EmitDefaultValue = true)]
-        public List<List<double>> MeasurementCovariance
-        {
-            get{ return _MeasurementCovariance;}
-            set
-            {
-                _MeasurementCovariance = value;
-                _flagMeasurementCovariance = true;
-            }
-        }
-        private List<List<double>> _MeasurementCovariance;
-        private bool _flagMeasurementCovariance;
-
-        /// <summary>
-        /// Returns false as MeasurementCovariance should not be serialized given that it's read-only.
-        /// </summary>
-        /// <returns>false (boolean)</returns>
-        public bool ShouldSerializeMeasurementCovariance()
-        {
-            return _flagMeasurementCovariance;
-        }
-        /// <summary>
-        /// Gets or Sets PnpCovariance
-        /// </summary>
-        [DataMember(Name = "pnp_covariance", IsRequired = true, EmitDefaultValue = true)]
-        public List<List<double>> PnpCovariance
-        {
-            get{ return _PnpCovariance;}
-            set
-            {
-                _PnpCovariance = value;
-                _flagPnpCovariance = true;
-            }
-        }
-        private List<List<double>> _PnpCovariance;
-        private bool _flagPnpCovariance;
-
-        /// <summary>
-        /// Returns false as PnpCovariance should not be serialized given that it's read-only.
-        /// </summary>
-        /// <returns>false (boolean)</returns>
-        public bool ShouldSerializePnpCovariance()
-        {
-            return _flagPnpCovariance;
-        }
-        /// <summary>
         /// Gets or Sets PipelineVersion
         /// </summary>
         [DataMember(Name = "pipeline_version", IsRequired = true, EmitDefaultValue = true)]
@@ -371,6 +313,102 @@ namespace PlaceframeApiClient.Model
             return _flagPipelineVersion;
         }
         /// <summary>
+        /// Gets or Sets HypothesisCount
+        /// </summary>
+        [DataMember(Name = "hypothesis_count", EmitDefaultValue = true)]
+        public int? HypothesisCount
+        {
+            get{ return _HypothesisCount;}
+            set
+            {
+                _HypothesisCount = value;
+                _flagHypothesisCount = true;
+            }
+        }
+        private int? _HypothesisCount;
+        private bool _flagHypothesisCount;
+
+        /// <summary>
+        /// Returns false as HypothesisCount should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeHypothesisCount()
+        {
+            return _flagHypothesisCount;
+        }
+        /// <summary>
+        /// Gets or Sets HypothesisProbability
+        /// </summary>
+        [DataMember(Name = "hypothesis_probability", EmitDefaultValue = true)]
+        public double? HypothesisProbability
+        {
+            get{ return _HypothesisProbability;}
+            set
+            {
+                _HypothesisProbability = value;
+                _flagHypothesisProbability = true;
+            }
+        }
+        private double? _HypothesisProbability;
+        private bool _flagHypothesisProbability;
+
+        /// <summary>
+        /// Returns false as HypothesisProbability should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeHypothesisProbability()
+        {
+            return _flagHypothesisProbability;
+        }
+        /// <summary>
+        /// Gets or Sets MeasurementCovariance
+        /// </summary>
+        [DataMember(Name = "measurement_covariance", EmitDefaultValue = true)]
+        public List<List<double>> MeasurementCovariance
+        {
+            get{ return _MeasurementCovariance;}
+            set
+            {
+                _MeasurementCovariance = value;
+                _flagMeasurementCovariance = true;
+            }
+        }
+        private List<List<double>> _MeasurementCovariance;
+        private bool _flagMeasurementCovariance;
+
+        /// <summary>
+        /// Returns false as MeasurementCovariance should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeMeasurementCovariance()
+        {
+            return _flagMeasurementCovariance;
+        }
+        /// <summary>
+        /// Gets or Sets PnpCovariance
+        /// </summary>
+        [DataMember(Name = "pnp_covariance", EmitDefaultValue = true)]
+        public List<List<double>> PnpCovariance
+        {
+            get{ return _PnpCovariance;}
+            set
+            {
+                _PnpCovariance = value;
+                _flagPnpCovariance = true;
+            }
+        }
+        private List<List<double>> _PnpCovariance;
+        private bool _flagPnpCovariance;
+
+        /// <summary>
+        /// Returns false as PnpCovariance should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializePnpCovariance()
+        {
+            return _flagPnpCovariance;
+        }
+        /// <summary>
         /// Returns the string presentation of the object
         /// </summary>
         /// <returns>String presentation of the object</returns>
@@ -387,9 +425,11 @@ namespace PlaceframeApiClient.Model
             sb.Append("  ConfidenceTight: ").Append(ConfidenceTight).Append("\n");
             sb.Append("  ConfidenceLoose: ").Append(ConfidenceLoose).Append("\n");
             sb.Append("  ConfidenceIsCalibrated: ").Append(ConfidenceIsCalibrated).Append("\n");
+            sb.Append("  PipelineVersion: ").Append(PipelineVersion).Append("\n");
+            sb.Append("  HypothesisCount: ").Append(HypothesisCount).Append("\n");
+            sb.Append("  HypothesisProbability: ").Append(HypothesisProbability).Append("\n");
             sb.Append("  MeasurementCovariance: ").Append(MeasurementCovariance).Append("\n");
             sb.Append("  PnpCovariance: ").Append(PnpCovariance).Append("\n");
-            sb.Append("  PipelineVersion: ").Append(PipelineVersion).Append("\n");
             sb.Append("}\n");
             return sb.ToString();
         }

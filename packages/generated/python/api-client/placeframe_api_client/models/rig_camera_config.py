@@ -19,9 +19,9 @@ import json
 
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictStr
 from typing import Any, ClassVar, Dict, List
+from placeframe_api_client.models.camera_config import CameraConfig
 from placeframe_api_client.models.float3 import Float3
 from placeframe_api_client.models.float4 import Float4
-from placeframe_api_client.models.pinhole_camera_config import PinholeCameraConfig
 from typing import Optional, Set
 from typing_extensions import Self
 from pydantic_core import to_jsonable_python
@@ -34,7 +34,7 @@ class RigCameraConfig(BaseModel):
     ref_sensor: StrictBool
     rotation: Float4
     translation: Float3
-    camera_config: PinholeCameraConfig
+    camera_config: CameraConfig
     additional_properties: Dict[str, Any] = {}
     __properties: ClassVar[List[str]] = ["id", "ref_sensor", "rotation", "translation", "camera_config"]
 
@@ -109,7 +109,7 @@ class RigCameraConfig(BaseModel):
             "ref_sensor": obj.get("ref_sensor"),
             "rotation": Float4.from_dict(obj["rotation"]) if obj.get("rotation") is not None else None,
             "translation": Float3.from_dict(obj["translation"]) if obj.get("translation") is not None else None,
-            "camera_config": PinholeCameraConfig.from_dict(obj["camera_config"]) if obj.get("camera_config") is not None else None
+            "camera_config": CameraConfig.from_dict(obj["camera_config"]) if obj.get("camera_config") is not None else None
         })
         # store additional fields in additional_properties
         for _key in obj.keys():

@@ -26,10 +26,10 @@ using OpenAPIDateConverter = PlaceframeApiClient.Client.OpenAPIDateConverter;
 namespace PlaceframeApiClient.Model
 {
     /// <summary>
-    /// PinholeCameraConfig
+    /// CameraConfig
     /// </summary>
-    [DataContract(Name = "PinholeCameraConfig")]
-    public partial class PinholeCameraConfig
+    [DataContract(Name = "CameraConfig")]
+    public partial class CameraConfig
     {
         /// <summary>
         /// Defines Orientation
@@ -113,12 +113,12 @@ namespace PlaceframeApiClient.Model
             return _flagOrientation;
         }
         /// <summary>
-        /// Initializes a new instance of the <see cref="PinholeCameraConfig" /> class.
+        /// Initializes a new instance of the <see cref="CameraConfig" /> class.
         /// </summary>
         [JsonConstructorAttribute]
-        protected PinholeCameraConfig() { }
+        protected CameraConfig() { }
         /// <summary>
-        /// Initializes a new instance of the <see cref="PinholeCameraConfig" /> class.
+        /// Initializes a new instance of the <see cref="CameraConfig" /> class.
         /// </summary>
         /// <param name="width">width (required).</param>
         /// <param name="height">height (required).</param>
@@ -127,7 +127,11 @@ namespace PlaceframeApiClient.Model
         /// <param name="fy">fy (required).</param>
         /// <param name="cx">cx (required).</param>
         /// <param name="cy">cy (required).</param>
-        public PinholeCameraConfig(int width, int height, OrientationEnum orientation, double fx, double fy, double cx, double cy)
+        /// <param name="k1">k1 (default to 0.0D).</param>
+        /// <param name="k2">k2 (default to 0.0D).</param>
+        /// <param name="p1">p1 (default to 0.0D).</param>
+        /// <param name="p2">p2 (default to 0.0D).</param>
+        public CameraConfig(int width, int height, OrientationEnum orientation, double fx, double fy, double cx, double cy)
         {
             this.Width = width;
             this.Height = height;
@@ -283,13 +287,109 @@ namespace PlaceframeApiClient.Model
             return _flagCy;
         }
         /// <summary>
+        /// Gets or Sets K1
+        /// </summary>
+        [DataMember(Name = "k1", EmitDefaultValue = false)]
+        public double K1
+        {
+            get{ return _K1;}
+            set
+            {
+                _K1 = value;
+                _flagK1 = true;
+            }
+        }
+        private double _K1 = 0.0D;
+        private bool _flagK1;
+
+        /// <summary>
+        /// Returns false as K1 should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeK1()
+        {
+            return _flagK1;
+        }
+        /// <summary>
+        /// Gets or Sets K2
+        /// </summary>
+        [DataMember(Name = "k2", EmitDefaultValue = false)]
+        public double K2
+        {
+            get{ return _K2;}
+            set
+            {
+                _K2 = value;
+                _flagK2 = true;
+            }
+        }
+        private double _K2 = 0.0D;
+        private bool _flagK2;
+
+        /// <summary>
+        /// Returns false as K2 should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeK2()
+        {
+            return _flagK2;
+        }
+        /// <summary>
+        /// Gets or Sets P1
+        /// </summary>
+        [DataMember(Name = "p1", EmitDefaultValue = false)]
+        public double P1
+        {
+            get{ return _P1;}
+            set
+            {
+                _P1 = value;
+                _flagP1 = true;
+            }
+        }
+        private double _P1 = 0.0D;
+        private bool _flagP1;
+
+        /// <summary>
+        /// Returns false as P1 should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeP1()
+        {
+            return _flagP1;
+        }
+        /// <summary>
+        /// Gets or Sets P2
+        /// </summary>
+        [DataMember(Name = "p2", EmitDefaultValue = false)]
+        public double P2
+        {
+            get{ return _P2;}
+            set
+            {
+                _P2 = value;
+                _flagP2 = true;
+            }
+        }
+        private double _P2 = 0.0D;
+        private bool _flagP2;
+
+        /// <summary>
+        /// Returns false as P2 should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeP2()
+        {
+            return _flagP2;
+        }
+        /// <summary>
         /// Returns the string presentation of the object
         /// </summary>
         /// <returns>String presentation of the object</returns>
         public override string ToString()
         {
             StringBuilder sb = new StringBuilder();
-            sb.Append("class PinholeCameraConfig {\n");
+            sb.Append("class CameraConfig {\n");
             sb.Append("  Width: ").Append(Width).Append("\n");
             sb.Append("  Height: ").Append(Height).Append("\n");
             sb.Append("  Orientation: ").Append(Orientation).Append("\n");
@@ -297,6 +397,10 @@ namespace PlaceframeApiClient.Model
             sb.Append("  Fy: ").Append(Fy).Append("\n");
             sb.Append("  Cx: ").Append(Cx).Append("\n");
             sb.Append("  Cy: ").Append(Cy).Append("\n");
+            sb.Append("  K1: ").Append(K1).Append("\n");
+            sb.Append("  K2: ").Append(K2).Append("\n");
+            sb.Append("  P1: ").Append(P1).Append("\n");
+            sb.Append("  P2: ").Append(P2).Append("\n");
             sb.Append("}\n");
             return sb.ToString();
         }

@@ -14,6 +14,9 @@
 
 # import models into model package
 from placeframe_localizer_client.models.axis_convention import AxisConvention
+from placeframe_localizer_client.models.calibration_estimate import CalibrationEstimate
+from placeframe_localizer_client.models.camera_config import CameraConfig
+from placeframe_localizer_client.models.diagnostic_level import DiagnosticLevel
 from placeframe_localizer_client.models.float3 import Float3
 from placeframe_localizer_client.models.float4 import Float4
 from placeframe_localizer_client.models.localization import Localization
@@ -21,7 +24,6 @@ from placeframe_localizer_client.models.localization_metrics import Localization
 from placeframe_localizer_client.models.localize_image400_response import LocalizeImage400Response
 from placeframe_localizer_client.models.localize_image400_response_extra import LocalizeImage400ResponseExtra
 from placeframe_localizer_client.models.phase_timing import PhaseTiming
-from placeframe_localizer_client.models.pinhole_camera_config import PinholeCameraConfig
 from placeframe_localizer_client.models.reconstruction_metrics import ReconstructionMetrics
 from placeframe_localizer_client.models.transform import Transform
 

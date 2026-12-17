@@ -75,16 +75,28 @@ export interface LocalizationMetrics {
     confidenceIsCalibrated: boolean;
     /**
      * 
-     * @type {Array<Array<number>>}
+     * @type {number}
      * @memberof LocalizationMetrics
      */
-    measurementCovariance: Array<Array<number>>;
+    hypothesisCount?: number | null;
+    /**
+     * 
+     * @type {number}
+     * @memberof LocalizationMetrics
+     */
+    hypothesisProbability?: number | null;
     /**
      * 
      * @type {Array<Array<number>>}
      * @memberof LocalizationMetrics
      */
-    pnpCovariance: Array<Array<number>>;
+    measurementCovariance?: Array<Array<number>> | null;
+    /**
+     * 
+     * @type {Array<Array<number>>}
+     * @memberof LocalizationMetrics
+     */
+    pnpCovariance?: Array<Array<number>> | null;
     /**
      * 
      * @type {string}
@@ -106,8 +118,6 @@ export function instanceOfLocalizationMetrics(value: object): value is Localizat
     if (!('confidenceTight' in value) || value['confidenceTight'] === undefined) return false;
     if (!('confidenceLoose' in value) || value['confidenceLoose'] === undefined) return false;
     if (!('confidenceIsCalibrated' in value) || value['confidenceIsCalibrated'] === undefined) return false;
-    if (!('measurementCovariance' in value) || value['measurementCovariance'] === undefined) return false;
-    if (!('pnpCovariance' in value) || value['pnpCovariance'] === undefined) return false;
     if (!('pipelineVersion' in value) || value['pipelineVersion'] === undefined) return false;
     return true;
 }
@@ -131,8 +141,10 @@ export function LocalizationMetricsFromJSONTyped(json: any, ignoreDiscriminator:
         'confidenceTight': json['confidence_tight'],
         'confidenceLoose': json['confidence_loose'],
         'confidenceIsCalibrated': json['confidence_is_calibrated'],
-        'measurementCovariance': json['measurement_covariance'],
-        'pnpCovariance': json['pnp_covariance'],
+        'hypothesisCount': json['hypothesis_count'] == null ? undefined : json['hypothesis_count'],
+        'hypothesisProbability': json['hypothesis_probability'] == null ? undefined : json['hypothesis_probability'],
+        'measurementCovariance': json['measurement_covariance'] == null ? undefined : json['measurement_covariance'],
+        'pnpCovariance': json['pnp_covariance'] == null ? undefined : json['pnp_covariance'],
         'pipelineVersion': json['pipeline_version'],
     };
 }
@@ -157,6 +169,8 @@ export function LocalizationMetricsToJSONTyped(value?: LocalizationMetrics | nul
         'confidence_tight': value['confidenceTight'],
         'confidence_loose': value['confidenceLoose'],
         'confidence_is_calibrated': value['confidenceIsCalibrated'],
+        'hypothesis_count': value['hypothesisCount'],
+        'hypothesis_probability': value['hypothesisProbability'],
         'measurement_covariance': value['measurementCovariance'],
         'pnp_covariance': value['pnpCovariance'],
         'pipeline_version': value['pipelineVersion'],

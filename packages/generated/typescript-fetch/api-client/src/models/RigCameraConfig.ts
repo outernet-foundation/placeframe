@@ -20,13 +20,13 @@ import {
     Float4ToJSON,
     Float4ToJSONTyped,
 } from './Float4';
-import type { PinholeCameraConfig } from './PinholeCameraConfig';
+import type { CameraConfig } from './CameraConfig';
 import {
-    PinholeCameraConfigFromJSON,
-    PinholeCameraConfigFromJSONTyped,
-    PinholeCameraConfigToJSON,
-    PinholeCameraConfigToJSONTyped,
-} from './PinholeCameraConfig';
+    CameraConfigFromJSON,
+    CameraConfigFromJSONTyped,
+    CameraConfigToJSON,
+    CameraConfigToJSONTyped,
+} from './CameraConfig';
 import type { Float3 } from './Float3';
 import {
     Float3FromJSON,
@@ -67,10 +67,10 @@ export interface RigCameraConfig {
     translation: Float3;
     /**
      * 
-     * @type {PinholeCameraConfig}
+     * @type {CameraConfig}
      * @memberof RigCameraConfig
      */
-    cameraConfig: PinholeCameraConfig;
+    cameraConfig: CameraConfig;
 }
 
 /**
@@ -99,7 +99,7 @@ export function RigCameraConfigFromJSONTyped(json: any, ignoreDiscriminator: boo
         'refSensor': json['ref_sensor'],
         'rotation': Float4FromJSON(json['rotation']),
         'translation': Float3FromJSON(json['translation']),
-        'cameraConfig': PinholeCameraConfigFromJSON(json['camera_config']),
+        'cameraConfig': CameraConfigFromJSON(json['camera_config']),
     };
 }
 
@@ -118,7 +118,7 @@ export function RigCameraConfigToJSONTyped(value?: RigCameraConfig | null, ignor
         'ref_sensor': value['refSensor'],
         'rotation': Float4ToJSON(value['rotation']),
         'translation': Float3ToJSON(value['translation']),
-        'camera_config': PinholeCameraConfigToJSON(value['cameraConfig']),
+        'camera_config': CameraConfigToJSON(value['cameraConfig']),
     };
 }
 

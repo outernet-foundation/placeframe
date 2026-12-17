@@ -101,6 +101,8 @@ All URIs are relative to *http://localhost:8000*
 ### Models
 
 - [AxisConvention](docs/AxisConvention.md)
+- [CalibrationEstimate](docs/CalibrationEstimate.md)
+- [CameraConfig](docs/CameraConfig.md)
 - [CaptureSessionBatchUpdate](docs/CaptureSessionBatchUpdate.md)
 - [CaptureSessionCreate](docs/CaptureSessionCreate.md)
 - [CaptureSessionManifest](docs/CaptureSessionManifest.md)
@@ -111,6 +113,7 @@ All URIs are relative to *http://localhost:8000*
 - [DeleteCaptureSession409Response](docs/DeleteCaptureSession409Response.md)
 - [DeleteReconstruction409Response](docs/DeleteReconstruction409Response.md)
 - [DeviceType](docs/DeviceType.md)
+- [DiagnosticLevel](docs/DiagnosticLevel.md)
 - [ExpandedCaptureSession](docs/ExpandedCaptureSession.md)
 - [ExpandedReconstruction](docs/ExpandedReconstruction.md)
 - [Float3](docs/Float3.md)
@@ -126,7 +129,6 @@ All URIs are relative to *http://localhost:8000*
 - [LocalizationMetrics](docs/LocalizationMetrics.md)
 - [MapLocalization](docs/MapLocalization.md)
 - [PhaseTiming](docs/PhaseTiming.md)
-- [PinholeCameraConfig](docs/PinholeCameraConfig.md)
 - [ReconstructionCreate](docs/ReconstructionCreate.md)
 - [ReconstructionCreateWithOptions](docs/ReconstructionCreateWithOptions.md)
 - [ReconstructionMetrics](docs/ReconstructionMetrics.md)

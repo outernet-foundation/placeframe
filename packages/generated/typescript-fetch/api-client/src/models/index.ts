@@ -1,6 +1,8 @@
 /* tslint:disable */
 /* eslint-disable */
 export * from './AxisConvention';
+export * from './CalibrationEstimate';
+export * from './CameraConfig';
 export * from './CaptureSessionBatchUpdate';
 export * from './CaptureSessionCreate';
 export * from './CaptureSessionManifest';
@@ -11,6 +13,7 @@ export * from './DeleteCaptureSession404Response';
 export * from './DeleteCaptureSession409Response';
 export * from './DeleteReconstruction409Response';
 export * from './DeviceType';
+export * from './DiagnosticLevel';
 export * from './ExpandedCaptureSession';
 export * from './ExpandedReconstruction';
 export * from './Float3';
@@ -26,7 +29,6 @@ export * from './LocalizationMapUpdate';
 export * from './LocalizationMetrics';
 export * from './MapLocalization';
 export * from './PhaseTiming';
-export * from './PinholeCameraConfig';
 export * from './ReconstructionCreate';
 export * from './ReconstructionCreateWithOptions';
 export * from './ReconstructionMetrics';

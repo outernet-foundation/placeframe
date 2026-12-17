@@ -1279,12 +1279,22 @@ paths:
         content:
           multipart/form-data:
             encoding:
+              calibration_estimate:
+                allowReserved: false
+                contentType: application/json
+                explode: false
+                style: form
               camera_config:
                 allowReserved: false
                 contentType: application/json
                 explode: false
                 style: form
               map_ids:
+                allowReserved: false
+                contentType: application/json
+                explode: false
+                style: form
+              vio_pose:
                 allowReserved: false
                 contentType: application/json
                 explode: false
@@ -1347,6 +1357,116 @@ components:
       - UNITY
       title: AxisConvention
       type: string
+    CalibrationEstimate:
+      example:
+        camera_config:
+          p1: 6.84685269835264
+          orientation: TOP_LEFT
+          fx: 2.027123023002322
+          p2: 7.457744773683766
+          fy: 4.145608029883936
+          cx: 7.386281948385884
+          cy: 1.2315135367772556
+          k1: 1.0246457001441578
+          k2: 1.4894159098541704
+          width: 9
+          height: 3
+        head_from_camera_pose:
+          rotation:
+            w: 5.962133916683182
+            x: 0.8008281904610115
+            "y": 6.027456183070403
+            z: 1.4658129805029452
+          translation:
+            x: 5.637376656633329
+            "y": 2.3021358869347655
+            z: 7.061401241503109
+        sample_count: 1
+        held_out_residual: 1.2315135367772556
+      properties:
+        camera_config:
+          $ref: "#/components/schemas/CameraConfig"
+        head_from_camera_pose:
+          $ref: "#/components/schemas/Transform"
+        held_out_residual:
+          format: double
+          nullable: true
+          type: number
+        sample_count:
+          default: 0
+          type: integer
+      required:
+      - camera_config
+      - head_from_camera_pose
+      title: CalibrationEstimate
+      type: object
+    CameraConfig:
+      example:
+        p1: 6.84685269835264
+        orientation: TOP_LEFT
+        fx: 2.027123023002322
+        p2: 7.457744773683766
+        fy: 4.145608029883936
+        cx: 7.386281948385884
+        cy: 1.2315135367772556
+        k1: 1.0246457001441578
+        k2: 1.4894159098541704
+        width: 9
+        height: 3
+      properties:
+        width:
+          type: integer
+        height:
+          type: integer
+        orientation:
+          enum:
+          - TOP_LEFT
+          - TOP_RIGHT
+          - BOTTOM_RIGHT
+          - BOTTOM_LEFT
+          - LEFT_TOP
+          - RIGHT_TOP
+          - RIGHT_BOTTOM
+          - LEFT_BOTTOM
+          type: string
+        fx:
+          format: double
+          type: number
+        fy:
+          format: double
+          type: number
+        cx:
+          format: double
+          type: number
+        cy:
+          format: double
+          type: number
+        k1:
+          default: 0.0
+          format: double
+          type: number
+        k2:
+          default: 0.0
+          format: double
+          type: number
+        p1:
+          default: 0.0
+          format: double
+          type: number
+        p2:
+          default: 0.0
+          format: double
+          type: number
+      required:
+      - cx
+      - cy
+      - fx
+      - fy
+      - height
+      - orientation
+      - width
+      title: CameraConfig
+      type: object
     CaptureSessionBatchUpdate:
       example:
         recorded_at: 2000-01-23T04:56:07.000+00:00
@@ -1419,11 +1539,15 @@ components:
         rigs:
         - cameras:
           - camera_config:
+              p1: 6.84685269835264
               orientation: TOP_LEFT
               fx: 2.027123023002322
+              p2: 7.457744773683766
               fy: 4.145608029883936
               cx: 7.386281948385884
               cy: 1.2315135367772556
+              k1: 1.0246457001441578
+              k2: 1.4894159098541704
               width: 9
               height: 3
             rotation:
@@ -1438,11 +1562,15 @@ components:
             ref_sensor: true
             id: id
           - camera_config:
+              p1: 6.84685269835264
               orientation: TOP_LEFT
               fx: 2.027123023002322
+              p2: 7.457744773683766
               fy: 4.145608029883936
               cx: 7.386281948385884
               cy: 1.2315135367772556
+              k1: 1.0246457001441578
+              k2: 1.4894159098541704
               width: 9
               height: 3
             rotation:
@@ -1459,11 +1587,15 @@ components:
           id: id
         - cameras:
           - camera_config:
+              p1: 6.84685269835264
               orientation: TOP_LEFT
               fx: 2.027123023002322
+              p2: 7.457744773683766
               fy: 4.145608029883936
               cx: 7.386281948385884
               cy: 1.2315135367772556
+              k1: 1.0246457001441578
+              k2: 1.4894159098541704
               width: 9
               height: 3
             rotation:
@@ -1478,11 +1610,15 @@ components:
             ref_sensor: true
             id: id
           - camera_config:
+              p1: 6.84685269835264
               orientation: TOP_LEFT
               fx: 2.027123023002322
+              p2: 7.457744773683766
               fy: 4.145608029883936
               cx: 7.386281948385884
               cy: 1.2315135367772556
+              k1: 1.0246457001441578
+              k2: 1.4894159098541704
               width: 9
               height: 3
             rotation:
@@ -1497,7 +1633,7 @@ components:
             ref_sensor: true
             id: id
           id: id
-        capture_interval_seconds: 1.0246457001441578
+        capture_interval_seconds: 1.1730742509559433
         axis_convention: OPENCV
       properties:
         axis_convention:
@@ -1736,6 +1872,13 @@ components:
       - ARFoundation
       - Zed
       title: DeviceType
+      type: string
+    DiagnosticLevel:
+      enum:
+      - none
+      - summary
+      - full
+      title: DiagnosticLevel
       type: string
     ExpandedCaptureSession:
       example:
@@ -2452,24 +2595,26 @@ components:
       type: object
     LocalizationMetrics:
       example:
-        num_correspondences: 5
         pipeline_version: pipeline_version
-        measurement_covariance:
-        - - 3.616076749251911
-          - 3.616076749251911
-        - - 3.616076749251911
-          - 3.616076749251911
-        confidence_tight: 7.061401241503109
-        inlier_coverage: 2.3021358869347655
         confidence_loose: 9.301444243932576
         num_inliers: 1
         inlier_ratio: 0.8008281904610115
         reprojection_error_median: 6.027456183070403
+        hypothesis_probability: 2.027123023002322
         pnp_covariance:
-        - - 2.027123023002322
-          - 2.027123023002322
-        - - 2.027123023002322
-          - 2.027123023002322
+        - - 7.386281948385884
+          - 7.386281948385884
+        - - 7.386281948385884
+          - 7.386281948385884
+        num_correspondences: 5
+        measurement_covariance:
+        - - 4.145608029883936
+          - 4.145608029883936
+        - - 4.145608029883936
+          - 4.145608029883936
+        confidence_tight: 7.061401241503109
+        inlier_coverage: 2.3021358869347655
+        hypothesis_count: 3
         num_matches: 5
         confidence_is_calibrated: true
       properties:
@@ -2496,12 +2641,20 @@ components:
           type: number
         confidence_is_calibrated:
           type: boolean
+        hypothesis_count:
+          nullable: true
+          type: integer
+        hypothesis_probability:
+          format: double
+          nullable: true
+          type: number
         measurement_covariance:
           items:
             items:
               format: double
               type: number
             type: array
+          nullable: true
           type: array
         pnp_covariance:
           items:
@@ -2509,6 +2662,7 @@ components:
               format: double
               type: number
             type: array
+          nullable: true
           type: array
         pipeline_version:
           type: string
@@ -2518,12 +2672,10 @@ components:
       - confidence_tight
       - inlier_coverage
       - inlier_ratio
-      - measurement_covariance
       - num_correspondences
       - num_inliers
       - num_matches
       - pipeline_version
-      - pnp_covariance
       - reprojection_error_median
       title: LocalizationMetrics
       type: object
@@ -2535,9 +2687,18 @@ components:
             type: string
           type: array
         camera_config:
-          $ref: "#/components/schemas/PinholeCameraConfig"
+          $ref: "#/components/schemas/CameraConfig"
         axis_convention:
           $ref: "#/components/schemas/AxisConvention"
+        vio_pose:
+          $ref: "#/components/schemas/Transform"
+        state_bundle:
+          nullable: true
+          type: string
+        calibration_estimate:
+          $ref: "#/components/schemas/CalibrationEstimate"
+        diagnostics:
+          $ref: "#/components/schemas/DiagnosticLevel"
         retrieval_top_k:
           nullable: true
           type: integer
@@ -2557,6 +2718,31 @@ components:
       type: object
     MapLocalization:
       example:
+        calibration_estimate:
+          camera_config:
+            p1: 6.84685269835264
+            orientation: TOP_LEFT
+            fx: 2.027123023002322
+            p2: 7.457744773683766
+            fy: 4.145608029883936
+            cx: 7.386281948385884
+            cy: 1.2315135367772556
+            k1: 1.0246457001441578
+            k2: 1.4894159098541704
+            width: 9
+            height: 3
+          head_from_camera_pose:
+            rotation:
+              w: 5.962133916683182
+              x: 0.8008281904610115
+              "y": 6.027456183070403
+              z: 1.4658129805029452
+            translation:
+              x: 5.637376656633329
+              "y": 2.3021358869347655
+              z: 7.061401241503109
+          sample_count: 1
+          held_out_residual: 1.2315135367772556
         camera_from_map_transform:
           rotation:
             w: 5.962133916683182
@@ -2567,26 +2753,29 @@ components:
             x: 5.637376656633329
             "y": 2.3021358869347655
             z: 7.061401241503109
+        state_bundle: state_bundle
         id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         metrics:
-          num_correspondences: 5
           pipeline_version: pipeline_version
-          measurement_covariance:
-          - - 3.616076749251911
-            - 3.616076749251911
-          - - 3.616076749251911
-            - 3.616076749251911
-          confidence_tight: 7.061401241503109
-          inlier_coverage: 2.3021358869347655
           confidence_loose: 9.301444243932576
           num_inliers: 1
           inlier_ratio: 0.8008281904610115
           reprojection_error_median: 6.027456183070403
+          hypothesis_probability: 2.027123023002322
           pnp_covariance:
-          - - 2.027123023002322
-            - 2.027123023002322
-          - - 2.027123023002322
-            - 2.027123023002322
+          - - 7.386281948385884
+            - 7.386281948385884
+          - - 7.386281948385884
+            - 7.386281948385884
+          num_correspondences: 5
+          measurement_covariance:
+          - - 4.145608029883936
+            - 4.145608029883936
+          - - 4.145608029883936
+            - 4.145608029883936
+          confidence_tight: 7.061401241503109
+          inlier_coverage: 2.3021358869347655
+          hypothesis_count: 3
           num_matches: 5
           confidence_is_calibrated: true
         map_transform:
@@ -2609,11 +2798,13 @@ components:
           $ref: "#/components/schemas/Transform"
         metrics:
           $ref: "#/components/schemas/LocalizationMetrics"
+        state_bundle:
+          type: string
+        calibration_estimate:
+          $ref: "#/components/schemas/CalibrationEstimate"
       required:
-      - camera_from_map_transform
       - id
-      - map_transform
-      - metrics
+      - state_bundle
       title: MapLocalization
       type: object
     PhaseTiming:
@@ -2632,53 +2823,6 @@ components:
       - duration_seconds
       - phase
       title: PhaseTiming
-      type: object
-    PinholeCameraConfig:
-      example:
-        orientation: TOP_LEFT
-        fx: 2.027123023002322
-        fy: 4.145608029883936
-        cx: 7.386281948385884
-        cy: 1.2315135367772556
-        width: 9
-        height: 3
-      properties:
-        width:
-          type: integer
-        height:
-          type: integer
-        orientation:
-          enum:
-          - TOP_LEFT
-          - TOP_RIGHT
-          - BOTTOM_RIGHT
-          - BOTTOM_LEFT
-          - LEFT_TOP
-          - RIGHT_TOP
-          - RIGHT_BOTTOM
-          - LEFT_BOTTOM
-          type: string
-        fx:
-          format: double
-          type: number
-        fy:
-          format: double
-          type: number
-        cx:
-          format: double
-          type: number
-        cy:
-          format: double
-          type: number
-      required:
-      - cx
-      - cy
-      - fx
-      - fy
-      - height
-      - orientation
-      - width
-      title: PinholeCameraConfig
       type: object
     ReconstructionCreate:
       example:
@@ -3185,11 +3329,15 @@ components:
     RigCameraConfig:
       example:
         camera_config:
+          p1: 6.84685269835264
           orientation: TOP_LEFT
           fx: 2.027123023002322
+          p2: 7.457744773683766
           fy: 4.145608029883936
           cx: 7.386281948385884
           cy: 1.2315135367772556
+          k1: 1.0246457001441578
+          k2: 1.4894159098541704
           width: 9
           height: 3
         rotation:
@@ -3213,7 +3361,7 @@ components:
         translation:
           $ref: "#/components/schemas/Float3"
         camera_config:
-          $ref: "#/components/schemas/PinholeCameraConfig"
+          $ref: "#/components/schemas/CameraConfig"
       required:
       - camera_config
       - id
@@ -3226,11 +3374,15 @@ components:
       example:
         cameras:
         - camera_config:
+            p1: 6.84685269835264
             orientation: TOP_LEFT
             fx: 2.027123023002322
+            p2: 7.457744773683766
             fy: 4.145608029883936
             cx: 7.386281948385884
             cy: 1.2315135367772556
+            k1: 1.0246457001441578
+            k2: 1.4894159098541704
             width: 9
             height: 3
           rotation:
@@ -3245,11 +3397,15 @@ components:
           ref_sensor: true
           id: id
         - camera_config:
+            p1: 6.84685269835264
             orientation: TOP_LEFT
             fx: 2.027123023002322
+            p2: 7.457744773683766
             fy: 4.145608029883936
             cx: 7.386281948385884
             cy: 1.2315135367772556
+            k1: 1.0246457001441578
+            k2: 1.4894159098541704
             width: 9
             height: 3
           rotation:

@@ -10,6 +10,8 @@ placeframe_api_client/configuration.py
 placeframe_api_client/exceptions.py
 placeframe_api_client/models/__init__.py
 placeframe_api_client/models/axis_convention.py
+placeframe_api_client/models/calibration_estimate.py
+placeframe_api_client/models/camera_config.py
 placeframe_api_client/models/capture_session_batch_update.py
 placeframe_api_client/models/capture_session_create.py
 placeframe_api_client/models/capture_session_manifest.py
@@ -20,6 +22,7 @@ placeframe_api_client/models/delete_capture_session404_response.py
 placeframe_api_client/models/delete_capture_session409_response.py
 placeframe_api_client/models/delete_reconstruction409_response.py
 placeframe_api_client/models/device_type.py
+placeframe_api_client/models/diagnostic_level.py
 placeframe_api_client/models/expanded_capture_session.py
 placeframe_api_client/models/expanded_reconstruction.py
 placeframe_api_client/models/float3.py
@@ -35,7 +38,6 @@ placeframe_api_client/models/localization_map_update.py
 placeframe_api_client/models/localization_metrics.py
 placeframe_api_client/models/map_localization.py
 placeframe_api_client/models/phase_timing.py
-placeframe_api_client/models/pinhole_camera_config.py
 placeframe_api_client/models/reconstruction_create.py
 placeframe_api_client/models/reconstruction_create_with_options.py
 placeframe_api_client/models/reconstruction_metrics.py

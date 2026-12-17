@@ -40,30 +40,20 @@ namespace PlaceframeApiClient.Model
         /// Initializes a new instance of the <see cref="MapLocalization" /> class.
         /// </summary>
         /// <param name="id">id (required).</param>
-        /// <param name="cameraFromMapTransform">cameraFromMapTransform (required).</param>
-        /// <param name="mapTransform">mapTransform (required).</param>
-        /// <param name="metrics">metrics (required).</param>
-        public MapLocalization(Guid id, Transform cameraFromMapTransform, Transform mapTransform, LocalizationMetrics metrics)
+        /// <param name="cameraFromMapTransform">cameraFromMapTransform.</param>
+        /// <param name="mapTransform">mapTransform.</param>
+        /// <param name="metrics">metrics.</param>
+        /// <param name="stateBundle">stateBundle (required).</param>
+        /// <param name="calibrationEstimate">calibrationEstimate.</param>
+        public MapLocalization(Guid id, string stateBundle)
         {
             this.Id = id;
-            // to ensure "cameraFromMapTransform" is required (not null)
-            if (cameraFromMapTransform == null)
+            // to ensure "stateBundle" is required (not null)
+            if (stateBundle == null)
             {
-                throw new ArgumentNullException("cameraFromMapTransform is a required property for MapLocalization and cannot be null");
+                throw new ArgumentNullException("stateBundle is a required property for MapLocalization and cannot be null");
             }
-            this.CameraFromMapTransform = cameraFromMapTransform;
-            // to ensure "mapTransform" is required (not null)
-            if (mapTransform == null)
-            {
-                throw new ArgumentNullException("mapTransform is a required property for MapLocalization and cannot be null");
-            }
-            this.MapTransform = mapTransform;
-            // to ensure "metrics" is required (not null)
-            if (metrics == null)
-            {
-                throw new ArgumentNullException("metrics is a required property for MapLocalization and cannot be null");
-            }
-            this.Metrics = metrics;
+            this.StateBundle = stateBundle;
         }
 
         /// <summary>
@@ -91,9 +81,33 @@ namespace PlaceframeApiClient.Model
             return _flagId;
         }
         /// <summary>
+        /// Gets or Sets StateBundle
+        /// </summary>
+        [DataMember(Name = "state_bundle", IsRequired = true, EmitDefaultValue = true)]
+        public string StateBundle
+        {
+            get{ return _StateBundle;}
+            set
+            {
+                _StateBundle = value;
+                _flagStateBundle = true;
+            }
+        }
+        private string _StateBundle;
+        private bool _flagStateBundle;
+
+        /// <summary>
+        /// Returns false as StateBundle should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeStateBundle()
+        {
+            return _flagStateBundle;
+        }
+        /// <summary>
         /// Gets or Sets CameraFromMapTransform
         /// </summary>
-        [DataMember(Name = "camera_from_map_transform", IsRequired = true, EmitDefaultValue = true)]
+        [DataMember(Name = "camera_from_map_transform", EmitDefaultValue = false)]
         public Transform CameraFromMapTransform
         {
             get{ return _CameraFromMapTransform;}
@@ -117,7 +131,7 @@ namespace PlaceframeApiClient.Model
         /// <summary>
         /// Gets or Sets MapTransform
         /// </summary>
-        [DataMember(Name = "map_transform", IsRequired = true, EmitDefaultValue = true)]
+        [DataMember(Name = "map_transform", EmitDefaultValue = false)]
         public Transform MapTransform
         {
             get{ return _MapTransform;}
@@ -141,7 +155,7 @@ namespace PlaceframeApiClient.Model
         /// <summary>
         /// Gets or Sets Metrics
         /// </summary>
-        [DataMember(Name = "metrics", IsRequired = true, EmitDefaultValue = true)]
+        [DataMember(Name = "metrics", EmitDefaultValue = false)]
         public LocalizationMetrics Metrics
         {
             get{ return _Metrics;}
@@ -163,6 +177,30 @@ namespace PlaceframeApiClient.Model
             return _flagMetrics;
         }
         /// <summary>
+        /// Gets or Sets CalibrationEstimate
+        /// </summary>
+        [DataMember(Name = "calibration_estimate", EmitDefaultValue = false)]
+        public CalibrationEstimate CalibrationEstimate
+        {
+            get{ return _CalibrationEstimate;}
+            set
+            {
+                _CalibrationEstimate = value;
+                _flagCalibrationEstimate = true;
+            }
+        }
+        private CalibrationEstimate _CalibrationEstimate;
+        private bool _flagCalibrationEstimate;
+
+        /// <summary>
+        /// Returns false as CalibrationEstimate should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeCalibrationEstimate()
+        {
+            return _flagCalibrationEstimate;
+        }
+        /// <summary>
         /// Returns the string presentation of the object
         /// </summary>
         /// <returns>String presentation of the object</returns>
@@ -171,9 +209,11 @@ namespace PlaceframeApiClient.Model
             StringBuilder sb = new StringBuilder();
             sb.Append("class MapLocalization {\n");
             sb.Append("  Id: ").Append(Id).Append("\n");
+            sb.Append("  StateBundle: ").Append(StateBundle).Append("\n");
             sb.Append("  CameraFromMapTransform: ").Append(CameraFromMapTransform).Append("\n");
             sb.Append("  MapTransform: ").Append(MapTransform).Append("\n");
             sb.Append("  Metrics: ").Append(Metrics).Append("\n");
+            sb.Append("  CalibrationEstimate: ").Append(CalibrationEstimate).Append("\n");
             sb.Append("}\n");
             return sb.ToString();
         }
