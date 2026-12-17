@@ -171,6 +171,9 @@ Each service reads its environment and validates it at boot through a pydantic s
 | `S3_ACCESS_KEY` | string | unset | optional | S3 access key; required when S3_ENDPOINT_URL is set. |
 | `S3_SECRET_KEY` | string | unset | optional | S3 secret key; required when S3_ENDPOINT_URL is set. |
 | `RECONSTRUCTIONS_BUCKET` | string | - | required | S3 bucket the localizer loads reconstruction maps from. |
+| `STATE_BUNDLE_MAX_BYTES` | integer | 262144 | optional | Maximum decoded byte length of a round-tripped tracked-state bundle. |
+| `MAX_HYPOTHESES` | integer | 8 | optional | Maximum hypothesis count in a decoded tracked-state bundle's tracker. |
+| `MAX_CORRESPONDENCE_PAIRS` | integer | 2000 | optional | Maximum 2D-3D correspondence-pair count in a decoded tracked-state bundle. |
 
 ### reconstructor
 
