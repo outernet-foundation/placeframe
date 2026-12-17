@@ -23,10 +23,7 @@ namespace Placeframe.Core
     public struct FilterHealth
     {
         public bool LocalizationLost;
-        public int ConsecutiveRejections;
         public float SecondsSinceLastAccept;
-        public MeasurementRejection LastRejectionReason;
-        public double LastInnovationMahalanobisSquared;
         public bool LocalizerUnavailable;
         public int? RetryAfterSeconds;
 
@@ -34,10 +31,7 @@ namespace Placeframe.Core
             new FilterHealth
             {
                 LocalizationLost = VisualPositioningSystem.IsLocalizationLost,
-                ConsecutiveRejections = VisualPositioningSystem.ConsecutiveNullReplies,
                 SecondsSinceLastAccept = VisualPositioningSystem.SecondsSinceLastAccept,
-                LastRejectionReason = VisualPositioningSystem.LastRejectionReason,
-                LastInnovationMahalanobisSquared = VisualPositioningSystem.LastInnovationMahalanobisSquared,
                 LocalizerUnavailable = VisualPositioningSystem.LocalizerUnavailable,
                 RetryAfterSeconds = VisualPositioningSystem.RetryAfterSeconds,
             };
@@ -83,8 +77,6 @@ namespace Placeframe.Core
         private static bool _localizerUnavailable;
         private static int? _retryAfterSeconds;
 
-        public static bool BypassInnovationGate;
-        public static bool BypassKalman;
         public static DiagnosticLevel DiagnosticsLevel = DiagnosticLevel.None;
 
         public static bool Initialized { get; private set; }
@@ -100,11 +92,8 @@ namespace Placeframe.Core
         public static double4x4 UnityWorldToEcefTransform => math.mul(_anchorEcefFromMap, _alignmentCurrentInverse);
         public static event Action OnEcefToUnityWorldTransformUpdated;
         public static event Action OnMetricsReceived;
-        public static AlignmentUncertainty CurrentUncertainty => RelocalizationFilter.SummariseCovariance(RelocalizationFilter.BootstrapCovariance());
 
         public static int ConsecutiveNullReplies => _consecutiveNullReplies;
-        public static MeasurementRejection LastRejectionReason { get; private set; }
-        public static double LastInnovationMahalanobisSquared { get; private set; }
         public static bool LocalizerUnavailable => _localizerUnavailable;
         public static int? RetryAfterSeconds => _retryAfterSeconds;
         public static float SecondsSinceLastAccept => _lastAcceptedTime < 0f ? float.PositiveInfinity : Time.realtimeSinceStartup - _lastAcceptedTime;
@@ -202,8 +191,6 @@ namespace Placeframe.Core
             _hasAcceptedMeasurement = false;
             _consecutiveNullReplies = 0;
             _lastAcceptedTime = -1f;
-            LastRejectionReason = MeasurementRejection.None;
-            LastInnovationMahalanobisSquared = 0.0;
             _localizerUnavailable = false;
             _retryAfterSeconds = null;
 
