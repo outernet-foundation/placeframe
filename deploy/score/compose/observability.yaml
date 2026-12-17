@@ -74,6 +74,11 @@
       - type: bind
         source: images/alloy/config.alloy
         target: /etc/alloy/config.alloy
+      # Host daemon socket for config.alloy's docker stderr scrape; an absolute
+      # source rides through to the artifact as an authored host mount.
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
     grafana:
       route:
         path: /grafana/*
