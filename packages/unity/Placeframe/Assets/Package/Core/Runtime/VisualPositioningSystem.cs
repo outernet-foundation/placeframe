@@ -8,6 +8,7 @@ using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using Newtonsoft.Json;
 using PlaceframeApiClient.Api;
 using PlaceframeApiClient.Client;
 using PlaceframeApiClient.Model;
@@ -59,6 +60,8 @@ namespace Placeframe.Core
 
         // Hold the opaque bytes the server round-trips, echo them on every localize, and discard them on restart
         private static string _heldStateBundle;
+
+        // Persist the adopted estimate across restarts because a bundle drop loses history but not the estimate
         private static CalibrationEstimate _heldCalibrationEstimate;
 
         private static double4x4 _anchorEcefFromMap = double4x4.identity;
@@ -72,16 +75,20 @@ namespace Placeframe.Core
         private const float SlewDurationSeconds = 0.5f;
         private const int LocalizerUnavailableStatusCode = 503;
         private const string RetryAfterHeaderName = "Retry-After";
+        private const int AdoptMinimumSampleCount = 500;
+        private const double AdoptMaximumHeldOutResidualPixels = 1.5;
+        private const string CalibrationEstimatePlayerPrefsKey = "placeframe.calibration-estimate";
 
         private static float _lastAcceptedTime = -1f;
         private static bool _localizerUnavailable;
         private static int? _retryAfterSeconds;
 
-        public static DiagnosticLevel DiagnosticsLevel = DiagnosticLevel.None;
+        public static DiagnosticLevel DiagnosticsLevel { get; set; } = DiagnosticLevel.None;
 
         public static bool Initialized { get; private set; }
         public static LocalizationMetrics MostRecentMetrics { get; private set; }
         public static LocalizationMetrics LastReceivedMetrics { get; private set; }
+        public static CalibrationEstimate HeldCalibrationEstimate => _heldCalibrationEstimate;
         public static DefaultApi Api => _api;
         public static bool Localizing => _localizationSubscription != null;
         public static int LocalizationMapCount => _maps.Count;
@@ -92,6 +99,7 @@ namespace Placeframe.Core
         public static double4x4 UnityWorldToEcefTransform => math.mul(_anchorEcefFromMap, _alignmentCurrentInverse);
         public static event Action OnEcefToUnityWorldTransformUpdated;
         public static event Action OnMetricsReceived;
+        public static event Action OnCalibrationEstimateReceived;
 
         public static int ConsecutiveNullReplies => _consecutiveNullReplies;
         public static bool LocalizerUnavailable => _localizerUnavailable;
@@ -133,6 +141,7 @@ namespace Placeframe.Core
             );
 
             _heldStateBundle = null;
+            _heldCalibrationEstimate = LoadHeldCalibrationEstimate();
 
             _slewSubscription = Observable.EveryUpdate(UnityFrameProvider.Update).Subscribe(_ => TickSlew(Time.deltaTime));
 
@@ -268,6 +277,8 @@ namespace Placeframe.Core
             if (_maps.Count == 0)
                 throw new InvalidOperationException("No localization maps loaded");
 
+            cameraConfig = CameraConfigWithHeldIntrinsics(cameraConfig);
+
             using var memoryStream = new MemoryStream(frame.ImageBytes);
 
             var localizationResults = await _api.LocalizeImageAsync(
@@ -297,6 +308,8 @@ namespace Placeframe.Core
             await UniTask.SwitchToMainThread();
 
             _heldStateBundle = localizationResult.StateBundle;
+
+            AdoptCalibrationEstimate(localizationResult.CalibrationEstimate);
 
             LastReceivedMetrics = localizationResult.Metrics;
             OnMetricsReceived?.Invoke();
@@ -351,6 +364,73 @@ namespace Placeframe.Core
             );
 
             return Unit.Default;
+        }
+
+        private static CameraConfig CameraConfigWithHeldIntrinsics(CameraConfig cameraConfig)
+        {
+            if (_heldCalibrationEstimate == null)
+                return cameraConfig;
+
+            // Keep the provider's tangential values because the fit emits zero tangential forever
+            var intrinsics = _heldCalibrationEstimate.CameraConfig;
+            return new CameraConfig(
+                cameraConfig.Width,
+                cameraConfig.Height,
+                cameraConfig.Orientation,
+                intrinsics.Fx,
+                intrinsics.Fy,
+                intrinsics.Cx,
+                intrinsics.Cy
+            )
+            {
+                K1 = intrinsics.K1,
+                K2 = intrinsics.K2,
+                P1 = cameraConfig.P1,
+                P2 = cameraConfig.P2,
+            };
+        }
+
+        private static void AdoptCalibrationEstimate(CalibrationEstimate estimate)
+        {
+            if (estimate == null)
+                return;
+
+            if (
+                estimate.SampleCount < AdoptMinimumSampleCount
+                || estimate.HeldOutResidual == null
+                || estimate.HeldOutResidual > AdoptMaximumHeldOutResidualPixels
+            )
+                return;
+
+            // Skip the server's echo of the estimate this client already holds
+            if (_heldCalibrationEstimate != null && _heldCalibrationEstimate.ToJson() == estimate.ToJson())
+                return;
+
+            _heldCalibrationEstimate = estimate;
+            PlayerPrefs.SetString(CalibrationEstimatePlayerPrefsKey, estimate.ToJson());
+            OnCalibrationEstimateReceived?.Invoke();
+            LogDebug($"step=calibration.adopt sampleCount={estimate.SampleCount} heldOutResidual={estimate.HeldOutResidual:F3}");
+        }
+
+        private static CalibrationEstimate LoadHeldCalibrationEstimate()
+        {
+            var json = PlayerPrefs.GetString(CalibrationEstimatePlayerPrefsKey);
+            if (json.Length == 0)
+                return null;
+
+            try
+            {
+                var estimate = JsonConvert.DeserializeObject<CalibrationEstimate>(json);
+                if (estimate?.CameraConfig == null || estimate.HeadFromCameraPose == null)
+                    return null;
+                return estimate;
+            }
+            catch (JsonException exception)
+            {
+                // Treat unparseable persisted JSON as no estimate because the model shape changes across client regenerations
+                LogWarn($"step=calibration.load result=corrupt error={exception.Message}");
+                return null;
+            }
         }
 
         private static (double3x3 rotationUnityFromMap, double3 translation, double tiltRadians) ComputeAlignmentFromResult(
