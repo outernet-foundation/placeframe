@@ -1,3 +1,5 @@
+from collections.abc import Callable
+from logging import getLogger
 from typing import Annotated
 from uuid import UUID
 
@@ -8,8 +10,8 @@ from placeframe_common.multipart_requests import (
     multipart_json_list,
 )
 from placeframe_core.axis_convention import AxisConvention
-from placeframe_core.camera_config import PinholeCameraConfig
-from placeframe_core.localization_metrics import LocalizationMetrics
+from placeframe_core.camera_config import CameraConfig
+from placeframe_core.localization_metrics import CalibrationEstimate, DiagnosticLevel, LocalizationMetrics
 from placeframe_core.transform import Float3, Float4, Transform
 from datamodels.public_tables import Reconstruction
 from litestar import Router, get, post
@@ -22,12 +24,17 @@ from litestar.status_codes import HTTP_422_UNPROCESSABLE_ENTITY, HTTP_503_SERVIC
 from placeframe_localizer_client import ApiClient, ApiException, Configuration
 from placeframe_localizer_client.api.default_api import DefaultApi
 from placeframe_localizer_client.models.axis_convention import AxisConvention as LocalizerAxisConvention
-from placeframe_localizer_client.models.pinhole_camera_config import PinholeCameraConfig as LocalizerPinholeCameraConfig
+from placeframe_localizer_client.models.calibration_estimate import (
+    CalibrationEstimate as LocalizerCalibrationEstimate,
+)
+from placeframe_localizer_client.models.camera_config import CameraConfig as LocalizerCameraConfig
+from placeframe_localizer_client.models.diagnostic_level import DiagnosticLevel as LocalizerDiagnosticLevel
 from placeframe_localizer_client.models.reconstruction_metrics import (
     ReconstructionMetrics as LocalizerReconstructionMetrics,
 )
+from placeframe_localizer_client.models.transform import Transform as LocalizerTransform
 from httpx import AsyncClient, HTTPError
-from pydantic import BaseModel, BeforeValidator, Json
+from pydantic import BaseModel, BeforeValidator, Json, ValidationError, WrapValidator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,13 +42,35 @@ from ..database import get_session
 from ..settings import get_settings
 from .localization_maps import fetch_localization_maps
 
+logger = getLogger(__name__)
+
 UNAVAILABLE_DETAIL = "Localization unavailable"
+
+# Encode the localizer's 262144-byte decoded bundle cap as base64 without padding
+STATE_BUNDLE_MAX_BASE64_CHARS = 349526
+
+
+def _lenient_calibration_estimate(
+    value: str | list[str], handler: Callable[[str | list[str]], CalibrationEstimate | None]
+) -> CalibrationEstimate | None:
+    try:
+        estimate = handler(value)
+    except ValidationError:
+        logger.info("the echoed calibration estimate failed validation so the api forwards no estimate")
+        return None
+    return estimate
 
 
 class LocalizationRequest(MultipartRequestModel):
     map_ids: Annotated[Json[list[UUID]], BeforeValidator(multipart_json_list)]
-    camera_config: Annotated[Json[PinholeCameraConfig], BeforeValidator(multipart_json)]
+    camera_config: Annotated[Json[CameraConfig], BeforeValidator(multipart_json)]
     axis_convention: AxisConvention
+    vio_pose: Annotated[Json[Transform | None], BeforeValidator(multipart_json)] = None
+    state_bundle: str | None = None
+    calibration_estimate: Annotated[
+        Json[CalibrationEstimate | None], BeforeValidator(multipart_json), WrapValidator(_lenient_calibration_estimate)
+    ] = None
+    diagnostics: DiagnosticLevel | None = None
     retrieval_top_k: int | None = None
     ransac_threshold: float | None = None
     image: UploadFile
@@ -49,9 +78,11 @@ class LocalizationRequest(MultipartRequestModel):
 
 class MapLocalization(BaseModel):
     id: UUID
-    camera_from_map_transform: Transform
-    map_transform: Transform
-    metrics: LocalizationMetrics
+    camera_from_map_transform: Transform | None = None
+    map_transform: Transform | None = None
+    metrics: LocalizationMetrics | None = None
+    state_bundle: str
+    calibration_estimate: CalibrationEstimate | None = None
 
 
 class LocalizerAddress(BaseModel):
@@ -63,6 +94,12 @@ class LocalizerAddress(BaseModel):
 async def localize_image(
     session: AsyncSession, data: Annotated[LocalizationRequest, Body(media_type=RequestEncodingType.MULTI_PART)]
 ) -> list[MapLocalization]:
+    if data.state_bundle is not None and len(data.state_bundle) > STATE_BUNDLE_MAX_BASE64_CHARS:
+        raise HTTPException(
+            status_code=HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"the state bundle exceeds {STATE_BUNDLE_MAX_BASE64_CHARS} base64 characters",
+        )
+
     reconstruction_id_to_map_id = {
         map.reconstruction_id: map for map in await fetch_localization_maps(session, data.map_ids)
     }
@@ -84,40 +121,80 @@ async def localize_image(
                     str(row_id): LocalizerReconstructionMetrics.model_validate(manifest["metrics"])
                     for row_id, manifest in manifest_rows
                 },
-                camera_config=LocalizerPinholeCameraConfig.model_validate(data.camera_config.model_dump()),
+                camera_config=LocalizerCameraConfig.model_validate(data.camera_config.model_dump()),
                 axis_convention=LocalizerAxisConvention(data.axis_convention.value),
                 image=image,
+                vio_pose=(
+                    LocalizerTransform.model_validate(data.vio_pose.model_dump()) if data.vio_pose is not None else None
+                ),
+                state_bundle=data.state_bundle,
+                calibration_estimate=(
+                    LocalizerCalibrationEstimate.model_validate(data.calibration_estimate.model_dump())
+                    if data.calibration_estimate is not None
+                    else None
+                ),
+                diagnostics=(
+                    LocalizerDiagnosticLevel(data.diagnostics.value) if data.diagnostics is not None else None
+                ),
                 retrieval_top_k=data.retrieval_top_k,
                 ransac_threshold=data.ransac_threshold,
             )
-
-            return [
-                MapLocalization(
-                    id=reconstruction_id_to_map_id[localization.id].id,
-                    camera_from_map_transform=Transform.model_validate(localization.transform.model_dump()),
-                    map_transform=Transform(
-                        translation=Float3(
-                            x=reconstruction_id_to_map_id[localization.id].position_x,
-                            y=reconstruction_id_to_map_id[localization.id].position_y,
-                            z=reconstruction_id_to_map_id[localization.id].position_z,
-                        ),
-                        rotation=Float4(
-                            x=reconstruction_id_to_map_id[localization.id].rotation_x,
-                            y=reconstruction_id_to_map_id[localization.id].rotation_y,
-                            z=reconstruction_id_to_map_id[localization.id].rotation_z,
-                            w=reconstruction_id_to_map_id[localization.id].rotation_w,
-                        ),
-                    ),
-                    metrics=LocalizationMetrics.model_validate(localization.metrics.model_dump()),
-                )
-                for localization in localizations
-            ]
-
         except ApiException as e:
             status = e.status
             if status == 422:
                 raise HTTPException(status_code=HTTP_422_UNPROCESSABLE_ENTITY) from e
             raise HTTPException(status_code=HTTP_503_SERVICE_UNAVAILABLE, detail=UNAVAILABLE_DETAIL) from e
+
+        map_localizations: list[MapLocalization] = []
+        for localization in localizations:
+            localization_map = reconstruction_id_to_map_id[localization.id]
+            metrics = (
+                LocalizationMetrics.model_validate(localization.metrics.model_dump())
+                if localization.metrics is not None
+                else None
+            )
+            calibration_estimate = (
+                CalibrationEstimate.model_validate(localization.calibration_estimate.model_dump())
+                if localization.calibration_estimate is not None
+                else None
+            )
+
+            # Null both api transforms because no pose exists to compose
+            if localization.transform is None:
+                map_localizations.append(
+                    MapLocalization(
+                        id=localization_map.id,
+                        metrics=metrics,
+                        state_bundle=localization.state_bundle,
+                        calibration_estimate=calibration_estimate,
+                    )
+                )
+                continue
+
+            map_localizations.append(
+                MapLocalization(
+                    id=localization_map.id,
+                    camera_from_map_transform=Transform.model_validate(localization.transform.model_dump()),
+                    map_transform=Transform(
+                        translation=Float3(
+                            x=localization_map.position_x,
+                            y=localization_map.position_y,
+                            z=localization_map.position_z,
+                        ),
+                        rotation=Float4(
+                            x=localization_map.rotation_x,
+                            y=localization_map.rotation_y,
+                            z=localization_map.rotation_z,
+                            w=localization_map.rotation_w,
+                        ),
+                    ),
+                    metrics=metrics,
+                    state_bundle=localization.state_bundle,
+                    calibration_estimate=calibration_estimate,
+                )
+            )
+
+        return map_localizations
 
 
 @get("/version")

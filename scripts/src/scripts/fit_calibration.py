@@ -40,6 +40,7 @@ from placeframe_api_client import (
     AxisConvention,
     CameraConfig,
     DefaultApi,
+    DiagnosticLevel,
     LocalizationEvaluationCreate,
     LocalizationEvaluationRead,
     LocalizationMapCreate,
@@ -330,6 +331,7 @@ async def _localize_and_persist(
     diagonal_px = float((camera_config.width**2 + camera_config.height**2) ** 0.5)
 
     try:
+        # Request full diagnostics because lower levels strip pnp_covariance and the sigma_meas fit consumes it
         localization_response = await api.localize_image(
             map_ids=[map_id],
             camera_config=camera_config,
@@ -337,74 +339,81 @@ async def _localize_and_persist(
             image=("query.jpg", image_bytes),
             retrieval_top_k=RETRIEVAL_TOP_K_DEFAULT,
             ransac_threshold=RANSAC_THRESHOLD_DEFAULT,
+            diagnostics=DiagnosticLevel.FULL,
         )
     except ApiException as e:
         echo(f"    timestamp={frame_timestamp}: localization failed ({e.status})")
         localization_response = []
 
-    if localization_response:
-        best = localization_response[0]
-        camera_from_map_translation = asarray(
-            [
-                best.camera_from_map_transform.translation.x,
-                best.camera_from_map_transform.translation.y,
-                best.camera_from_map_transform.translation.z,
-            ],
-            dtype=float64,
-        )
-        camera_from_map_rotation = Rotation.from_quat([
-            best.camera_from_map_transform.rotation.x,
-            best.camera_from_map_transform.rotation.y,
-            best.camera_from_map_transform.rotation.z,
-            best.camera_from_map_transform.rotation.w,
-        ]).as_matrix()
-        estimated_camera_position = -camera_from_map_rotation.T @ camera_from_map_translation
-        estimated_world_from_camera = camera_from_map_rotation.T
-        truth_world_from_camera = Rotation.from_quat(truth.rotation_quat_xyzw).as_matrix()
-        relative_rotation = Rotation.from_matrix(truth_world_from_camera @ estimated_world_from_camera.T)
-        residual_transform = concat(
-            transform_from(truth_world_from_camera, truth.translation),
-            invert_transform(transform_from(estimated_world_from_camera, estimated_camera_position), check=False),
-        )
-        evaluation = LocalizationEvaluationCreate(
+    best = localization_response[0] if localization_response else None
+
+    # If no usable pose came back
+    if best is None or best.camera_from_map_transform is None or best.metrics is None:
+        await api.upsert_localization_evaluation(
             reconstruction_id=reconstruction_id,
-            frame_timestamp=frame_timestamp,
-            retrieval_top_k=RETRIEVAL_TOP_K_DEFAULT,
-            ransac_threshold=RANSAC_THRESHOLD_DEFAULT,
-            pipeline_version=pipeline_version,
-            query_image_diagonal_px=diagonal_px,
-            succeeded=True,
-            num_inliers=int(best.metrics.num_inliers),
-            inlier_ratio=float(best.metrics.inlier_ratio),
-            reproj_error_median=float(best.metrics.reprojection_error_median),
-            inlier_coverage=float(best.metrics.inlier_coverage),
-            num_matches=int(best.metrics.num_matches),
-            num_correspondences=int(best.metrics.num_correspondences),
-            pnp_covariance=best.metrics.pnp_covariance,
-            se3_residual=cast(list[Any], exponential_coordinates_from_transform(residual_transform).tolist()),
-            err_t_m=float(norm(truth.translation - estimated_camera_position)),
-            err_r_deg=float(degrees(relative_rotation.magnitude())),
+            localization_evaluation_create=LocalizationEvaluationCreate(
+                reconstruction_id=reconstruction_id,
+                frame_timestamp=frame_timestamp,
+                retrieval_top_k=RETRIEVAL_TOP_K_DEFAULT,
+                ransac_threshold=RANSAC_THRESHOLD_DEFAULT,
+                pipeline_version=pipeline_version,
+                query_image_diagonal_px=diagonal_px,
+                succeeded=False,
+                num_inliers=0,
+                inlier_ratio=0.0,
+                reproj_error_median=0.0,
+                inlier_coverage=0.0,
+                num_matches=0,
+                num_correspondences=0,
+                pnp_covariance=None,
+                se3_residual=None,
+                err_t_m=None,
+                err_r_deg=None,
+            ),
         )
-    else:
-        evaluation = LocalizationEvaluationCreate(
-            reconstruction_id=reconstruction_id,
-            frame_timestamp=frame_timestamp,
-            retrieval_top_k=RETRIEVAL_TOP_K_DEFAULT,
-            ransac_threshold=RANSAC_THRESHOLD_DEFAULT,
-            pipeline_version=pipeline_version,
-            query_image_diagonal_px=diagonal_px,
-            succeeded=False,
-            num_inliers=0,
-            inlier_ratio=0.0,
-            reproj_error_median=0.0,
-            inlier_coverage=0.0,
-            num_matches=0,
-            num_correspondences=0,
-            pnp_covariance=None,
-            se3_residual=None,
-            err_t_m=None,
-            err_r_deg=None,
-        )
+        return
+
+    camera_from_map_translation = asarray(
+        [
+            best.camera_from_map_transform.translation.x,
+            best.camera_from_map_transform.translation.y,
+            best.camera_from_map_transform.translation.z,
+        ],
+        dtype=float64,
+    )
+    camera_from_map_rotation = Rotation.from_quat([
+        best.camera_from_map_transform.rotation.x,
+        best.camera_from_map_transform.rotation.y,
+        best.camera_from_map_transform.rotation.z,
+        best.camera_from_map_transform.rotation.w,
+    ]).as_matrix()
+    estimated_camera_position = -camera_from_map_rotation.T @ camera_from_map_translation
+    estimated_world_from_camera = camera_from_map_rotation.T
+    truth_world_from_camera = Rotation.from_quat(truth.rotation_quat_xyzw).as_matrix()
+    relative_rotation = Rotation.from_matrix(truth_world_from_camera @ estimated_world_from_camera.T)
+    residual_transform = concat(
+        transform_from(truth_world_from_camera, truth.translation),
+        invert_transform(transform_from(estimated_world_from_camera, estimated_camera_position), check=False),
+    )
+    evaluation = LocalizationEvaluationCreate(
+        reconstruction_id=reconstruction_id,
+        frame_timestamp=frame_timestamp,
+        retrieval_top_k=RETRIEVAL_TOP_K_DEFAULT,
+        ransac_threshold=RANSAC_THRESHOLD_DEFAULT,
+        pipeline_version=pipeline_version,
+        query_image_diagonal_px=diagonal_px,
+        succeeded=True,
+        num_inliers=int(best.metrics.num_inliers),
+        inlier_ratio=float(best.metrics.inlier_ratio),
+        reproj_error_median=float(best.metrics.reprojection_error_median),
+        inlier_coverage=float(best.metrics.inlier_coverage),
+        num_matches=int(best.metrics.num_matches),
+        num_correspondences=int(best.metrics.num_correspondences),
+        pnp_covariance=best.metrics.pnp_covariance,
+        se3_residual=exponential_coordinates_from_transform(residual_transform).tolist(),
+        err_t_m=float(norm(truth.translation - estimated_camera_position)),
+        err_r_deg=float(degrees(relative_rotation.magnitude())),
+    )
 
     await api.upsert_localization_evaluation(
         reconstruction_id=reconstruction_id,
