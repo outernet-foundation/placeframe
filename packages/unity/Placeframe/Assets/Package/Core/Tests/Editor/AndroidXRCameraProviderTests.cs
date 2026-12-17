@@ -85,6 +85,142 @@ namespace Placeframe.Core.Tests
             Assert.That(source, Does.Contain("Camera.main"), "Frames must pair each still with the head pose from Camera.main");
         }
 
+        [Test]
+        public void ProviderSource_FillsTheHeadFieldsWithTheInterpolatedHeadPoseBeforeExtrinsicsComposition()
+        {
+            var sourcePath = Path.Combine(Application.dataPath, "Package", "AndroidXR", "Runtime", "AndroidXRCameraProvider.cs");
+            Assert.That(File.Exists(sourcePath), Is.True, "The AndroidXR package folder must hold Runtime/AndroidXRCameraProvider.cs");
+            var source = File.ReadAllText(sourcePath);
+
+            Assert.That(
+                source,
+                Does.Contain("HeadTranslationUnityWorld = headPosition"),
+                "The head fields must carry the interpolated buffer pose, not the camera pose composed with the head-from-camera extrinsics"
+            );
+            Assert.That(
+                source,
+                Does.Contain("HeadRotationUnityWorld = headRotation"),
+                "The head fields must carry the interpolated buffer pose, not the camera pose composed with the head-from-camera extrinsics"
+            );
+        }
+
+        [Test]
+        public void HeadPoseBuffer_InterpolatesTheHeadPoseBetweenBracketingSamples()
+        {
+            var buffer = CreateHeadPoseBuffer();
+
+            SampleHeadPose(buffer, 0, new Vector3(0f, 0f, 0f), Quaternion.identity);
+            SampleHeadPose(buffer, 100000000L, new Vector3(10f, 0f, 0f), Quaternion.Euler(0f, 90f, 0f));
+
+            Assert.That(
+                TryGetHeadPoseAt(buffer, 50000000L, out var position, out var rotation),
+                Is.True,
+                "The buffer must bracket an instant between its two samples"
+            );
+            Assert.That(position.x, Is.EqualTo(5f).Within(0.0001f), "The interpolated position must sit halfway between the bracketing samples");
+            Assert.That(
+                Quaternion.Angle(rotation, Quaternion.Euler(0f, 45f, 0f)),
+                Is.LessThan(0.1f),
+                "The interpolated rotation must sit halfway between the bracketing samples"
+            );
+        }
+
+        [Test]
+        public void HeadPoseBuffer_ReturnsNoPoseOutsideTheBracketedRange()
+        {
+            var buffer = CreateHeadPoseBuffer();
+
+            SampleHeadPose(buffer, 0, new Vector3(0f, 0f, 0f), Quaternion.identity);
+            SampleHeadPose(buffer, 100000000L, new Vector3(10f, 0f, 0f), Quaternion.identity);
+
+            Assert.That(TryGetHeadPoseAt(buffer, -1000L, out _, out _), Is.False, "No sample sits at or before an instant older than the oldest sample");
+            Assert.That(TryGetHeadPoseAt(buffer, 100000000L, out _, out _), Is.False, "No sample sits after an instant at the newest sample");
+            Assert.That(TryGetHeadPoseAt(buffer, 200000000L, out _, out _), Is.False, "No sample sits after an instant newer than the newest sample");
+        }
+
+        [Test]
+        public void HeadPoseBuffer_ClearsHistoryWhenTheHeadPositionJumpsBeyondHeadMotion()
+        {
+            var buffer = CreateHeadPoseBuffer();
+
+            SampleHeadPose(buffer, 0, new Vector3(0f, 0f, 0f), Quaternion.identity);
+            SampleHeadPose(buffer, 100000000L, new Vector3(1f, 0f, 0f), Quaternion.identity);
+            SampleHeadPose(buffer, 200000000L, new Vector3(1.001f, 0f, 0f), Quaternion.identity);
+            SampleHeadPose(buffer, 300000000L, new Vector3(1.002f, 0f, 0f), Quaternion.identity);
+
+            Assert.That(TryGetHeadPoseAt(buffer, 50000000L, out _, out _), Is.False, "The samples spanning the jump must never be interpolated across");
+            Assert.That(
+                TryGetHeadPoseAt(buffer, 250000000L, out var position, out _),
+                Is.True,
+                "The history refilled after the jump must bracket later instants"
+            );
+            Assert.That(position.x, Is.EqualTo(1.0015f).Within(0.0001f), "The post-jump interpolation must use only the post-jump samples");
+        }
+
+        [Test]
+        public void HeadPoseBuffer_ClearsHistoryWhenTheHeadRotationJumpsBeyondHeadMotion()
+        {
+            var buffer = CreateHeadPoseBuffer();
+
+            SampleHeadPose(buffer, 0, new Vector3(0f, 0f, 0f), Quaternion.identity);
+            SampleHeadPose(buffer, 100000000L, new Vector3(0f, 0f, 0f), Quaternion.Euler(0f, 40f, 0f));
+            SampleHeadPose(buffer, 200000000L, new Vector3(0f, 0f, 0f), Quaternion.Euler(0f, 42f, 0f));
+            SampleHeadPose(buffer, 300000000L, new Vector3(0f, 0f, 0f), Quaternion.Euler(0f, 44f, 0f));
+
+            Assert.That(
+                TryGetHeadPoseAt(buffer, 50000000L, out _, out _),
+                Is.False,
+                "The samples spanning the rotation jump must never be interpolated across"
+            );
+            Assert.That(
+                TryGetHeadPoseAt(buffer, 250000000L, out _, out var rotation),
+                Is.True,
+                "The history refilled after the jump must bracket later instants"
+            );
+            Assert.That(
+                Quaternion.Angle(rotation, Quaternion.Euler(0f, 43f, 0f)),
+                Is.LessThan(0.5f),
+                "The post-jump interpolation must use only the post-jump samples"
+            );
+        }
+
+        [Test]
+        public void HeadPoseBuffer_RetainsOnlyTheLast512Samples()
+        {
+            var buffer = CreateHeadPoseBuffer();
+
+            for (var sample = 0; sample < 600; sample++)
+                SampleHeadPose(buffer, sample * 1000000L, new Vector3(sample * 0.001f, 0f, 0f), Quaternion.identity);
+
+            Assert.That(TryGetHeadPoseAt(buffer, 87500000L, out _, out _), Is.False, "A sample evicted by the 512 capacity must no longer bracket any instant");
+            Assert.That(TryGetHeadPoseAt(buffer, 88000000L, out var position, out _), Is.True, "The oldest sample the 512 capacity retains must still bracket");
+            Assert.That(position.x, Is.EqualTo(0.088f).Within(0.0001f), "The retained sample must hold its own position at its own instant");
+        }
+
+        private static object CreateHeadPoseBuffer()
+        {
+            var providerType = FindAndroidXRCameraProviderType();
+            Assert.That(providerType, Is.Not.Null, "AndroidXRCameraProvider must be compiled into the harness together with the package");
+            var bufferType = providerType.GetNestedType("HeadPoseBuffer", BindingFlags.NonPublic | BindingFlags.Public);
+            Assert.That(bufferType, Is.Not.Null, "AndroidXRCameraProvider must hold a nested HeadPoseBuffer for capture-instant head pose pairing");
+            var constructor = bufferType.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)[0];
+            return constructor.Invoke(new object[] { 512 });
+        }
+
+        private static void SampleHeadPose(object buffer, long timestampNanos, Vector3 position, Quaternion rotation)
+        {
+            buffer.GetType().GetMethod("Sample").Invoke(buffer, new object[] { timestampNanos, position, rotation });
+        }
+
+        private static bool TryGetHeadPoseAt(object buffer, long timestampNanos, out Vector3 position, out Quaternion rotation)
+        {
+            var arguments = new object[] { timestampNanos, default(Vector3), default(Quaternion) };
+            var paired = (bool)buffer.GetType().GetMethod("TryGetPoseAt").Invoke(buffer, arguments);
+            position = (Vector3)arguments[1];
+            rotation = (Quaternion)arguments[2];
+            return paired;
+        }
+
         private static Type FindAndroidXRCameraProviderType()
         {
             Type[] LoadableTypes(Assembly assembly)

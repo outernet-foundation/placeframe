@@ -10,6 +10,10 @@ namespace Placeframe.Core
         public byte[] ImageBytes;
         public Vector3 CameraTranslationUnityWorldFromCamera;
         public Quaternion CameraRotationUnityWorldFromCamera;
+
+        // Carry the head pose in Unity world at the image's capture instant
+        public Vector3 HeadTranslationUnityWorld;
+        public Quaternion HeadRotationUnityWorld;
     }
 
     public interface ICameraProvider

@@ -98,6 +98,147 @@ namespace Placeframe.Core.ARFoundation
             }
         }
 
+        private sealed class HeadPoseBuffer
+        {
+            // Never interpolate across a jump larger than real head motion can produce, because a jump that large means a recenter moved the world
+            private const float MaxSamplePositionDeltaMeters = 0.5f;
+            private const float MaxSampleRotationDeltaDegrees = 30f;
+
+            private readonly long[] _timestampsNanos;
+            private readonly Vector3[] _positions;
+            private readonly Quaternion[] _rotations;
+            private int _nextWriteIndex;
+            private int _sampleCount;
+
+            public HeadPoseBuffer(int capacity)
+            {
+                _timestampsNanos = new long[capacity];
+                _positions = new Vector3[capacity];
+                _rotations = new Quaternion[capacity];
+            }
+
+            public void Sample(long timestampNanos, Vector3 position, Quaternion rotation)
+            {
+                if (_sampleCount > 0 && IsImplausibleJump(position, rotation))
+                {
+                    Invalidate();
+                }
+
+                _timestampsNanos[_nextWriteIndex] = timestampNanos;
+                _positions[_nextWriteIndex] = position;
+                _rotations[_nextWriteIndex] = rotation;
+                _nextWriteIndex = WrapIndex(_nextWriteIndex + 1);
+                _sampleCount = Math.Min(_sampleCount + 1, _timestampsNanos.Length);
+            }
+
+            public bool TryGetPoseAt(long timestampNanos, out Vector3 position, out Quaternion rotation)
+            {
+                position = default;
+                rotation = default;
+
+                // Walk from the newest sample backwards to the first entry at or before the requested instant
+                for (int offset = 1; offset <= _sampleCount; offset++)
+                {
+                    int lowerIndex = WrapIndex(_nextWriteIndex - offset);
+                    if (_timestampsNanos[lowerIndex] > timestampNanos)
+                    {
+                        continue;
+                    }
+
+                    if (offset == 1)
+                    {
+                        return false;
+                    }
+
+                    int upperIndex = WrapIndex(lowerIndex + 1);
+                    long spanNanos = _timestampsNanos[upperIndex] - _timestampsNanos[lowerIndex];
+                    if (spanNanos <= 0)
+                    {
+                        return false;
+                    }
+
+                    float fraction = (float)(timestampNanos - _timestampsNanos[lowerIndex]) / spanNanos;
+                    position = Vector3.Lerp(_positions[lowerIndex], _positions[upperIndex], fraction);
+                    rotation = Quaternion.Slerp(_rotations[lowerIndex], _rotations[upperIndex], fraction);
+                    return true;
+                }
+
+                return false;
+            }
+
+            private bool IsImplausibleJump(Vector3 position, Quaternion rotation)
+            {
+                int previousIndex = WrapIndex(_nextWriteIndex - 1);
+                return Vector3.Distance(_positions[previousIndex], position) > MaxSamplePositionDeltaMeters
+                    || Quaternion.Angle(_rotations[previousIndex], rotation) > MaxSampleRotationDeltaDegrees;
+            }
+
+            private void Invalidate()
+            {
+                Debug.Log("ARFoundationCameraProvider: head pose jumped beyond head motion, so the pose history is cleared");
+                _nextWriteIndex = 0;
+                _sampleCount = 0;
+            }
+
+            private int WrapIndex(int index)
+            {
+                return (index + _timestampsNanos.Length) % _timestampsNanos.Length;
+            }
+        }
+
+        private sealed class HeadPosePairing : IDisposable
+        {
+            // Cover over 17 s at 30 camera fps, beyond any single tracking or throttling stall
+            private const int HeadPoseHistoryCapacity = 512;
+
+            private readonly ARCameraManager _cameraManager;
+            private readonly HeadPoseBuffer _headPoseHistory = new(HeadPoseHistoryCapacity);
+            private AndroidJavaClass _systemClock;
+            private bool _degradedPairingLogged;
+
+            public HeadPosePairing(ARCameraManager cameraManager)
+            {
+                _cameraManager = cameraManager;
+
+                // Construct AndroidJavaClass only on Android, because construction works only there and elapsedRealtimeNanos shares the clock domain of the frame timestamps
+                if (Application.platform == RuntimePlatform.Android)
+                    _systemClock = new AndroidJavaClass("android.os.SystemClock");
+            }
+
+            public Pose? PairHeadPose(ARCameraFrameEventArgs eventArgs)
+            {
+                var cameraTransform = _cameraManager.transform;
+
+                if (_systemClock == null && !_degradedPairingLogged)
+                {
+                    _degradedPairingLogged = true;
+                    Debug.Log("ARFoundationCameraProvider: pairing the head pose at frame event receipt outside Android, so the pairing is degraded");
+                }
+
+                if (_systemClock == null)
+                {
+                    return new Pose(cameraTransform.position, cameraTransform.rotation);
+                }
+
+                var receiptNanos = _systemClock.CallStatic<long>("elapsedRealtimeNanos");
+                _headPoseHistory.Sample(receiptNanos, cameraTransform.position, cameraTransform.rotation);
+
+                if (!_headPoseHistory.TryGetPoseAt(eventArgs.timestampNs, out var headPosition, out var headRotation))
+                {
+                    Debug.Log(
+                        "ARFoundationCameraProvider: dropping the frame with timestampNs="
+                            + eventArgs.timestampNs
+                            + " because no head pose history samples bracket it"
+                    );
+                    return null;
+                }
+
+                return new Pose(headPosition, headRotation);
+            }
+
+            public void Dispose() => _systemClock?.Dispose();
+        }
+
         private readonly ARCameraManager _cameraManager;
         private readonly ARAnchorManager _anchorManager;
 
@@ -130,27 +271,34 @@ namespace Placeframe.Core.ARFoundation
                     ? Observable.FromAsync(async cancellationToken => await PrepareAnchorChain(cancellationToken))
                     : Observable.Return<AnchorChain>(null)
             ).SelectMany(chain =>
-                Observable
+            {
+                var pairing = new HeadPosePairing(_cameraManager);
+                return Observable
                     // Observe ARCameraManager frameReceived events
                     .FromEvent<ARCameraFrameEventArgs>(h => _cameraManager.frameReceived += h, h => _cameraManager.frameReceived -= h)
+                    // Pair each frame event with the AR Camera head pose at the frame's capture instant
+                    .Select(eventArgs => pairing.PairHeadPose(eventArgs))
+                    // Drop frame events the head pose history does not bracket
+                    .WhereNotNull()
                     // Throttle frame events to the requested interval
                     .ThrottleLast(TimeSpan.FromSeconds(intervalSeconds))
                     // Emit a CameraFrame event for each new ARCameraManager frameReceived event
                     .SelectAwait(
-                        async (_, cancellationToken) => await CreateCameraFrame(chain, cancellationToken),
+                        async (headPose, cancellationToken) => await CreateCameraFrame(chain, headPose, cancellationToken),
                         // Drop also serializes handover so SampleCameraPose is not re-entered during TryAddAnchorAsync.
                         AwaitOperation.Drop
                     )
                     // Filter out null CameraFrame results (happens when TryAcquireLatestCpuImage fails)
                     .WhereNotNull()
+                    .Do(onDispose: pairing.Dispose)
                     // When a subscription on this observable is disposed
                     .Do(onDispose: () =>
                     {
                         // If anchoring was requested, dispose all anchors in the chain
                         if (useCameraPoseAnchoring)
                             chain.Dispose();
-                    })
-            );
+                    });
+            });
         }
 
         public async UniTask<CameraConfig> PrepareCamera(CancellationToken cancellationToken)
@@ -226,7 +374,7 @@ namespace Placeframe.Core.ARFoundation
             return new AnchorChain(_anchorManager, result.value);
         }
 
-        private async UniTask<CameraFrame?> CreateCameraFrame(AnchorChain chain, CancellationToken cancellationToken)
+        private async UniTask<CameraFrame?> CreateCameraFrame(AnchorChain chain, Pose headPose, CancellationToken cancellationToken)
         {
             XRCpuImage.AsyncConversion conversion;
             TextureFormat textureFormat;
@@ -256,7 +404,7 @@ namespace Placeframe.Core.ARFoundation
             // Create a temporary variable for conversion with 'using' keyword to ensure conversion is disposed
             using var conversionHandle = conversion;
 
-            // Get camera pose at the moment of capture
+            // Read the live camera pose, and the pose lags the frame's capture instant
             (Vector3 cameraPosition, Quaternion cameraRotation) = await GetCameraPose(chain);
 
             // Await conversion completion
@@ -274,6 +422,8 @@ namespace Placeframe.Core.ARFoundation
                 ImageBytes = bytes,
                 CameraTranslationUnityWorldFromCamera = cameraPosition,
                 CameraRotationUnityWorldFromCamera = cameraRotation,
+                HeadTranslationUnityWorld = headPose.position,
+                HeadRotationUnityWorld = headPose.rotation,
             };
         }
 

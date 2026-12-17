@@ -232,6 +232,8 @@ namespace Placeframe.Core.AndroidXR
                     ImageBytes = jpegBytes,
                     CameraTranslationUnityWorldFromCamera = headPosition + headRotation * _cameraPoseHeadFromCamera.position,
                     CameraRotationUnityWorldFromCamera = headRotation * _cameraPoseHeadFromCamera.rotation,
+                    HeadTranslationUnityWorld = headPosition,
+                    HeadRotationUnityWorld = headRotation,
                 };
             }
 
