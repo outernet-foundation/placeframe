@@ -17,6 +17,9 @@ namespace Placeframe.Core.MagicLeap
     {
         public byte[] imageBytes;
         public MLCameraIntrinsicCalibrationParameters intrinsics;
+
+        // Carry the native frame timestamp so the pairing log can identify the frame
+        public long vcamTimestamp;
     }
 
     public static class MagicLeapCamera
@@ -136,14 +139,8 @@ namespace Placeframe.Core.MagicLeap
             });
 
             Check(MLCameraConnect(ref connectContext, out nativeHandle), "MLCameraConnect");
-            Check(
-                MLCameraSetCaptureCallbacks(nativeHandle, ref captureCallbacks, IntPtr.Zero),
-                "MLCameraSetCaptureCallbacks"
-            );
-            Check(
-                MLCameraSetDeviceStatusCallbacks(nativeHandle, ref deviceStatusCallbacks, IntPtr.Zero),
-                "MLCameraSetDeviceStatusCallbacks"
-            );
+            Check(MLCameraSetCaptureCallbacks(nativeHandle, ref captureCallbacks, IntPtr.Zero), "MLCameraSetCaptureCallbacks");
+            Check(MLCameraSetDeviceStatusCallbacks(nativeHandle, ref deviceStatusCallbacks, IntPtr.Zero), "MLCameraSetDeviceStatusCallbacks");
             Check(MLCameraPrepareCapture(nativeHandle, ref captureConfig, out var _), "MLCameraPrepareCapture");
             Check(MLCameraPreCaptureAEAWB(nativeHandle), "MLCameraPreCaptureAEAWB");
 
@@ -159,19 +156,12 @@ namespace Placeframe.Core.MagicLeap
         }
 
         [MonoPInvokeCallback(typeof(MLCameraCaptureCallbacks.OnVideoBufferAvailableDelegate))]
-        public static void OnVideoBufferAvailableCallback(
-            ref MLCameraOutput output,
-            ulong _,
-            ref MLCameraResultExtras extra,
-            IntPtr __
-        )
+        public static void OnVideoBufferAvailableCallback(ref MLCameraOutput output, ulong _, ref MLCameraResultExtras extra, IntPtr __)
         {
             if (extra.Intrinsics == IntPtr.Zero || onFrameReceived == null)
                 return;
 
-            var mLCameraIntrinsicCalibrationParameters = Marshal.PtrToStructure<MLCameraIntrinsicCalibrationParameters>(
-                extra.Intrinsics
-            );
+            var mLCameraIntrinsicCalibrationParameters = Marshal.PtrToStructure<MLCameraIntrinsicCalibrationParameters>(extra.Intrinsics);
 
             IntPtr data = output.Planes[0].Data;
             int width = (int)output.Planes[0].Width;
@@ -185,7 +175,12 @@ namespace Placeframe.Core.MagicLeap
             Marshal.Copy(data, pixelBuffer, 0, size);
 
             onFrameReceived?.Invoke(
-                new MLFrameData() { imageBytes = pixelBuffer, intrinsics = mLCameraIntrinsicCalibrationParameters }
+                new MLFrameData()
+                {
+                    imageBytes = pixelBuffer,
+                    intrinsics = mLCameraIntrinsicCalibrationParameters,
+                    vcamTimestamp = extra.VcamTimestamp,
+                }
             );
         }
 
@@ -231,24 +226,14 @@ namespace Placeframe.Core.MagicLeap
         }
 
         [MonoPInvokeCallback(typeof(MLCameraCaptureCallbacks.OnImageBufferAvailableDelegate))]
-        public static void OnImageBufferAvailableCallback(
-            ref MLCameraOutput _,
-            ulong __,
-            ref MLCameraResultExtras ___,
-            IntPtr ____
-        )
+        public static void OnImageBufferAvailableCallback(ref MLCameraOutput _, ulong __, ref MLCameraResultExtras ___, IntPtr ____)
         {
             Debug.LogError("Magic Leap Camera Image Buffer Available");
             // Log.Error(LogGroup.MagicLeapCamera, "Magic Leap Camera Image Buffer Available");
         }
 
         [MonoPInvokeCallback(typeof(MLCameraCaptureCallbacks.OnPreviewBufferAvailableDelegate))]
-        public static void OnPreviewBufferAvailableCallback(
-            ulong _,
-            ulong __,
-            ref MLCameraResultExtras ___,
-            IntPtr ____
-        )
+        public static void OnPreviewBufferAvailableCallback(ulong _, ulong __, ref MLCameraResultExtras ___, IntPtr ____)
         {
             Debug.LogError("Magic Leap Camera Preview Buffer Available");
             // Log.Error(LogGroup.MagicLeapCamera, "Magic Leap Camera Preview Buffer Available");
