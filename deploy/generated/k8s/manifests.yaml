@@ -102,6 +102,46 @@ data:
       forward_to = [loki.write.default.receiver]
     }
 
+    // Docker stderr scrape → relabel → loki.source.docker → the shared loki.write.
+    // Covers containers the OTLP pipeline cannot see (livekit, keycloak, the
+    // gateway, postgres, seaweedfs, the edge). The drop rule excludes containers
+    // whose stderr logger-conf already mirrors to OTLP, so those do not land
+    // twice; a service that renames or starts shipping OTLP must update the list.
+    // Both compose renderings bind /var/run/docker.sock into alloy for this.
+    discovery.docker "containers" {
+      host = "unix:///var/run/docker.sock"
+    }
+
+    discovery.relabel "container_logs" {
+      targets = discovery.docker.containers.targets
+
+      rule {
+        source_labels = ["__meta_docker_container_name"]
+        regex         = "/.+-(api|localizer|reconstructor|lease-server|gpu-orchestrator|zed-capture)-[0-9]+$"
+        action        = "drop"
+      }
+
+      rule {
+        source_labels = ["__meta_docker_container_name"]
+        regex         = "/(.+)"
+        target_label  = "service_name"
+        replacement   = "$1"
+      }
+
+      rule {
+        source_labels = ["service_name"]
+        regex         = "(.*)-[0-9]+$"
+        target_label  = "service_name"
+        replacement   = "$1"
+      }
+    }
+
+    loki.source.docker "containers" {
+      host       = "unix:///var/run/docker.sock"
+      targets    = discovery.relabel.container_logs.output
+      forward_to = [loki.write.default.receiver]
+    }
+
     loki.write "default" {
       endpoint {
         url = sys.env("LOKI_WRITE_ENDPOINT")
