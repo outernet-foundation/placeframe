@@ -27,7 +27,7 @@ Unity's package manager resolves the Placeframe packages from npm and their .NET
   ]
 ```
 
-The `org.outernet` scope delivers the Placeframe packages themselves. The `org.nuget` scope delivers the .NET libraries those packages declare, such as Math.NET and Polly. Without the second registry, package resolution fails with missing-dependency errors.
+The `org.outernet` scope delivers the Placeframe packages themselves. The `org.nuget` scope delivers the .NET libraries those packages declare, such as R3 and Polly. Without the second registry, package resolution fails with missing-dependency errors.
 
 ## Install the packages
 
@@ -37,7 +37,7 @@ In the Unity Package Manager, use **Add package by name** for each package you n
 |---|---|
 | `org.outernet.placeframe.arfoundation` | Camera provider for Android Mobile, through AR Foundation (ARCore and ARKit) |
 | `org.outernet.placeframe.magicleap` | Camera provider for Magic Leap 2 |
-| `org.outernet.placeframe` | The core: `VisualPositioningSystem`, `RelocalizationFilter`, `GeoPose`, `WGS84`. For custom platforms |
+| `org.outernet.placeframe` | The core: `VisualPositioningSystem`, `GeoPose`, `WGS84`. For custom platforms |
 | `org.outernet.placeframe.auth` | The authorization handlers from [client authentication](client-auth.md) |
 | `org.outernet.placeframe.apiclient` | The generated C# API client the core is built on |
 | `org.outernet.logging` | Optional utility: structured Serilog logging with a Grafana Loki drain, used by the capture tool |
@@ -46,7 +46,7 @@ The two platform packages depend on the core package, which depends on the API c
 
 ## Drive the VisualPositioningSystem lifecycle
 
-`VisualPositioningSystem` is a static facade: one localization session per process, with one set of maps, one pose filter, and one camera. The session has three stages, each a call on the facade.
+`VisualPositioningSystem` is a static facade: one localization session per process, with one set of maps, one published alignment, and one camera. The session has three stages, each a call on the facade.
 
 `Initialize` wires the session together. It builds the generated API client over the handler you supply, so every request the session makes carries your authorization. It is called exactly once per process, and a second call throws:
 
@@ -70,7 +70,7 @@ VisualPositioningSystem.AddLocalizationMap(mapId);
 VisualPositioningSystem.RemoveLocalizationMap(mapId);
 ```
 
-`StartLocalizing` begins streaming. The facade captures a camera frame at the interval you pass, encodes it, sends it to the backend's localize endpoint once per loaded map, and feeds every response through a Bayesian pose filter. The first accepted measurement snaps the published transform, later refinements slew it over half a second, and measurements that fail the filter's outlier gate are dropped without moving the pose. `StopLocalizing` ends the stream, and a later `StartLocalizing` re-bootstraps the filter, so a stop and start is a real recovery rather than a stale continuation.
+`StartLocalizing` begins streaming. The facade captures a camera frame at the interval you pass, encodes it, and sends one request per interval to the backend's localize endpoint, carrying every loaded map, the head pose at the image's capture instant, the held state bundle, and the held calibration estimate. The reply carries one entry per map; a failed localization is a null entry, never an error. The first accepted measurement snaps the published transform, later refinements slew it over half a second, and a refinement that shifts the alignment by more than a meter or ten degrees snaps. `StopLocalizing` ends the stream and drops the held bundle, so a later `StartLocalizing` re-acquires from fresh server state rather than continuing a stale one.
 
 A complete first session, from a blank `MonoBehaviour`, against an anonymous backend:
 
@@ -146,7 +146,7 @@ The `WGS84` utility converts between cartographic coordinates and the ECEF posit
 | Android XR | none yet | Roadmap |
 | Any platform with a readable camera | `org.outernet.placeframe` | Implement `ICameraProvider` yourself |
 
-For a custom platform, implement the `ICameraProvider` interface: `CameraConfig()` emits the camera's pinhole configuration once known, and `Frames(intervalSeconds)` emits `CameraFrame` values carrying JPEG bytes plus the camera's Unity-world pose. One contract is load-bearing: the EXIF orientation the provider reports must match the rotation of the JPEG bytes it emits, because the backend canonicalizes each query image by that reported value. `NoOpCameraProvider` emits nothing, for editor scenes and tests.
+For a custom platform, implement the `ICameraProvider` interface: `CameraConfig()` emits the camera's pinhole configuration once known, and `Frames(intervalSeconds)` emits `CameraFrame` values carrying JPEG bytes, the camera's Unity-world pose, and the head pose at the image's capture instant. Two contracts are load-bearing: the EXIF orientation the provider reports must match the rotation of the JPEG bytes it emits, because the backend canonicalizes each query image by that reported value; and the head pose must be sampled at the image's capture instant, because the backend's tracked path consumes the motion between consecutive poses. `NoOpCameraProvider` emits nothing, for editor scenes and tests.
 
 ## See also
 
