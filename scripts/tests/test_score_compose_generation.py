@@ -57,10 +57,13 @@ def test_every_service_is_bare_declares_no_network_and_is_hermetic() -> None:
             assert "ports" not in service, f"{entry}/{service_name} still publishes a host port"
             for volume in service.get("volumes") or []:
                 if volume.get("type") == "bind":
-                    # The one audited exception: the gpu-orchestrator's Docker socket
-                    assert service_name == "gpu-orchestrator", f"{entry}/{service_name} carries a non-inlined bind"
+                    # The audited exceptions: Docker sockets (gpu-orchestrator via the
+                    # workload annotation, alloy via its authored host bind)
+                    assert service_name in ("gpu-orchestrator", "alloy"), (
+                        f"{entry}/{service_name} carries a non-inlined bind"
+                    )
                     assert volume["source"] == volume["target"] == "/var/run/docker.sock", (
-                        f"{entry}/gpu-orchestrator carries a bind other than the Docker socket"
+                        f"{entry}/{service_name} carries a bind other than the Docker socket"
                     )
 
 
