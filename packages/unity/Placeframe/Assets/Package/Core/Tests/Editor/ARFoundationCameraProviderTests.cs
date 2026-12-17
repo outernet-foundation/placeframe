@@ -8,14 +8,14 @@ namespace Placeframe.Core.Tests
 {
     public class ARFoundationCameraProviderTests
     {
-        [TestCase(ScreenOrientation.Portrait, PinholeCameraConfig.OrientationEnum.LEFTTOP)]
-        [TestCase(ScreenOrientation.PortraitUpsideDown, PinholeCameraConfig.OrientationEnum.RIGHTBOTTOM)]
-        [TestCase(ScreenOrientation.LandscapeLeft, PinholeCameraConfig.OrientationEnum.BOTTOMLEFT)]
-        [TestCase(ScreenOrientation.LandscapeRight, PinholeCameraConfig.OrientationEnum.TOPRIGHT)]
-        [TestCase(ScreenOrientation.AutoRotation, PinholeCameraConfig.OrientationEnum.LEFTTOP)]
+        [TestCase(ScreenOrientation.Portrait, CameraConfig.OrientationEnum.LEFTTOP)]
+        [TestCase(ScreenOrientation.PortraitUpsideDown, CameraConfig.OrientationEnum.RIGHTBOTTOM)]
+        [TestCase(ScreenOrientation.LandscapeLeft, CameraConfig.OrientationEnum.BOTTOMLEFT)]
+        [TestCase(ScreenOrientation.LandscapeRight, CameraConfig.OrientationEnum.TOPRIGHT)]
+        [TestCase(ScreenOrientation.AutoRotation, CameraConfig.OrientationEnum.LEFTTOP)]
         public void OrientationFor_MapsEachScreenOrientationToTheExifTagForTheDisplayFrame(
             ScreenOrientation screenOrientation,
-            PinholeCameraConfig.OrientationEnum expected
+            CameraConfig.OrientationEnum expected
         )
         {
             Assert.That(
@@ -36,7 +36,7 @@ namespace Placeframe.Core.Tests
                 ScreenOrientation.LandscapeRight,
             };
 
-            var tags = new HashSet<PinholeCameraConfig.OrientationEnum>();
+            var tags = new HashSet<CameraConfig.OrientationEnum>();
 
             foreach (var screenOrientation in definiteOrientations)
                 tags.Add(ARFoundationCameraProvider.OrientationFor(screenOrientation));

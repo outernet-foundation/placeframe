@@ -110,7 +110,7 @@ namespace Placeframe.Core.ARFoundation
             _cameraManager.autoFocusRequested = false;
         }
 
-        public Observable<PinholeCameraConfig> CameraConfig() =>
+        public Observable<CameraConfig> CameraConfig() =>
             Observable
                 .FromAsync(async cancellationToken => await PrepareCamera(cancellationToken))
                 .SelectMany(config =>
@@ -132,10 +132,7 @@ namespace Placeframe.Core.ARFoundation
             ).SelectMany(chain =>
                 Observable
                     // Observe ARCameraManager frameReceived events
-                    .FromEvent<ARCameraFrameEventArgs>(
-                        h => _cameraManager.frameReceived += h,
-                        h => _cameraManager.frameReceived -= h
-                    )
+                    .FromEvent<ARCameraFrameEventArgs>(h => _cameraManager.frameReceived += h, h => _cameraManager.frameReceived -= h)
                     // Throttle frame events to the requested interval
                     .ThrottleLast(TimeSpan.FromSeconds(intervalSeconds))
                     // Emit a CameraFrame event for each new ARCameraManager frameReceived event
@@ -156,7 +153,7 @@ namespace Placeframe.Core.ARFoundation
             );
         }
 
-        public async UniTask<PinholeCameraConfig> PrepareCamera(CancellationToken cancellationToken)
+        public async UniTask<CameraConfig> PrepareCamera(CancellationToken cancellationToken)
         {
             // ARCore's session start requests the camera permission; the provider only checks it
             if (!Permission.HasUserAuthorizedPermission(Permission.Camera))
@@ -168,10 +165,7 @@ namespace Placeframe.Core.ARFoundation
             {
                 foreach (var config in configs)
                 {
-                    if (
-                        bestConfig == null
-                        || (config.width * config.height) > (bestConfig.Value.width * bestConfig.Value.height)
-                    )
+                    if (bestConfig == null || (config.width * config.height) > (bestConfig.Value.width * bestConfig.Value.height))
                         bestConfig = config;
                 }
             }
@@ -204,13 +198,10 @@ namespace Placeframe.Core.ARFoundation
             else
             {
                 // Wait until intrinsics are available
-                await UniTask.WaitUntil(
-                    () => _cameraManager.TryGetIntrinsics(out intrinsics),
-                    cancellationToken: cancellationToken
-                );
+                await UniTask.WaitUntil(() => _cameraManager.TryGetIntrinsics(out intrinsics), cancellationToken: cancellationToken);
             }
 
-            return new PinholeCameraConfig(
+            return new CameraConfig(
                 orientation: OrientationFor(Screen.orientation),
                 width: intrinsics.resolution.x,
                 height: intrinsics.resolution.y,
@@ -223,16 +214,10 @@ namespace Placeframe.Core.ARFoundation
 
         private async UniTask<AnchorChain> PrepareAnchorChain(CancellationToken cancellationToken)
         {
-            await UniTask.WaitUntil(
-                () => ARSession.state == ARSessionState.SessionTracking,
-                cancellationToken: cancellationToken
-            );
+            await UniTask.WaitUntil(() => ARSession.state == ARSessionState.SessionTracking, cancellationToken: cancellationToken);
 
             var result = await _anchorManager.TryAddAnchorAsync(
-                new Pose(
-                    _cameraManager.transform.position,
-                    Quaternion.Euler(0f, _cameraManager.transform.eulerAngles.y, 0f)
-                )
+                new Pose(_cameraManager.transform.position, Quaternion.Euler(0f, _cameraManager.transform.eulerAngles.y, 0f))
             );
 
             if (result.value == null)
@@ -257,9 +242,7 @@ namespace Placeframe.Core.ARFoundation
             {
                 width = (uint)cpuImage.width;
                 height = (uint)cpuImage.height;
-                textureFormat = cpuImage.FormatSupported(TextureFormat.RGB24)
-                    ? TextureFormat.RGB24
-                    : TextureFormat.RGBA32;
+                textureFormat = cpuImage.FormatSupported(TextureFormat.RGB24) ? TextureFormat.RGB24 : TextureFormat.RGBA32;
 
                 // Start image conversion
                 conversion = cpuImage.ConvertAsync(new XRCpuImage.ConversionParams(cpuImage, textureFormat));
@@ -284,13 +267,7 @@ namespace Placeframe.Core.ARFoundation
             if (conversionHandle.status != XRCpuImage.AsyncConversionStatus.Ready)
                 throw new Exception($"Image conversion failed: {conversionHandle.status}");
 
-            var bytes = await EncodeToJpg(
-                conversionHandle.GetData<byte>(),
-                textureFormat,
-                width,
-                height,
-                cancellationToken
-            );
+            var bytes = await EncodeToJpg(conversionHandle.GetData<byte>(), textureFormat, width, height, cancellationToken);
 
             return new CameraFrame
             {
@@ -308,8 +285,7 @@ namespace Placeframe.Core.ARFoundation
             CancellationToken cancellationToken
         )
         {
-            var graphicsFormat =
-                textureFormat == TextureFormat.RGB24 ? GraphicsFormat.R8G8B8_UNorm : GraphicsFormat.R8G8B8A8_UNorm;
+            var graphicsFormat = textureFormat == TextureFormat.RGB24 ? GraphicsFormat.R8G8B8_UNorm : GraphicsFormat.R8G8B8A8_UNorm;
 
             byte[] buffer = ArrayPool<byte>.Shared.Rent(bytes.Length);
 
@@ -351,24 +327,16 @@ namespace Placeframe.Core.ARFoundation
             return await chain.SampleCameraPose(Camera.main);
         }
 
-        private static PinholeCameraConfig WithOrientation(PinholeCameraConfig config, ScreenOrientation screenOrientation) =>
-            new PinholeCameraConfig(
-                config.Width,
-                config.Height,
-                OrientationFor(screenOrientation),
-                config.Fx,
-                config.Fy,
-                config.Cx,
-                config.Cy
-            );
+        private static CameraConfig WithOrientation(CameraConfig config, ScreenOrientation screenOrientation) =>
+            new CameraConfig(config.Width, config.Height, OrientationFor(screenOrientation), config.Fx, config.Fy, config.Cx, config.Cy);
 
-        public static PinholeCameraConfig.OrientationEnum OrientationFor(ScreenOrientation screenOrientation) =>
+        public static CameraConfig.OrientationEnum OrientationFor(ScreenOrientation screenOrientation) =>
             screenOrientation switch
             {
-                ScreenOrientation.PortraitUpsideDown => PinholeCameraConfig.OrientationEnum.RIGHTBOTTOM,
-                ScreenOrientation.LandscapeLeft => PinholeCameraConfig.OrientationEnum.BOTTOMLEFT,
-                ScreenOrientation.LandscapeRight => PinholeCameraConfig.OrientationEnum.TOPRIGHT,
-                _ => PinholeCameraConfig.OrientationEnum.LEFTTOP,
+                ScreenOrientation.PortraitUpsideDown => CameraConfig.OrientationEnum.RIGHTBOTTOM,
+                ScreenOrientation.LandscapeLeft => CameraConfig.OrientationEnum.BOTTOMLEFT,
+                ScreenOrientation.LandscapeRight => CameraConfig.OrientationEnum.TOPRIGHT,
+                _ => CameraConfig.OrientationEnum.LEFTTOP,
             };
     }
 }

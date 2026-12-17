@@ -6,7 +6,7 @@ namespace Placeframe.Core
 {
     public abstract class CameraProviderComponent : MonoBehaviour, ICameraProvider
     {
-        public abstract Observable<PinholeCameraConfig> CameraConfig();
+        public abstract Observable<CameraConfig> CameraConfig();
         public abstract Observable<CameraFrame> Frames(float intervalSeconds, bool useCameraPoseAnchoring = false);
     }
 }

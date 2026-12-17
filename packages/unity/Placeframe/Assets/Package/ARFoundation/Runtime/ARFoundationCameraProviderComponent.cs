@@ -16,10 +16,9 @@ namespace Placeframe.Core.ARFoundation
             _provider = new ARFoundationCameraProvider(_arCameraManager, _arAnchorManager);
         }
 
-        public override Observable<PinholeCameraConfig> CameraConfig()
-            => _provider.CameraConfig();
+        public override Observable<CameraConfig> CameraConfig() => _provider.CameraConfig();
 
-        public override Observable<CameraFrame> Frames(float intervalSeconds, bool useCameraPoseAnchoring = false)
-            => _provider.Frames(intervalSeconds, useCameraPoseAnchoring);
+        public override Observable<CameraFrame> Frames(float intervalSeconds, bool useCameraPoseAnchoring = false) =>
+            _provider.Frames(intervalSeconds, useCameraPoseAnchoring);
     }
 }

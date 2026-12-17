@@ -18,7 +18,7 @@ namespace Placeframe.Core.AndroidXR
 
         private const string CaptureClassName = "org.outernet.placeframe.androidxr.AndroidXRCamera2Capture";
 
-        private readonly PinholeCameraConfig _cameraConfig;
+        private readonly CameraConfig _cameraConfig;
         private readonly Pose _cameraPoseHeadFromCamera;
 
         private sealed class JavaCapture : IDisposable
@@ -242,14 +242,14 @@ namespace Placeframe.Core.AndroidXR
             }
         }
 
-        public AndroidXRCameraProvider(PinholeCameraConfig cameraConfig, Pose cameraPoseHeadFromCamera = default)
+        public AndroidXRCameraProvider(CameraConfig cameraConfig, Pose cameraPoseHeadFromCamera = default)
         {
             // Accept the intrinsics and the camera pose in the head frame out of band because the Aura reports them through no API
             _cameraConfig = cameraConfig;
             _cameraPoseHeadFromCamera = cameraPoseHeadFromCamera;
         }
 
-        public Observable<PinholeCameraConfig> CameraConfig() => Observable.Return(_cameraConfig);
+        public Observable<CameraConfig> CameraConfig() => Observable.Return(_cameraConfig);
 
         public Observable<CameraFrame> Frames(float intervalSeconds, bool useCameraPoseAnchoring = false)
         {
@@ -301,9 +301,7 @@ namespace Placeframe.Core.AndroidXR
 
             using var characteristicsClass = new AndroidJavaClass("android.hardware.camera2.CameraCharacteristics");
             using var lensFacingKey = characteristicsClass.GetStatic<AndroidJavaObject>("LENS_FACING");
-            using var streamConfigurationMapKey = characteristicsClass.GetStatic<AndroidJavaObject>(
-                "SCALER_STREAM_CONFIGURATION_MAP"
-            );
+            using var streamConfigurationMapKey = characteristicsClass.GetStatic<AndroidJavaObject>("SCALER_STREAM_CONFIGURATION_MAP");
 
             int lensFacingBack;
             using (var cameraMetadataClass = new AndroidJavaClass("android.hardware.camera2.CameraMetadata"))
@@ -318,9 +316,7 @@ namespace Placeframe.Core.AndroidXR
             var cameraIds = cameraManager.Call<string[]>("getCameraIdList");
             Debug.Log("AndroidXRCameraProvider: cameraIds=" + string.Join(",", cameraIds));
             if (Array.IndexOf(cameraIds, WorldCameraId) < 0)
-                throw new Exception(
-                    "Camera2 does not list camera id \"" + WorldCameraId + "\" (the Aura world camera)"
-                );
+                throw new Exception("Camera2 does not list camera id \"" + WorldCameraId + "\" (the Aura world camera)");
 
             using var characteristics = cameraManager.Call<AndroidJavaObject>("getCameraCharacteristics", WorldCameraId);
             Debug.Log("AndroidXRCameraProvider: characteristics acquired");
@@ -328,9 +324,7 @@ namespace Placeframe.Core.AndroidXR
             using var facing = characteristics.Call<AndroidJavaObject>("get", lensFacingKey);
 
             if (facing == null || facing.Call<int>("intValue") != lensFacingBack)
-                throw new Exception(
-                    "Camera id \"" + WorldCameraId + "\" is not the LENS_FACING_BACK world camera"
-                );
+                throw new Exception("Camera id \"" + WorldCameraId + "\" is not the LENS_FACING_BACK world camera");
 
             Debug.Log("AndroidXRCameraProvider: lensFacing verified");
 
@@ -344,7 +338,7 @@ namespace Placeframe.Core.AndroidXR
                 // A non-REALTIME source puts the sensor timestamps on an unknown clock, so the exposure pairing would be silently wrong
                 if (timestampSource == null || timestampSource.Call<int>("intValue") != timestampSourceRealtime)
                     Debug.LogError(
-                        "AndroidXRCameraProvider: the world camera does not report REALTIME sensor timestamps; still-to-pose pairing will be wrong"
+                        "AndroidXRCameraProvider: the world camera does not report REALTIME sensor timestamps, so still-to-pose pairing will be wrong"
                     );
             }
 
@@ -354,13 +348,7 @@ namespace Placeframe.Core.AndroidXR
 
             Debug.Log("AndroidXRCameraProvider: stillSize verified");
 
-            var capture = new AndroidJavaObject(
-                CaptureClassName,
-                cameraManager,
-                WorldCameraId,
-                _cameraConfig.Width,
-                _cameraConfig.Height
-            );
+            var capture = new AndroidJavaObject(CaptureClassName, cameraManager, WorldCameraId, _cameraConfig.Width, _cameraConfig.Height);
 
             try
             {

@@ -1,7 +1,7 @@
 using System;
 using R3;
 using UnityEngine;
-using PinholeCameraConfig = PlaceframeApiClient.Model.PinholeCameraConfig;
+using CameraConfig = PlaceframeApiClient.Model.CameraConfig;
 
 namespace Placeframe.Core
 {
@@ -14,15 +14,14 @@ namespace Placeframe.Core
 
     public interface ICameraProvider
     {
-        Observable<PinholeCameraConfig> CameraConfig();
+        Observable<CameraConfig> CameraConfig();
         Observable<CameraFrame> Frames(float intervalSeconds, bool useCameraPoseAnchoring = false);
     }
 
     public class NoOpCameraProvider : ICameraProvider
     {
-        public Observable<PinholeCameraConfig> CameraConfig() => Observable.Empty<PinholeCameraConfig>();
+        public Observable<CameraConfig> CameraConfig() => Observable.Empty<CameraConfig>();
 
-        public Observable<CameraFrame> Frames(float intervalSeconds, bool useCameraPoseAnchoring = false) =>
-            Observable.Empty<CameraFrame>();
+        public Observable<CameraFrame> Frames(float intervalSeconds, bool useCameraPoseAnchoring = false) => Observable.Empty<CameraFrame>();
     }
 }

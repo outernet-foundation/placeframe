@@ -74,12 +74,7 @@ namespace Placeframe.Core
             var stoppedId = _sessionId;
 
             UniTask
-                .RunOnThreadPool(() =>
-                    System.IO.Compression.ZipFile.CreateFromDirectory(
-                        SessionDir(stoppedId.ToString()),
-                        ZipPath(stoppedId.ToString())
-                    )
-                )
+                .RunOnThreadPool(() => System.IO.Compression.ZipFile.CreateFromDirectory(SessionDir(stoppedId.ToString()), ZipPath(stoppedId.ToString())))
                 .Forget();
 
             _subscriptions.Dispose();
@@ -161,7 +156,7 @@ namespace Placeframe.Core
 
         private static string ZipPath(string name) => Path.Combine(_recordingsRoot, $"{name}.zip");
 
-        private static void WriteManifest(string sessionDirectory, PinholeCameraConfig config, float intervalSeconds) =>
+        private static void WriteManifest(string sessionDirectory, CameraConfig config, float intervalSeconds) =>
             File.WriteAllText(
                 Path.Combine(sessionDirectory, "manifest.json"),
                 new CaptureSessionManifest(
@@ -170,19 +165,13 @@ namespace Placeframe.Core
                     {
                         new RigConfig(
                             "rig0",
-                            new List<RigCameraConfig>
-                            {
-                                new RigCameraConfig(
-                                    "camera0",
-                                    true,
-                                    new Float4(0, 0, 0, 1),
-                                    new Float3(0, 0, 0),
-                                    config
-                                ),
-                            }
+                            new List<RigCameraConfig> { new RigCameraConfig("camera0", true, new Float4(0, 0, 0, 1), new Float3(0, 0, 0), config) }
                         ),
                     }
-                ) { CaptureIntervalSeconds = intervalSeconds }.ToJson()
+                )
+                {
+                    CaptureIntervalSeconds = intervalSeconds,
+                }.ToJson()
             );
 
         private static async UniTask WriteFrame(string sessionDirectory, CameraFrame frame, CancellationToken _)

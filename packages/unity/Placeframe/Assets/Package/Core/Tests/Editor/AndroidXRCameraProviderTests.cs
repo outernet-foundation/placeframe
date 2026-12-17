@@ -18,44 +18,24 @@ namespace Placeframe.Core.Tests
         {
             var type = FindAndroidXRCameraProviderType();
 
-            Assert.That(
-                type,
-                Is.Not.Null,
-                "AndroidXRCameraProvider must be compiled into the harness together with the package"
-            );
-            Assert.That(
-                typeof(ICameraProvider).IsAssignableFrom(type),
-                Is.True,
-                "AndroidXRCameraProvider must implement Placeframe.Core.ICameraProvider"
-            );
+            Assert.That(type, Is.Not.Null, "AndroidXRCameraProvider must be compiled into the harness together with the package");
+            Assert.That(typeof(ICameraProvider).IsAssignableFrom(type), Is.True, "AndroidXRCameraProvider must implement Placeframe.Core.ICameraProvider");
         }
 
         [Test]
-        public void CameraConfig_EmitsThePinholeCameraConfigSuppliedAtConstruction()
+        public void CameraConfig_EmitsTheCameraConfigSuppliedAtConstruction()
         {
             var type = FindAndroidXRCameraProviderType();
-            Assert.That(
-                type,
-                Is.Not.Null,
-                "AndroidXRCameraProvider must be compiled into the harness together with the package"
-            );
+            Assert.That(type, Is.Not.Null, "AndroidXRCameraProvider must be compiled into the harness together with the package");
 
-            var supplied = new PinholeCameraConfig(
-                3088,
-                2320,
-                PinholeCameraConfig.OrientationEnum.BOTTOMLEFT,
-                1523.4,
-                1524.6,
-                1544.2,
-                1161.7
-            );
+            var supplied = new CameraConfig(3088, 2320, CameraConfig.OrientationEnum.BOTTOMLEFT, 1523.4, 1524.6, 1544.2, 1161.7);
             var provider = ConstructProvider(type, supplied);
 
-            PinholeCameraConfig observed = null;
+            CameraConfig observed = null;
             Exception failure = null;
             var finished = new ManualResetEventSlim(false);
 
-            void ObserveValue(PinholeCameraConfig value)
+            void ObserveValue(CameraConfig value)
             {
                 observed = value;
                 finished.Set();
@@ -87,54 +67,22 @@ namespace Placeframe.Core.Tests
             }
 
             Assert.That(failure, Is.Null, "CameraConfig failed: " + failure);
-            Assert.That(
-                observed,
-                Is.Not.Null,
-                "CameraConfig completed without emitting the supplied PinholeCameraConfig"
-            );
+            Assert.That(observed, Is.Not.Null, "CameraConfig completed without emitting the supplied CameraConfig");
             AssertThatConfigsMatch(supplied, observed);
         }
 
         [Test]
         public void ProviderSource_CapturesTheWorldCameraThroughAndroidCamera2AsJpegWithCameraMainPose()
         {
-            var sourcePath = Path.Combine(
-                Application.dataPath,
-                "Package",
-                "AndroidXR",
-                "Runtime",
-                "AndroidXRCameraProvider.cs"
-            );
-            Assert.That(
-                File.Exists(sourcePath),
-                Is.True,
-                "The AndroidXR package folder must hold Runtime/AndroidXRCameraProvider.cs"
-            );
+            var sourcePath = Path.Combine(Application.dataPath, "Package", "AndroidXR", "Runtime", "AndroidXRCameraProvider.cs");
+            Assert.That(File.Exists(sourcePath), Is.True, "The AndroidXR package folder must hold Runtime/AndroidXRCameraProvider.cs");
             var source = File.ReadAllText(sourcePath);
 
-            Assert.That(
-                source,
-                Does.Contain("android.hardware.camera2"),
-                "Frames must capture the Aura world camera through Android Camera2"
-            );
-            Assert.That(
-                source,
-                Does.Contain("\"0\""),
-                "Frames must open the Aura world camera by its Camera2 camera id \"0\""
-            );
-            var encodesJpeg =
-                source.IndexOf("jpg", StringComparison.OrdinalIgnoreCase) >= 0
-                || source.IndexOf("jpeg", StringComparison.OrdinalIgnoreCase) >= 0;
-            Assert.That(
-                encodesJpeg,
-                Is.True,
-                "Frames must emit JPEG CameraFrame stills"
-            );
-            Assert.That(
-                source,
-                Does.Contain("Camera.main"),
-                "Frames must pair each still with the head pose from Camera.main"
-            );
+            Assert.That(source, Does.Contain("android.hardware.camera2"), "Frames must capture the Aura world camera through Android Camera2");
+            Assert.That(source, Does.Contain("\"0\""), "Frames must open the Aura world camera by its Camera2 camera id \"0\"");
+            var encodesJpeg = source.IndexOf("jpg", StringComparison.OrdinalIgnoreCase) >= 0 || source.IndexOf("jpeg", StringComparison.OrdinalIgnoreCase) >= 0;
+            Assert.That(encodesJpeg, Is.True, "Frames must emit JPEG CameraFrame stills");
+            Assert.That(source, Does.Contain("Camera.main"), "Frames must pair each still with the head pose from Camera.main");
         }
 
         private static Type FindAndroidXRCameraProviderType()
@@ -155,51 +103,34 @@ namespace Placeframe.Core.Tests
                 }
             }
 
-            var matches = AppDomain
-                .CurrentDomain.GetAssemblies()
-                .SelectMany(LoadableTypes)
-                .Where(type => type.Name == "AndroidXRCameraProvider")
-                .ToList();
+            var matches = AppDomain.CurrentDomain.GetAssemblies().SelectMany(LoadableTypes).Where(type => type.Name == "AndroidXRCameraProvider").ToList();
 
-            Assert.That(
-                matches.Count,
-                Is.LessThanOrEqualTo(1),
-                "Exactly one AndroidXRCameraProvider type must be compiled into the harness"
-            );
+            Assert.That(matches.Count, Is.LessThanOrEqualTo(1), "Exactly one AndroidXRCameraProvider type must be compiled into the harness");
             return matches.FirstOrDefault();
         }
 
-        private static ICameraProvider ConstructProvider(Type type, PinholeCameraConfig supplied)
+        private static ICameraProvider ConstructProvider(Type type, CameraConfig supplied)
         {
-            var candidates = type
-                .GetConstructors()
+            var candidates = type.GetConstructors()
                 .Select(ctor => new { ctor, parameters = ctor.GetParameters() })
-                .Where(c => c.parameters.Count(p => p.ParameterType == typeof(PinholeCameraConfig)) == 1)
-                .Where(c =>
-                    c.parameters.All(p =>
-                        p.ParameterType == typeof(PinholeCameraConfig) || p.HasDefaultValue
-                    )
-                )
+                .Where(c => c.parameters.Count(p => p.ParameterType == typeof(CameraConfig)) == 1)
+                .Where(c => c.parameters.All(p => p.ParameterType == typeof(CameraConfig) || p.HasDefaultValue))
                 .OrderBy(c => c.parameters.Length)
                 .ToList();
 
             Assert.That(
                 candidates,
                 Is.Not.Empty,
-                "AndroidXRCameraProvider must take the PinholeCameraConfig of the out-of-band intrinsics source"
+                "AndroidXRCameraProvider must take the CameraConfig of the out-of-band intrinsics source"
                     + " at construction because the Aura reports no LENS_INTRINSIC_CALIBRATION"
             );
 
             var best = candidates[0];
-            var arguments = best
-                .parameters.Select(p =>
-                    p.ParameterType == typeof(PinholeCameraConfig) ? (object)supplied : Type.Missing
-                )
-                .ToArray();
+            var arguments = best.parameters.Select(p => p.ParameterType == typeof(CameraConfig) ? (object)supplied : Type.Missing).ToArray();
             return (ICameraProvider)best.ctor.Invoke(arguments);
         }
 
-        private static void AssertThatConfigsMatch(PinholeCameraConfig expected, PinholeCameraConfig actual)
+        private static void AssertThatConfigsMatch(CameraConfig expected, CameraConfig actual)
         {
             Assert.That(actual.Width, Is.EqualTo(expected.Width), "Width");
             Assert.That(actual.Height, Is.EqualTo(expected.Height), "Height");

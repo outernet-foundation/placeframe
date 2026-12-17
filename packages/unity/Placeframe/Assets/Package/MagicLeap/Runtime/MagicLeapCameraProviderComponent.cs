@@ -13,19 +13,17 @@ namespace Placeframe.Core.MagicLeap
             _provider = new MagicLeapCameraProvider();
         }
 
-        public override Observable<PinholeCameraConfig> CameraConfig()
-            => _provider.CameraConfig();
+        public override Observable<CameraConfig> CameraConfig() => _provider.CameraConfig();
 
-        public override Observable<CameraFrame> Frames(float intervalSeconds, bool useCameraPoseAnchoring = false)
-            => _provider.Frames(intervalSeconds, useCameraPoseAnchoring);
+        public override Observable<CameraFrame> Frames(float intervalSeconds, bool useCameraPoseAnchoring = false) =>
+            _provider.Frames(intervalSeconds, useCameraPoseAnchoring);
 
 #else
 
-        public override Observable<PinholeCameraConfig> CameraConfig()
-            => throw new System.NotImplementedException();
+        public override Observable<CameraConfig> CameraConfig() => throw new System.NotImplementedException();
 
-        public override Observable<CameraFrame> Frames(float intervalSeconds, bool useCameraPoseAnchoring = false)
-            => throw new System.NotImplementedException();
+        public override Observable<CameraFrame> Frames(float intervalSeconds, bool useCameraPoseAnchoring = false) =>
+            throw new System.NotImplementedException();
 #endif
     }
 }

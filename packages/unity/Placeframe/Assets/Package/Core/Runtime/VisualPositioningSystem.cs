@@ -101,7 +101,9 @@ namespace Placeframe.Core
         public static event Action<Guid> OnLocalizationMapRemoved;
 
         internal static void LogDebug(string message) => _logCallback?.Invoke(message);
+
         internal static void LogWarn(string message) => _warnCallback?.Invoke(message);
+
         internal static void LogError(string message) => _errorCallback?.Invoke(message);
 
         public static void Initialize(
@@ -123,16 +125,8 @@ namespace Placeframe.Core
             _cameraProvider = cameraProvider;
 
             _api = new DefaultApi(
-                new HttpClient(httpMessageHandler ?? new HttpClientHandler())
-                {
-                    BaseAddress = new Uri(apiUrl),
-                    Timeout = Timeout.InfiniteTimeSpan
-                },
-                new Configuration()
-                {
-                    BasePath = apiUrl,
-                    Timeout = Timeout.InfiniteTimeSpan
-                }
+                new HttpClient(httpMessageHandler ?? new HttpClientHandler()) { BaseAddress = new Uri(apiUrl), Timeout = Timeout.InfiniteTimeSpan },
+                new Configuration() { BasePath = apiUrl, Timeout = Timeout.InfiniteTimeSpan }
             );
 
             _slewSubscription = Observable
@@ -188,7 +182,7 @@ namespace Placeframe.Core
         {
             if (_localizationSubscription != null)
                 throw new InvalidOperationException("VisualPositioningSystem is already localizing");
-                
+
             // Re-bootstrap filter history so a Stop→Start cycle is a real recovery, not a no-op against a locked posterior.
             ApplyStepResult(RelocalizationFilter.Reset(_state, _state.AlignmentCurrent));
             _lastAcceptedTime = -1f;
@@ -200,7 +194,7 @@ namespace Placeframe.Core
             _localizationSubscription = _cameraProvider
                 // Get camera configuration asynchronously
                 .CameraConfig()
-                // Observe CameraFrames and emit a (PinholeCameraConfig, CameraFrame) tuple for each new CameraFrame
+                // Observe CameraFrames and emit a (CameraConfig, CameraFrame) tuple for each new CameraFrame
                 .SelectMany(cameraConfig => _cameraProvider.Frames(intervalSeconds).Select(frame => (cameraConfig, frame)))
                 // Skip frames when there are no maps to localize against
                 .SkipWhile(_ => _maps.Count == 0)
@@ -263,7 +257,7 @@ namespace Placeframe.Core
         public static (double3 position, quaternion rotation) UnityWorldToEcef(Vector3 position, Quaternion rotation) =>
             LocationUtilities.EcefFromUnity(UnityWorldToEcefTransform, new double3(position.x, position.y, position.z), rotation);
 
-        private static async UniTask<Unit> Localize(PinholeCameraConfig cameraConfig, CameraFrame frame, CancellationToken cancellationToken)
+        private static async UniTask<Unit> Localize(CameraConfig cameraConfig, CameraFrame frame, CancellationToken cancellationToken)
         {
             // Switch to main thread to read _maps
             await UniTask.SwitchToMainThread();

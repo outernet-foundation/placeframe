@@ -11,28 +11,24 @@ namespace Placeframe.Core.MagicLeap
 {
     public class MagicLeapCameraProvider : ICameraProvider
     {
-        private TaskCompletionSource<PinholeCameraConfig> _configTaskCompletionSource =
-            new TaskCompletionSource<PinholeCameraConfig>();
+        private TaskCompletionSource<CameraConfig> _configTaskCompletionSource = new TaskCompletionSource<CameraConfig>();
 
         public MagicLeapCameraProvider()
         {
             if (!MagicLeapCamera.initialized)
                 MagicLeapCamera.Initialize();
 
-            MagicLeapCamera
-                .Start()
-                .ContinueWith(() => MagicLeapCamera.onFrameReceived += CompleteCameraConfigTask)
-                .Forget();
+            MagicLeapCamera.Start().ContinueWith(() => MagicLeapCamera.onFrameReceived += CompleteCameraConfigTask).Forget();
         }
 
         private void CompleteCameraConfigTask(MLFrameData data)
         {
             MagicLeapCamera.onFrameReceived -= CompleteCameraConfigTask;
             _configTaskCompletionSource.SetResult(
-                new PinholeCameraConfig(
+                new CameraConfig(
                     (int)data.intrinsics.Width,
                     (int)data.intrinsics.Height,
-                    PinholeCameraConfig.OrientationEnum.BOTTOMLEFT,
+                    CameraConfig.OrientationEnum.BOTTOMLEFT,
                     data.intrinsics.FocalLength.X,
                     data.intrinsics.FocalLength.Y,
                     data.intrinsics.PrincipalPoint.X,
@@ -41,7 +37,7 @@ namespace Placeframe.Core.MagicLeap
             );
         }
 
-        public Observable<PinholeCameraConfig> CameraConfig()
+        public Observable<CameraConfig> CameraConfig()
         {
             return Observable.FromAsync(async cancellationToken =>
             {
@@ -53,10 +49,7 @@ namespace Placeframe.Core.MagicLeap
         public Observable<CameraFrame> Frames(float intervalSeconds, bool useCameraPoseAnchoring = false)
         {
             return Observable
-                .FromEvent<MLFrameData>(
-                    x => MagicLeapCamera.onFrameReceived += x,
-                    x => MagicLeapCamera.onFrameReceived -= x
-                )
+                .FromEvent<MLFrameData>(x => MagicLeapCamera.onFrameReceived += x, x => MagicLeapCamera.onFrameReceived -= x)
                 .ThrottleLast(TimeSpan.FromSeconds(intervalSeconds))
                 .SelectAwait(
                     async (frame, cancellationToken) =>
