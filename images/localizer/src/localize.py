@@ -4,13 +4,18 @@ import logging
 from collections.abc import Callable
 from os import environ
 from time import perf_counter
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 from placeframe_core.axis_convention import AxisConvention, change_basis_unity_from_opencv_pose
 from placeframe_core.camera_config import CameraConfig
 from placeframe_core.image_preprocess import canonical_colmap_camera, canonicalize_image
 from placeframe_core.lightglue import Descriptors, Keypoints, MatchIndices
-from placeframe_core.localization_metrics import RANSAC_THRESHOLD_DEFAULT, RETRIEVAL_TOP_K_DEFAULT, LocalizationMetrics
+from placeframe_core.localization_metrics import (
+    CalibrationEstimate,
+    RANSAC_THRESHOLD_DEFAULT,
+    RETRIEVAL_TOP_K_DEFAULT,
+    LocalizationMetrics,
+)
 from placeframe_core.model_wrappers import (
     LocalFeatureOutput,
     make_global_descriptor_extractor,
@@ -31,6 +36,7 @@ from torch import Tensor, cuda, inference_mode, manual_seed, topk  # type: ignor
 from .build_metrics import build_localization_metrics
 from placeframe_core.calibration import CalibrationArtifact
 from .map import Map
+from .state import TrackedState, seed_state
 from .torch_ops import from_numpy, to
 
 DEVICE = "cuda" if cuda.is_available() else "cpu"
@@ -47,8 +53,13 @@ local_feature_matcher: Callable[
 ]
 
 
-class LocalizationError(ValueError):
-    pass
+class MatchData(NamedTuple):
+    keypoints: Keypoints
+    match_indices: MatchIndices
+    matched_image_ids: list[int]
+    num_matches: int
+    timings: dict[str, float]
+    started_at: float
 
 
 def load_models():
@@ -75,8 +86,41 @@ def localize_image_against_reconstruction(
     ransac_threshold: float | None,
     pipeline_version: str,
     calibration: CalibrationArtifact,
-) -> tuple[Transform, LocalizationMetrics]:
+) -> tuple[Transform | None, LocalizationMetrics | None]:
+    match_data = _match_stages(map, camera, image_buffer, retrieval_top_k)
+    return _pose_from_matches(map, camera, axis_convention, match_data, ransac_threshold, pipeline_version, calibration)
 
+
+@inference_mode()
+def localize_frame(
+    map: Map,
+    camera_config: CameraConfig,
+    axis_convention: AxisConvention,
+    image_bytes: bytes,
+    vio_pose: Transform | None,
+    bundle: TrackedState | None,
+    pipeline_version: str,
+    calibration: CalibrationArtifact,
+) -> tuple[Transform | None, LocalizationMetrics | None, TrackedState, CalibrationEstimate | None]:
+    match_data = _match_stages(map, camera_config, image_bytes, retrieval_top_k=None)
+    winner, metrics = _pose_from_matches(
+        map,
+        camera_config,
+        axis_convention,
+        match_data,
+        ransac_threshold=None,
+        pipeline_version=pipeline_version,
+        calibration=calibration,
+    )
+    return winner, metrics, seed_state(map.reconstruction_id), None
+
+
+def _match_stages(
+    map: Map,
+    camera: CameraConfig,
+    image_buffer: bytes,
+    retrieval_top_k: int | None,
+) -> MatchData:
     set_random_seed(LOCALIZER_RANDOM_SEED)
     manual_seed(LOCALIZER_RANDOM_SEED)
 
@@ -148,11 +192,34 @@ def localize_image_against_reconstruction(
     # Count raw LightGlue matches before 3D filtering
     num_matches = sum(match_indices[key][0].shape[0] for key in match_indices)
 
+    return MatchData(
+        keypoints=keypoints,
+        match_indices=match_indices,
+        matched_image_ids=matched_image_ids,
+        num_matches=num_matches,
+        timings=timings,
+        started_at=t0,
+    )
+
+
+def _pose_from_matches(
+    map: Map,
+    camera: CameraConfig,
+    axis_convention: AxisConvention,
+    match_data: MatchData,
+    ransac_threshold: float | None,
+    pipeline_version: str,
+    calibration: CalibrationArtifact,
+) -> tuple[Transform | None, LocalizationMetrics | None]:
+    keypoints = match_data.keypoints
+
     # Collect 2D-3D correspondences
     query_keypoint_indices: list[int] = []
     point3d_indices: list[int] = []
-    for image_id in matched_image_ids:
-        for database_image_keypoint_index, query_image_keypoint_index in zip(*match_indices[(str(image_id), "query")]):
+    for image_id in match_data.matched_image_ids:
+        for database_image_keypoint_index, query_image_keypoint_index in zip(
+            *match_data.match_indices[(str(image_id), "query")]
+        ):
             point2D = map.images[image_id].points2D[int(database_image_keypoint_index)]  # noqa: N806 — pycolmap CV notation
 
             if not point2D.has_point3D():
@@ -163,7 +230,8 @@ def localize_image_against_reconstruction(
 
     # Verify we have enough correspondences
     if not query_keypoint_indices:
-        raise LocalizationError("No matching keypoints found")
+        logger.info("no matching keypoints found")
+        return None, None
 
     # Create COLMAP camera model
     width, height, model, params = canonical_colmap_camera(camera)
@@ -185,11 +253,13 @@ def localize_image_against_reconstruction(
             points2D, points3D, pycolmap_camera, estimation_options, return_covariance=True
         ),
     )
+    timings = match_data.timings
     timings["pnp"] = perf_counter() - t
 
     # Check if pose estimation was successful
     if pnp_result is None:
-        raise LocalizationError("Pose estimation failed")
+        logger.info("pose estimation failed")
+        return None, None
 
     # Change basis if needed
     cam_from_world = cast(Rigid3d, pnp_result["cam_from_world"])
@@ -211,7 +281,7 @@ def localize_image_against_reconstruction(
         points2D,
         points3D,
         pycolmap_camera,
-        num_matches,
+        match_data.num_matches,
         width,
         height,
         pipeline_version,
@@ -219,14 +289,7 @@ def localize_image_against_reconstruction(
         map,
     )
 
-    if metrics.confidence_loose < calibration.loose_min or metrics.confidence_tight < calibration.tight_min:
-        raise LocalizationError(
-            f"Confidence below gate: "
-            f"loose={metrics.confidence_loose:.3f} (min {calibration.loose_min}), "
-            f"tight={metrics.confidence_tight:.3f} (min {calibration.tight_min})"
-        )
-
-    timings["total"] = perf_counter() - t0
+    timings["total"] = perf_counter() - match_data.started_at
     logger.info("localize timings(ms): %s", " ".join(f"{k}={v * 1000:.0f}" for k, v in timings.items()))
 
     # Success

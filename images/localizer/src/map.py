@@ -31,6 +31,7 @@ else:
 
 @dataclass(frozen=True)
 class Map:
+    reconstruction_id: UUID
     points3D: Point3DMap
     images: ImageMap
     ordered_image_ids: list[int]
@@ -89,6 +90,7 @@ def load_map(
     descriptors = stack([global_descriptors_by_name[name] for name in ordered_image_names], axis=0)
 
     return Map(
+        id,
         reconstruction.points3D,
         reconstruction.images,
         ordered_image_ids,

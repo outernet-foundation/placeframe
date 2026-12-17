@@ -14,6 +14,16 @@ class Settings(BaseSettings):
 
     reconstructions_bucket: str = Field(description="S3 bucket the localizer loads reconstruction maps from.")
 
+    state_bundle_max_bytes: int = Field(
+        default=262144, description="Maximum decoded byte length of a round-tripped tracked-state bundle."
+    )
+    max_hypotheses: int = Field(
+        default=8, description="Maximum hypothesis count in a decoded tracked-state bundle's tracker."
+    )
+    max_correspondence_pairs: int = Field(
+        default=2000, description="Maximum 2D-3D correspondence-pair count in a decoded tracked-state bundle."
+    )
+
     @model_validator(mode="after")
     def check_storage_config(self):
         using_s3 = self.s3_endpoint_url is not None

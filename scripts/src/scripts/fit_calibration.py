@@ -380,7 +380,7 @@ async def _localize_and_persist(
             inlier_coverage=float(best.metrics.inlier_coverage),
             num_matches=int(best.metrics.num_matches),
             num_correspondences=int(best.metrics.num_correspondences),
-            pnp_covariance=cast(list[Any], [[float(v) for v in row] for row in best.metrics.pnp_covariance]),
+            pnp_covariance=best.metrics.pnp_covariance,
             se3_residual=cast(list[Any], exponential_coordinates_from_transform(residual_transform).tolist()),
             err_t_m=float(norm(truth.translation - estimated_camera_position)),
             err_r_deg=float(degrees(relative_rotation.magnitude())),
