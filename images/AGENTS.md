@@ -20,7 +20,8 @@ Placeframe's server-side stack: a set of cooperating microservices. The microser
 - `config.alloy` in the placeframe-capture-tool repo is a mirror of `images/alloy/config.alloy` — the only config the server-side stack and the capture tier share. The `LOKI_WRITE_ENDPOINT` env causes the only difference.
 - Loki runs multi-tenant (`auth_enabled: true`): every request needs `X-Scope-OrgID`, and a headerless request 401s with `no org id` (as of Loki 3.5.0).
 - Cross-tenant queries are off by default in Loki: `querier.multi_tenant_queries_enabled: true` enables the `X-Scope-OrgID: a|b` pipe form, on query endpoints only.
-- alloy stamps tenant `server` for all OTLP-derived server telemetry. Auth-disabled Loki (the ZED box) ignores the org header, so the shared config serves both stacks.
+- alloy stamps tenant `server` for all OTLP-derived server telemetry and for the docker-stderr scrape of every container on the daemon. Auth-disabled Loki (the ZED box) ignores the org header, so the shared config serves both stacks.
+- `config.alloy`'s docker-stderr scrape relabels the container name (compose index stripped) into `service_name`. The scrape drops containers whose stderr logger-conf already mirrors to OTLP — `api`, `localizer`, `reconstructor`, `lease-server`, `gpu-orchestrator`, `zed-capture` — because they would otherwise land in Loki twice; a renamed or newly OTLP-shipping service must update the drop list or double ingestion happens silently.
 - A deployment edge stamps per-user Loki tenants onto validated app pushes. Randori implements the stamping edge; nothing in this repo does.
 - The auth-initializer reconciles the `logs-reader` realm role from the realm template on every realm update; a deployment edge requires that role on Loki reads.
 - Data written before the flip lives under Loki's implicit `fake` tenant and goes invisible once `auth_enabled: true`.
