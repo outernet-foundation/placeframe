@@ -15,6 +15,7 @@ using R3;
 using Unity.Mathematics;
 using UnityEngine;
 using Quaternion = UnityEngine.Quaternion;
+using Transform = PlaceframeApiClient.Model.Transform;
 using Vector3 = UnityEngine.Vector3;
 
 namespace Placeframe.Core
@@ -33,7 +34,7 @@ namespace Placeframe.Core
             new FilterHealth
             {
                 LocalizationLost = VisualPositioningSystem.IsLocalizationLost,
-                ConsecutiveRejections = VisualPositioningSystem.ConsecutiveRejections,
+                ConsecutiveRejections = VisualPositioningSystem.ConsecutiveNullReplies,
                 SecondsSinceLastAccept = VisualPositioningSystem.SecondsSinceLastAccept,
                 LastRejectionReason = VisualPositioningSystem.LastRejectionReason,
                 LastInnovationMahalanobisSquared = VisualPositioningSystem.LastInnovationMahalanobisSquared,
@@ -53,14 +54,28 @@ namespace Placeframe.Core
         private static HashSet<Guid> _maps = new HashSet<Guid>();
         private static ICameraProvider _cameraProvider;
 
-        private static FilterState _state = RelocalizationFilter.InitialState();
+        // Keep the alignment map-local (Unity from map) because an ECEF-frame alignment couples Earth-scale translation to arcsecond rotation
+        private static double4x4 _alignmentCurrent = double4x4.identity;
+        private static double4x4 _alignmentCurrentInverse = double4x4.identity;
+        private static double4x4 _alignmentTarget = double4x4.identity;
+        private static double4x4 _slewStart = double4x4.identity;
+        private static float _slewProgress = 1f;
+        private static bool _hasAcceptedMeasurement;
+        private static int _consecutiveNullReplies;
+
+        // Hold the opaque bytes the server round-trips, echo them on every localize, and discard them on restart
+        private static string _heldStateBundle;
+        private static CalibrationEstimate _heldCalibrationEstimate;
 
         private static double4x4 _anchorEcefFromMap = double4x4.identity;
         private static double4x4 _anchorMapFromEcef = double4x4.identity;
         private static Guid? _anchorMapId;
 
-        private const int LockupRejectionThreshold = 5;
-        private const float LockupSecondsThreshold = 5f;
+        private const float LostAfterSecondsSinceLastAccept = 5f;
+        private const int LostAfterConsecutiveNullReplies = 5;
+        private const double SnapShiftMeters = 1.0;
+        private const double SnapShiftRadians = 10.0 * math.PI_DBL / 180.0;
+        private const float SlewDurationSeconds = 0.5f;
         private const int LocalizerUnavailableStatusCode = 503;
         private const string RetryAfterHeaderName = "Retry-After";
 
@@ -68,34 +83,33 @@ namespace Placeframe.Core
         private static bool _localizerUnavailable;
         private static int? _retryAfterSeconds;
 
-        // Diagnostic bypass switches surfaced as toggles in the metrics dialog. Flipped at
-        // runtime to A/B individual pipeline stages against the same camera feed without a
-        // rebuild. Neither gates the early-out behavior of StartLocalizing — both only affect
-        // per-measurement processing in Localize/ApplyMeasurement.
         public static bool BypassInnovationGate;
         public static bool BypassKalman;
+        public static DiagnosticLevel DiagnosticsLevel = DiagnosticLevel.None;
 
         public static bool Initialized { get; private set; }
-        public static LocalizationMetrics MostRecentMetrics => _state.MostRecentMetrics;
+        public static LocalizationMetrics MostRecentMetrics { get; private set; }
         public static LocalizationMetrics LastReceivedMetrics { get; private set; }
         public static DefaultApi Api => _api;
         public static bool Localizing => _localizationSubscription != null;
         public static int LocalizationMapCount => _maps.Count;
         public static IEnumerable<Guid> LocalizationMaps => _maps;
-        public static double4x4 EcefToUnityWorldTransform => math.mul(_state.AlignmentCurrent, _anchorMapFromEcef);
-        public static double4x4 UnityWorldToEcefTransform => math.mul(_anchorEcefFromMap, _state.AlignmentCurrentInverse);
+
+        // Compose from the held alignment only because recomposing with the live camera pose would drag the world with the camera
+        public static double4x4 EcefToUnityWorldTransform => math.mul(_alignmentCurrent, _anchorMapFromEcef);
+        public static double4x4 UnityWorldToEcefTransform => math.mul(_anchorEcefFromMap, _alignmentCurrentInverse);
         public static event Action OnEcefToUnityWorldTransformUpdated;
         public static event Action OnMetricsReceived;
-        public static AlignmentUncertainty CurrentUncertainty => RelocalizationFilter.SummariseCovariance(_state.AlignmentCovariance);
+        public static AlignmentUncertainty CurrentUncertainty => RelocalizationFilter.SummariseCovariance(RelocalizationFilter.BootstrapCovariance());
 
-        public static int ConsecutiveRejections => _state.ConsecutiveRejections;
+        public static int ConsecutiveNullReplies => _consecutiveNullReplies;
         public static MeasurementRejection LastRejectionReason { get; private set; }
         public static double LastInnovationMahalanobisSquared { get; private set; }
         public static bool LocalizerUnavailable => _localizerUnavailable;
         public static int? RetryAfterSeconds => _retryAfterSeconds;
         public static float SecondsSinceLastAccept => _lastAcceptedTime < 0f ? float.PositiveInfinity : Time.realtimeSinceStartup - _lastAcceptedTime;
         public static bool IsLocalizationLost =>
-            Localizing && (ConsecutiveRejections > LockupRejectionThreshold || SecondsSinceLastAccept > LockupSecondsThreshold);
+            Localizing && (ConsecutiveNullReplies > LostAfterConsecutiveNullReplies || SecondsSinceLastAccept > LostAfterSecondsSinceLastAccept);
 
         public static event Action<Guid> OnLocalizationMapAdded;
         public static event Action<Guid> OnLocalizationMapRemoved;
@@ -129,9 +143,9 @@ namespace Placeframe.Core
                 new Configuration() { BasePath = apiUrl, Timeout = Timeout.InfiniteTimeSpan }
             );
 
-            _slewSubscription = Observable
-                .EveryUpdate(UnityFrameProvider.Update)
-                .Subscribe(_ => ApplyStepResult(RelocalizationFilter.TickSlew(_state, Time.deltaTime)));
+            _heldStateBundle = null;
+
+            _slewSubscription = Observable.EveryUpdate(UnityFrameProvider.Update).Subscribe(_ => TickSlew(Time.deltaTime));
 
             Initialized = true;
         }
@@ -183,8 +197,10 @@ namespace Placeframe.Core
             if (_localizationSubscription != null)
                 throw new InvalidOperationException("VisualPositioningSystem is already localizing");
 
-            // Re-bootstrap filter history so a Stop→Start cycle is a real recovery, not a no-op against a locked posterior.
-            ApplyStepResult(RelocalizationFilter.Reset(_state, _state.AlignmentCurrent));
+            // Drop the bundle and accept history so a Stop→Start cycle re-acquires from fresh server state
+            _heldStateBundle = null;
+            _hasAcceptedMeasurement = false;
+            _consecutiveNullReplies = 0;
             _lastAcceptedTime = -1f;
             LastRejectionReason = MeasurementRejection.None;
             LastInnovationMahalanobisSquared = 0.0;
@@ -201,9 +217,8 @@ namespace Placeframe.Core
                 // Localize this client using each new CameraFrame
                 .SubscribeAwait(
                     async (data, cancellationToken) => await Localize(data.cameraConfig, data.frame, cancellationToken),
-                    // Localize throws for empty server responses and for the in-flight race where the last map is
-                    // removed mid-frame; per-measurement filter rejections (confidence floor, innovation gate) are
-                    // silent log-and-skip inside ApplyMeasurement.
+                    // Expect Localize to throw for empty server responses and for the in-flight race where the last map
+                    // is removed mid-frame, because failed localizations arrive as null entries and a 422 is malformed only
                     onErrorResume: HandleLocalizeError,
                     onCompleted: _ => { },
                     // Skip frames if they pile up
@@ -243,6 +258,7 @@ namespace Placeframe.Core
 
             _localizationSubscription.Dispose();
             _localizationSubscription = null;
+            _heldStateBundle = null;
         }
 
         public static (Vector3 position, Quaternion rotation) EcefToUnityWorld(double3 ecefPosition, quaternion ecefRotation)
@@ -267,12 +283,18 @@ namespace Placeframe.Core
 
             using var memoryStream = new MemoryStream(frame.ImageBytes);
 
-            // Localize
             var localizationResults = await _api.LocalizeImageAsync(
                 _maps.ToList(),
                 cameraConfig,
                 AxisConvention.UNITY,
                 new FileParameter(memoryStream),
+                vioPose: new Transform(
+                    new Float3(frame.HeadTranslationUnityWorld.x, frame.HeadTranslationUnityWorld.y, frame.HeadTranslationUnityWorld.z),
+                    new Float4(frame.HeadRotationUnityWorld.x, frame.HeadRotationUnityWorld.y, frame.HeadRotationUnityWorld.z, frame.HeadRotationUnityWorld.w)
+                ),
+                stateBundle: _heldStateBundle,
+                calibrationEstimate: _heldCalibrationEstimate,
+                diagnostics: DiagnosticsLevel,
                 cancellationToken: cancellationToken
             );
 
@@ -282,95 +304,128 @@ namespace Placeframe.Core
             if (localizationResults.Count == 0)
                 throw new InvalidOperationException("Localization failed");
 
-            // TODO: Handle multiple results.
-            var localizationResult = localizationResults.FirstOrDefault();
+            // Take the first entry because this client localizes against a single map
+            var localizationResult = localizationResults[0];
 
             await UniTask.SwitchToMainThread();
+
+            _heldStateBundle = localizationResult.StateBundle;
 
             LastReceivedMetrics = localizationResult.Metrics;
             OnMetricsReceived?.Invoke();
 
+            // If the entry carries no pose
+            if (localizationResult.CameraFromMapTransform == null)
+            {
+                _consecutiveNullReplies++;
+                LogDebug($"step=loc.measure result=null mapId={localizationResult.Id} consecutiveNulls={_consecutiveNullReplies}");
+                return Unit.Default;
+            }
+
+            var measurement = ComputeAlignmentFromResult(localizationResult, frame);
+            var newAlignment = Double4x4.FromTranslationRotation(measurement.translation, measurement.rotationUnityFromMap);
+
             if (_anchorMapId != localizationResult.Id)
             {
-                _anchorEcefFromMap = RelocalizationFilter.MapTransformUnityBasis(localizationResult);
+                _anchorEcefFromMap = MapTransformUnityBasis(localizationResult);
                 _anchorMapFromEcef = math.inverse(_anchorEcefFromMap);
                 _anchorMapId = localizationResult.Id;
                 LogDebug($"step=alignment.anchor mapId={localizationResult.Id}");
                 OnEcefToUnityWorldTransformUpdated?.Invoke();
             }
 
-            var priorTranslation = _state.AlignmentMean.Position();
-            var options = new ApplyMeasurementOptions { BypassInnovationGate = BypassInnovationGate, BypassKalman = BypassKalman };
+            _consecutiveNullReplies = 0;
+            _lastAcceptedTime = Time.realtimeSinceStartup;
+            MostRecentMetrics = localizationResult.Metrics;
 
-            var result = RelocalizationFilter.ApplyMeasurement(_state, localizationResult, frame, options);
+            // Snap when this is the first accept or the alignment shift exceeds a snap threshold
+            var shiftMeters = math.length(newAlignment.Position() - _alignmentCurrent.Position());
+            var rotationDelta = math.mul(newAlignment.RotationMatrix(), math.transpose(_alignmentCurrent.RotationMatrix()));
+            var rotationTrace = rotationDelta.c0.x + rotationDelta.c1.y + rotationDelta.c2.z;
+            var shiftRadians = math.acos(math.clamp((rotationTrace - 1.0) * 0.5, -1.0, 1.0));
+            var snapped = !_hasAcceptedMeasurement || shiftMeters > SnapShiftMeters || shiftRadians > SnapShiftRadians;
 
-            LastRejectionReason = result.Rejection;
-            LastInnovationMahalanobisSquared = result.InnovationMahalanobisSquared;
-            if (result.Rejection == MeasurementRejection.None)
-                _lastAcceptedTime = Time.realtimeSinceStartup;
-
-            var measurement = result.Measurement;
-            var residual = result.InnovationResidual;
-            var sigma = result.SigmaPredicted;
-            var posteriorTranslation = result.NewState.AlignmentMean.Position();
-            var bypassTag = BypassFlagsTag();
-            var stepResult = result.Rejection == MeasurementRejection.None ? "accept" : "reject";
-            var reason = result.Rejection switch
+            _alignmentTarget = newAlignment;
+            if (snapped)
             {
-                MeasurementRejection.None => "ok",
-                MeasurementRejection.InnovationGate => "innovationGate",
-                _ => "unknown",
-            };
-            LogDebug(
-                $"step=loc.measure result={stepResult} reason={reason}"
-                    + $" hadAccept={result.HadAcceptedMeasurementBeforeStep}"
-                    + $" snapped={result.Snapped} bypass={bypassTag}"
-                    + $" mahalanobisSq={result.InnovationMahalanobisSquared:F4}"
-                    + $" gateThresh={RelocalizationFilter.Chi2_99_6dof:F2}"
-                    + $" tilt={measurement.TiltRadians:F4}"
-                    + $" measTx={measurement.Translation.x:F3}"
-                    + $" measTy={measurement.Translation.y:F3}"
-                    + $" measTz={measurement.Translation.z:F3}"
-                    + $" priorTx={priorTranslation.x:F3}"
-                    + $" priorTy={priorTranslation.y:F3}"
-                    + $" priorTz={priorTranslation.z:F3}"
-                    + $" postTx={posteriorTranslation.x:F3}"
-                    + $" postTy={posteriorTranslation.y:F3}"
-                    + $" postTz={posteriorTranslation.z:F3}"
-                    + $" resRx={residual[0]:F4}"
-                    + $" resRy={residual[1]:F4}"
-                    + $" resRz={residual[2]:F4}"
-                    + $" resTx={residual[3]:F3}"
-                    + $" resTy={residual[4]:F3}"
-                    + $" resTz={residual[5]:F3}"
-                    + $" sigRx={sigma[0, 0]:E2}"
-                    + $" sigRy={sigma[1, 1]:E2}"
-                    + $" sigRz={sigma[2, 2]:E2}"
-                    + $" sigTx={sigma[3, 3]:E2}"
-                    + $" sigTy={sigma[4, 4]:E2}"
-                    + $" sigTz={sigma[5, 5]:E2}"
-            );
+                _alignmentCurrent = newAlignment;
+                _alignmentCurrentInverse = math.inverse(newAlignment);
+                OnEcefToUnityWorldTransformUpdated?.Invoke();
+            }
+            _slewStart = _alignmentCurrent;
+            _slewProgress = snapped ? 1f : 0f;
+            _hasAcceptedMeasurement = true;
 
-            ApplyStepResult(result);
+            LogDebug(
+                $"step=loc.measure result=accept mapId={localizationResult.Id} snapped={snapped}"
+                    + $" shiftMeters={shiftMeters:F3} shiftDegrees={shiftRadians * (180.0 / math.PI_DBL):F1}"
+                    + $" tilt={measurement.tiltRadians:F4}"
+                    + $" tx={measurement.translation.x:F3} ty={measurement.translation.y:F3} tz={measurement.translation.z:F3}"
+            );
 
             return Unit.Default;
         }
 
-        private static string BypassFlagsTag()
+        private static (double3x3 rotationUnityFromMap, double3 translation, double tiltRadians) ComputeAlignmentFromResult(
+            MapLocalization localizationResult,
+            CameraFrame frame
+        )
         {
-            if (!BypassInnovationGate && !BypassKalman)
-                return "none";
-            var parts = new List<string>();
-            if (BypassInnovationGate)
-                parts.Add("gate");
-            if (BypassKalman)
-                parts.Add("kalman");
-            return string.Join("+", parts);
+            var translationCameraFromMap = localizationResult.CameraFromMapTransform.Translation.ToDouble3();
+            var rotationCameraFromMap = localizationResult.CameraFromMapTransform.Rotation.ToMathematicsQuaternion().ToDouble3x3();
+            var translationUnityWorldFromCamera = (double3)(float3)frame.CameraTranslationUnityWorldFromCamera;
+            var rotationUnityWorldFromCamera = ((quaternion)frame.CameraRotationUnityWorldFromCamera).ToDouble3x3();
+
+            var rotationMapFromCamera = math.transpose(rotationCameraFromMap);
+            var translationMapFromCamera = math.mul(-rotationMapFromCamera, translationCameraFromMap);
+
+            var rotationUnityFromMap = math.mul(rotationUnityWorldFromCamera, rotationCameraFromMap);
+
+            // Anchor the translation on the camera so rotation noise cannot lever-arm the camera away from its VIO-reported position
+            var translationMeasurement = translationUnityWorldFromCamera - math.mul(rotationUnityFromMap, translationMapFromCamera);
+
+            // Keep the tilt of the published ECEF alignment as a gravity-alignment diagnostic
+            var rotationEcefFromMap = MapTransformUnityBasis(localizationResult).RotationMatrix();
+            var rotationUnityFromEcef = math.mul(rotationUnityFromMap, math.transpose(rotationEcefFromMap));
+            var rotatedUp = math.mul(rotationUnityFromEcef, new double3(0, 1, 0));
+            var tiltRadians = math.acos(math.clamp(rotatedUp.y, -1.0, 1.0));
+
+            return (rotationUnityFromMap, translationMeasurement, tiltRadians);
+        }
+
+        private static double4x4 MapTransformUnityBasis(MapLocalization localizationResult)
+        {
+            var translationEcefFromMap = localizationResult.MapTransform.Translation.ToDouble3();
+            var rotationEcefFromMap = localizationResult.MapTransform.Rotation.ToMathematicsQuaternion().ToDouble3x3();
+            (translationEcefFromMap, rotationEcefFromMap) = LocationUtilities.ChangeBasisUnityFromEcef(translationEcefFromMap, rotationEcefFromMap);
+            return Double4x4.FromTranslationRotation(translationEcefFromMap, rotationEcefFromMap);
+        }
+
+        private static void TickSlew(float deltaSeconds)
+        {
+            if (_slewProgress >= 1f)
+                return;
+
+            _slewProgress = math.min(1f, _slewProgress + deltaSeconds / SlewDurationSeconds);
+            var smoothT = _slewProgress * _slewProgress * (3f - 2f * _slewProgress);
+            _alignmentCurrent = Double4x4.Interpolate(_slewStart, _alignmentTarget, smoothT);
+            if (_slewProgress >= 1f)
+                _alignmentCurrent = _alignmentTarget;
+            _alignmentCurrentInverse = math.inverse(_alignmentCurrent);
+            OnEcefToUnityWorldTransformUpdated?.Invoke();
         }
 
         public static void SetEcefToUnityTransform(double4x4 ecefToUnityTransform)
         {
-            ApplyStepResult(RelocalizationFilter.Reset(_state, math.mul(ecefToUnityTransform, _anchorEcefFromMap)));
+            var alignment = math.mul(ecefToUnityTransform, _anchorEcefFromMap);
+            _alignmentTarget = alignment;
+            _alignmentCurrent = alignment;
+            _alignmentCurrentInverse = math.inverse(alignment);
+            _slewStart = alignment;
+            _slewProgress = 1f;
+            _hasAcceptedMeasurement = false;
+            _consecutiveNullReplies = 0;
+            OnEcefToUnityWorldTransformUpdated?.Invoke();
         }
 
         public static UniTask<List<LocalizationMapRead>> GetLocalizationMaps(
@@ -451,13 +506,6 @@ namespace Placeframe.Core
         {
             public Vector3 position;
             public Color32 color;
-        }
-
-        private static void ApplyStepResult(StepResult result)
-        {
-            _state = result.NewState;
-            if (result.TransformChanged)
-                OnEcefToUnityWorldTransformUpdated?.Invoke();
         }
 
         private static async UniTask<byte[]> FetchPayloadAsync(UniTask<FileParameter> responseTask, int bytesPerElement, CancellationToken cancellationToken)

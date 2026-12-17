@@ -49,6 +49,15 @@ namespace Placeframe.Core.Tests
         }
 
         [Test]
+        public void HandleLocalizeError_UnprocessableEntity_ReturnsNotUnavailable()
+        {
+            VisualPositioningSystem.HandleLocalizeError(new ApiException(422, "message"));
+
+            Assert.That(VisualPositioningSystem.LocalizerUnavailable, Is.False);
+            Assert.That(VisualPositioningSystem.RetryAfterSeconds, Is.Null);
+        }
+
+        [Test]
         public void HandleLocalizeError_NonTransportException_ReturnsNotUnavailable()
         {
             VisualPositioningSystem.HandleLocalizeError(new InvalidOperationException("message"));
