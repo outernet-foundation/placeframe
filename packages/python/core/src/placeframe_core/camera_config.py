@@ -10,7 +10,7 @@ ImageOrientation = Literal[
 ]
 
 
-class PinholeCameraConfig(BaseModel):
+class CameraConfig(BaseModel):
     width: int
     height: int
     orientation: ImageOrientation
@@ -18,3 +18,7 @@ class PinholeCameraConfig(BaseModel):
     fy: float
     cx: float
     cy: float
+    k1: float = 0.0
+    k2: float = 0.0
+    p1: float = 0.0
+    p2: float = 0.0

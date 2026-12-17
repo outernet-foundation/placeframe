@@ -5,11 +5,13 @@ from io import BytesIO
 from PIL import Image as PILImage
 from PIL.Image import Resampling, Transpose
 
-from .camera_config import ImageOrientation, PinholeCameraConfig
+from .camera_config import CameraConfig, ImageOrientation
 
 # Standardizes per-pixel scale across cameras with different resolutions, so the feature extractor's
 # fixed-pixel receptive field sees comparable structure regardless of source camera.
 LOCAL_FEATURE_RESIZE_SHORTER_SIDE = 1024
+
+CanonicalIntrinsics = tuple[int, int, float, float, float, float, float, float, float, float]
 
 
 def canonicalize_image(image_buffer: bytes, orientation: ImageOrientation) -> PILImage.Image:
@@ -21,12 +23,15 @@ def canonicalize_image(image_buffer: bytes, orientation: ImageOrientation) -> PI
     return image.convert("RGB")
 
 
-def canonicalize_intrinsics(camera: PinholeCameraConfig):
-    width, height, fx, fy, cx, cy = _oriented_intrinsics(camera)
+def canonical_colmap_camera(camera: CameraConfig) -> tuple[int, int, str, list[float]]:
+    width, height, fx, fy, cx, cy, k1, k2, p1, p2 = _oriented_intrinsics(camera)
     new_width, new_height = _resized_dimensions(width, height)
     scale_x = new_width / width
     scale_y = new_height / height
-    return new_width, new_height, fx * scale_x, fy * scale_y, cx * scale_x, cy * scale_y
+    pinhole = [fx * scale_x, fy * scale_y, cx * scale_x, cy * scale_y]
+    if not any((k1, k2, p1, p2)):
+        return new_width, new_height, "PINHOLE", pinhole
+    return new_width, new_height, "OPENCV", [*pinhole, k1, k2, p1, p2]
 
 
 def _resized_dimensions(width: int, height: int) -> tuple[int, int]:
@@ -54,35 +59,36 @@ def _orient(image: PILImage.Image, orientation: ImageOrientation) -> PILImage.Im
             return image.transpose(Transpose.ROTATE_90)
 
 
-def _oriented_intrinsics(camera: PinholeCameraConfig) -> tuple[int, int, float, float, float, float]:
+def _oriented_intrinsics(camera: CameraConfig) -> CanonicalIntrinsics:
+    distortion = (camera.k1, camera.k2, camera.p1, camera.p2)
     width = camera.width
     height = camera.height
 
     if camera.orientation == "TOP_LEFT":
-        return camera.width, camera.height, camera.fx, camera.fy, camera.cx, camera.cy
+        return camera.width, camera.height, camera.fx, camera.fy, camera.cx, camera.cy, *distortion
 
     if camera.orientation == "TOP_RIGHT":
-        return camera.width, camera.height, camera.fx, camera.fy, (width - camera.cx), camera.cy
+        return camera.width, camera.height, camera.fx, camera.fy, (width - camera.cx), camera.cy, *distortion
 
     if camera.orientation == "BOTTOM_RIGHT":
-        return camera.width, camera.height, camera.fx, camera.fy, (width - camera.cx), (height - camera.cy)
+        return camera.width, camera.height, camera.fx, camera.fy, (width - camera.cx), (height - camera.cy), *distortion
 
     if camera.orientation == "BOTTOM_LEFT":
-        return camera.width, camera.height, camera.fx, camera.fy, camera.cx, (height - camera.cy)
+        return camera.width, camera.height, camera.fx, camera.fy, camera.cx, (height - camera.cy), *distortion
 
     new_width = camera.height
     new_height = camera.width
 
     if camera.orientation == "LEFT_TOP":
-        return new_width, new_height, camera.fy, camera.fx, camera.cy, camera.cx
+        return new_width, new_height, camera.fy, camera.fx, camera.cy, camera.cx, *distortion
 
     if camera.orientation == "RIGHT_TOP":
-        return new_width, new_height, camera.fy, camera.fx, (height - camera.cy), camera.cx
+        return new_width, new_height, camera.fy, camera.fx, (height - camera.cy), camera.cx, *distortion
 
     if camera.orientation == "RIGHT_BOTTOM":
-        return new_width, new_height, camera.fy, camera.fx, (height - camera.cy), (width - camera.cx)
+        return new_width, new_height, camera.fy, camera.fx, (height - camera.cy), (width - camera.cx), *distortion
 
     if camera.orientation == "LEFT_BOTTOM":
-        return new_width, new_height, camera.fy, camera.fx, camera.cy, (width - camera.cx)
+        return new_width, new_height, camera.fy, camera.fx, camera.cy, (width - camera.cx), *distortion
 
     raise ValueError(f"Unknown orientation: {camera.orientation!r}")

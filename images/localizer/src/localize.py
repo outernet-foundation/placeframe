@@ -7,8 +7,8 @@ from time import perf_counter
 from typing import Any, cast
 
 from placeframe_core.axis_convention import AxisConvention, change_basis_unity_from_opencv_pose
-from placeframe_core.camera_config import PinholeCameraConfig
-from placeframe_core.image_preprocess import canonicalize_image, canonicalize_intrinsics
+from placeframe_core.camera_config import CameraConfig
+from placeframe_core.image_preprocess import canonical_colmap_camera, canonicalize_image
 from placeframe_core.lightglue import Descriptors, Keypoints, MatchIndices
 from placeframe_core.localization_metrics import RANSAC_THRESHOLD_DEFAULT, RETRIEVAL_TOP_K_DEFAULT, LocalizationMetrics
 from placeframe_core.model_wrappers import (
@@ -68,7 +68,7 @@ def load_models():
 @inference_mode()
 def localize_image_against_reconstruction(
     map: Map,
-    camera: PinholeCameraConfig,
+    camera: CameraConfig,
     axis_convention: AxisConvention,
     image_buffer: bytes,
     retrieval_top_k: int | None,
@@ -166,8 +166,8 @@ def localize_image_against_reconstruction(
         raise LocalizationError("No matching keypoints found")
 
     # Create COLMAP camera model
-    width, height, *params = canonicalize_intrinsics(camera)
-    pycolmap_camera = ColmapCamera(width=width, height=height, model="PINHOLE", params=params)
+    width, height, model, params = canonical_colmap_camera(camera)
+    pycolmap_camera = ColmapCamera(width=width, height=height, model=model, params=params)
 
     # Set estimation options
     ransac_options = RANSACOptions()

@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from PIL import Image as PILImage
-from placeframe_core.camera_config import PinholeCameraConfig
+from placeframe_core.camera_config import CameraConfig
 from placeframe_core.reconstruction_metrics import ReconstructionMetrics
 from placeframe_core.reconstruction_options import ReconstructionOptions
 from placeframe_lease_server_client import ProgressUpdate
@@ -25,7 +25,7 @@ from reconstructor.stages.prepare_capture import PreparedCapture
 from reconstructor.progress_publisher import LeaseLostError, PublisherState, mark_lease_paused
 from reconstructor.uploader import MARKER_FILE_NAME, UploaderState, compute_options_hash, drain, drain_loop
 
-CAMERA_CONFIG = PinholeCameraConfig(
+CAMERA_CONFIG = CameraConfig(
     width=64,
     height=48,
     orientation="TOP_LEFT",
@@ -244,7 +244,7 @@ def test_mid_shard_pause_aborts_within_one_item_and_writes_no_marker(
 
 def _build_stage(tmp_path: Path) -> tuple[JobContext, PreparedCapture, StubS3Client, RecordingApi]:
     capture_session_directory = tmp_path / "capture_session"
-    image_list: list[tuple[str, PinholeCameraConfig]] = []
+    image_list: list[tuple[str, CameraConfig]] = []
     for image_index in range(5):
         image_name = f"rig0/camera0/100{image_index}.jpg"
         image_path = capture_session_directory / image_name

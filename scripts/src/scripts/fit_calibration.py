@@ -38,11 +38,11 @@ from typer import Exit, Option, Typer, echo
 from placeframe_api_client import (
     ApiException,
     AxisConvention,
+    CameraConfig,
     DefaultApi,
     LocalizationEvaluationCreate,
     LocalizationEvaluationRead,
     LocalizationMapCreate,
-    PinholeCameraConfig,
     ReconstructionCreate,
     ReconstructionCreateWithOptions,
     ReconstructionOptions,
@@ -268,7 +268,7 @@ async def _populate_evaluations(api: DefaultApi, reconstruction_id: UUID, pipeli
     capture_manifest_bytes = await api.get_capture_session_manifest_file(id=capture_id)
     capture_manifest = CaptureSessionManifest.model_validate_json(capture_manifest_bytes)
     camera_config_dump = capture_manifest.rigs[0].cameras[0].camera_config.model_dump()
-    camera_config = PinholeCameraConfig(**camera_config_dump)
+    camera_config = CameraConfig(**camera_config_dump)
     axis_convention = AxisConvention(capture_manifest.axis_convention.value)
 
     frames_csv_bytes = await api.get_capture_session_frames_csv(id=capture_id)
@@ -320,7 +320,7 @@ async def _localize_and_persist(
     api: DefaultApi,
     reconstruction_id: UUID,
     map_id: UUID,
-    camera_config: PinholeCameraConfig,
+    camera_config: CameraConfig,
     axis_convention: AxisConvention,
     frame_timestamp: int,
     image_bytes: bytes,

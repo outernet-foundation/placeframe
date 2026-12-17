@@ -9,7 +9,7 @@ from types import ModuleType
 from uuid import UUID, uuid4
 
 import pytest
-from placeframe_core.camera_config import PinholeCameraConfig
+from placeframe_core.camera_config import CameraConfig
 from placeframe_core.reconstruction_metrics import ReconstructionMetrics
 from placeframe_core.reconstruction_options import ReconstructionOptions
 from placeframe_lease_server_client import ProgressUpdate, ReconstructionPhase
@@ -32,7 +32,7 @@ from reconstructor.stages.extract_features import Features
 from reconstructor.stages.prepare_capture import PreparedCapture
 from reconstructor.uploader import UploaderState, compute_options_hash
 
-CAMERA_CONFIG = PinholeCameraConfig(
+CAMERA_CONFIG = CameraConfig(
     width=64,
     height=48,
     orientation="TOP_LEFT",

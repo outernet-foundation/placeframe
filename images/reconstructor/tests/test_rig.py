@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 from placeframe_core.axis_convention import AxisConvention
-from placeframe_core.camera_config import PinholeCameraConfig
+from placeframe_core.camera_config import CameraConfig
 from placeframe_core.capture_session_manifest import CaptureSessionManifest, RigCameraConfig, RigConfig
 from placeframe_core.transform import Float3, Float4
 from reconstructor.stages.prepare_capture import build_rig
@@ -14,7 +14,7 @@ def _camera(camera_id: str, ref_sensor: bool, translation: Float3) -> RigCameraC
         ref_sensor=ref_sensor,
         rotation=Float4(w=1.0, x=0.0, y=0.0, z=0.0),
         translation=translation,
-        camera_config=PinholeCameraConfig(
+        camera_config=CameraConfig(
             width=640,
             height=480,
             orientation="TOP_LEFT",

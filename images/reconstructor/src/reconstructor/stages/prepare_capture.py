@@ -9,10 +9,10 @@ from numpy import array, float64
 from numpy.linalg import norm
 from numpy.typing import NDArray  # noqa: TID251
 from placeframe_core.axis_convention import AxisConvention, basis_change_opencv_from_unity
-from placeframe_core.camera_config import PinholeCameraConfig
+from placeframe_core.camera_config import CameraConfig
 from placeframe_core.capture_session_manifest import CaptureSessionManifest, RigCameraConfig, RigConfig
 from placeframe_core.frames_csv import parse_frames_csv
-from placeframe_core.image_preprocess import canonicalize_intrinsics
+from placeframe_core.image_preprocess import canonical_colmap_camera
 from placeframe_core.transform import Float3, Float4
 from pycolmap import Camera as ColmapCamera
 from pycolmap import RigConfig as ColmapRigConfig
@@ -47,7 +47,7 @@ class PreparedCapture:
     capture_session_directory: Path
     rigs: dict[str, Rig]
     options: OptionsBuilder
-    image_list: list[tuple[str, PinholeCameraConfig]]
+    image_list: list[tuple[str, CameraConfig]]
 
 
 def prepare_capture(context: JobContext) -> PreparedCapture:
@@ -142,8 +142,11 @@ def build_rig(
     cameras: dict[str, tuple[RigCameraConfig, ColmapCamera]] = {}
     rig_camera_configs: list[ColmapRigConfigCamera] = []
     for camera in rig_config.cameras:
-        width, height, *params = canonicalize_intrinsics(camera.camera_config)
-        cameras[camera.id] = (camera, ColmapCamera(width=width, height=height, model="PINHOLE", params=params))
+        width, height, model, params = canonical_colmap_camera(camera.camera_config)
+        cameras[camera.id] = (
+            camera,
+            ColmapCamera(width=width, height=height, model=model, params=params),
+        )
         rig_camera_configs.append(
             ColmapRigConfigCamera(
                 image_prefix=f"{rig_config.id}/{camera.id}/",

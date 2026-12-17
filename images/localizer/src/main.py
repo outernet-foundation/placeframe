@@ -17,7 +17,7 @@ from placeframe_common.multipart_requests import (
     multipart_json_list,
 )
 from placeframe_core.axis_convention import AxisConvention
-from placeframe_core.camera_config import PinholeCameraConfig
+from placeframe_core.camera_config import CameraConfig
 from placeframe_core.reconstruction_metrics import ReconstructionMetrics
 from litestar import get, post
 from litestar.datastructures import UploadFile
@@ -60,7 +60,7 @@ calibration: CalibrationArtifact | None = None
 class LocalizationRequest(MultipartRequestModel):
     reconstruction_ids: Annotated[Json[list[UUID]], BeforeValidator(multipart_json_list)]
     metrics: Annotated[Json[dict[UUID, ReconstructionMetrics]], BeforeValidator(multipart_json)]
-    camera_config: Annotated[Json[PinholeCameraConfig], BeforeValidator(multipart_json)]
+    camera_config: Annotated[Json[CameraConfig], BeforeValidator(multipart_json)]
     axis_convention: AxisConvention
     retrieval_top_k: int | None = None
     ransac_threshold: float | None = None
