@@ -6,9 +6,12 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using AOT;
 using Cysharp.Threading.Tasks;
+using MagicLeap.OpenXR.Features;
 using UnityEngine;
 using UnityEngine.XR.MagicLeap;
 using UnityEngine.XR.MagicLeap.Native;
+using UnityEngine.XR.OpenXR;
+using Stopwatch = System.Diagnostics.Stopwatch;
 using static Placeframe.Core.MagicLeap.NativeBindings;
 
 namespace Placeframe.Core.MagicLeap
@@ -17,6 +20,9 @@ namespace Placeframe.Core.MagicLeap
     {
         public byte[] imageBytes;
         public MLCameraIntrinsicCalibrationParameters intrinsics;
+        public Pose cameraPoseMlWorld;
+        public Pose appSpaceFromMlWorld;
+        public long pairedAtStopwatchTicks;
     }
 
     public static class MagicLeapCamera
@@ -25,7 +31,12 @@ namespace Placeframe.Core.MagicLeap
         private static bool permissionGranted = false;
         private static readonly MLPermissions.Callbacks permissionCallbacks = new MLPermissions.Callbacks();
         private static ulong nativeHandle = ulong.MaxValue;
+        private static ulong cvCameraHandle = MagicLeapNativeBindings.InvalidHandle;
+        private static ulong headTrackingHandle = MagicLeapNativeBindings.InvalidHandle;
         private static byte[] pixelBuffer;
+        public static volatile int EmitIntervalMilliseconds = 1000;
+        private static volatile bool pixelBufferBusy;
+        private static long lastEmissionTicks;
 
         private static MLCameraDeviceAvailabilityStatusCallbacks deviceAvailabilityStatusCallbacks = new()
         {
@@ -59,7 +70,9 @@ namespace Placeframe.Core.MagicLeap
             Version = 1u,
             CamId = Identifier.CV,
             Flags = ConnectFlag.CamOnly,
-            EnableVideoStab = true,
+
+            // Stabilization warps frames away from the camera's true geometry, so no rigid pose can match them
+            EnableVideoStab = false,
 
             // We don't use this, but omitting it will result in MLCameraPrepareCapture failing
             MrInfo = new()
@@ -119,6 +132,25 @@ namespace Placeframe.Core.MagicLeap
 
         public static async UniTask Start()
         {
+            var magicLeapFeature = OpenXRSettings.Instance.GetFeature<MagicLeapFeature>();
+            if (magicLeapFeature?.EnablePerceptionSnapshots != true)
+                throw new Exception(
+                    "Enable the perception snapshots setting on the Magic Leap 2 Support OpenXR feature;"
+                        + " the camera frame poses stay stale without it"
+                );
+
+            var waitDeadlineTicks = Stopwatch.GetTimestamp() + 10L * Stopwatch.Frequency;
+            while (!MagicLeapWorldSpaceFeature.WorldOriginSpaceReady)
+            {
+                if (Stopwatch.GetTimestamp() > waitDeadlineTicks)
+                    throw new Exception(
+                        "The "
+                            + MagicLeapWorldSpaceFeature.FeatureId
+                            + " OpenXR feature did not locate the ML world origin; enable it in the OpenXR settings"
+                    );
+                await UniTask.Delay(100);
+            }
+
             if (!permissionGranted)
             {
                 Debug.LogWarning("Magic Leap Camera Permmission not granted yet?");
@@ -144,6 +176,8 @@ namespace Placeframe.Core.MagicLeap
                 MLCameraSetDeviceStatusCallbacks(nativeHandle, ref deviceStatusCallbacks, IntPtr.Zero),
                 "MLCameraSetDeviceStatusCallbacks"
             );
+            Check(MLCVCameraTrackingCreate(out cvCameraHandle), "MLCVCameraTrackingCreate");
+            Check(MLHeadTrackingCreate(out headTrackingHandle), "MLHeadTrackingCreate");
             Check(MLCameraPrepareCapture(nativeHandle, ref captureConfig, out var _), "MLCameraPrepareCapture");
             Check(MLCameraPreCaptureAEAWB(nativeHandle), "MLCameraPreCaptureAEAWB");
 
@@ -156,6 +190,10 @@ namespace Placeframe.Core.MagicLeap
         {
             Check(MLCameraCaptureVideoStop(nativeHandle), "MLCameraCaptureVideoStop");
             Check(MLCameraDisconnect(nativeHandle), "MLCameraDisconnect");
+            MLCVCameraTrackingDestroy(cvCameraHandle);
+            MLHeadTrackingDestroy(headTrackingHandle);
+            cvCameraHandle = MagicLeapNativeBindings.InvalidHandle;
+            headTrackingHandle = MagicLeapNativeBindings.InvalidHandle;
         }
 
         [MonoPInvokeCallback(typeof(MLCameraCaptureCallbacks.OnVideoBufferAvailableDelegate))]
@@ -168,6 +206,36 @@ namespace Placeframe.Core.MagicLeap
         {
             if (extra.Intrinsics == IntPtr.Zero || onFrameReceived == null)
                 return;
+
+            // The tracker caches a bounded pose set, so the pose query must run inside this callback
+            var framePose = MagicLeapNativeBindings.MLTransform.Identity();
+            var poseResult = MLCVCameraGetFramePose(
+                cvCameraHandle,
+                headTrackingHandle,
+                CVCameraID.ColorCamera,
+                extra.VcamTimestamp,
+                ref framePose
+            );
+            if (poseResult != MLResult.Code.Ok)
+            {
+                Debug.Log(
+                    "MagicLeapCamera: dropping the frame because MLCVCameraGetFramePose returned "
+                        + MLResult.CodeToString(poseResult)
+                );
+                return;
+            }
+
+            // MLTime is XrTime under the OpenXR loader, so the locate runs at the frame's own timestamp
+            if (!MagicLeapWorldSpaceFeature.TryLocateWorldOriginInAppSpace(extra.VcamTimestamp, out var appSpaceFromMlWorld))
+                return;
+
+            if (pixelBufferBusy)
+                return;
+
+            var nowTicks = Stopwatch.GetTimestamp();
+            if ((nowTicks - lastEmissionTicks) * 1000L < (long)EmitIntervalMilliseconds * Stopwatch.Frequency)
+                return;
+            lastEmissionTicks = nowTicks;
 
             var mLCameraIntrinsicCalibrationParameters = Marshal.PtrToStructure<MLCameraIntrinsicCalibrationParameters>(
                 extra.Intrinsics
@@ -184,9 +252,23 @@ namespace Placeframe.Core.MagicLeap
 
             Marshal.Copy(data, pixelBuffer, 0, size);
 
+            pixelBufferBusy = true;
+
             onFrameReceived?.Invoke(
-                new MLFrameData() { imageBytes = pixelBuffer, intrinsics = mLCameraIntrinsicCalibrationParameters }
+                new MLFrameData()
+                {
+                    imageBytes = pixelBuffer,
+                    intrinsics = mLCameraIntrinsicCalibrationParameters,
+                    cameraPoseMlWorld = new Pose(MLConvert.ToUnity(framePose.Position), MLConvert.ToUnity(framePose.Rotation)),
+                    appSpaceFromMlWorld = appSpaceFromMlWorld,
+                    pairedAtStopwatchTicks = Stopwatch.GetTimestamp(),
+                }
             );
+        }
+
+        public static void ReleaseFrameBuffer()
+        {
+            pixelBufferBusy = false;
         }
 
         static void Check(MLResult.Code code, string functionName)
