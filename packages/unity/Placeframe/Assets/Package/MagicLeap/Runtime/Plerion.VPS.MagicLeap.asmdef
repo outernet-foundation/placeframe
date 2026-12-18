@@ -5,6 +5,9 @@
     "MagicLeap.SDK",
     "Placeframe.Core",
     "UniTask",
+    "R3.Unity",
+    "GUID:4847341ff46394e83bb78fbd0652937e",
+    "GUID:dc960734dc080426fa6612f1c5fe95f3",
     "PlaceframeApiClient"
   ],
   "includePlatforms": [

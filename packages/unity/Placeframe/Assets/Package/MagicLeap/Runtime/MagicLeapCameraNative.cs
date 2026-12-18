@@ -30,6 +30,11 @@ namespace Placeframe.Core.MagicLeap
             PriorityLost,
         }
 
+        public enum CVCameraID
+        {
+            ColorCamera = 0,
+        }
+
         public enum MRQuality
         {
             _648x720 = 1,
@@ -276,6 +281,29 @@ namespace Placeframe.Core.MagicLeap
         internal static extern MLResult.Code MLCameraGetDeviceAvailabilityStatus(
             Identifier camId,
             [MarshalAs(UnmanagedType.I1)] out bool deviceAvailabilityStatus
+        );
+
+        [DllImport("ml_sdk_loader", CallingConvention = CallingConvention.Cdecl)]
+        public static extern MLResult.Code MLCVCameraTrackingCreate(out ulong cvCameraHandle);
+
+        [DllImport("ml_sdk_loader", CallingConvention = CallingConvention.Cdecl)]
+        public static extern MLResult.Code MLCVCameraTrackingDestroy(ulong cvCameraHandle);
+
+        [DllImport("ml_sdk_loader", CallingConvention = CallingConvention.Cdecl)]
+        public static extern MLResult.Code MLHeadTrackingCreate(out ulong headTrackingHandle);
+
+        [DllImport("ml_sdk_loader", CallingConvention = CallingConvention.Cdecl)]
+        public static extern MLResult.Code MLHeadTrackingDestroy(ulong headTrackingHandle);
+
+        // The camera pose for a frame's own VcamTimestamp, in the ML C-API world origin frame; the tracker caches a
+        // limited set of poses, so the query must run inside the frame callback, not after it
+        [DllImport("ml_sdk_loader", CallingConvention = CallingConvention.Cdecl)]
+        public static extern MLResult.Code MLCVCameraGetFramePose(
+            ulong cvCameraHandle,
+            ulong headTrackingHandle,
+            CVCameraID cameraId,
+            long vcamTimestamp,
+            ref MLTransform framePose
         );
     }
 }
