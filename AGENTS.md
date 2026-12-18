@@ -47,11 +47,12 @@ When changing both schema and API routes, run in this order: `generate-datamodel
 ## Docs tier
 
 - `docs/` is user-facing product documentation for operators and integrators, organized by reader job, never by code topology. `docs/*.md` files never auto-inject into agent context.
-- One fact, one home, across the README, `docs/`, and every `AGENTS.md`. The home is the tier whose audience owns the fact.
 - `docs/Deployment/configuration.md` is generated output of `uv run generate-docs`. Never hand-edit it; the preflight staleness gate fails on drift. Regenerated output lands in its own commit with the message exactly `Run generate-docs`.
 - The rendered site is a generated artifact. `.github/workflows/docs.yml` builds and deploys it on push to the release branch.
 - Content changes in `docs/` and the README go through normal PR review.
-- These rules are repo-scoped interim law, pending the `AGENTS-SHARED.md` `docs/` amendment. Amend all copies in one sitting when it lands.
+- **The README's home fact is the runnable demonstration:** depth defers, demonstration never defers.
+- **Docs examples are executable or generated, never hand-typed.**
+- **The placement law is binding across repos:** the docs repo owns system-level content — the funnel (deploy, test-drive, capture, validate, integrate), concepts, platform reference including the capture-tar wire contract, the version compatibility matrix, the ecosystem catalog, and operations; each client repo keeps a router README and documents itself beyond that; client content that outgrows its funnel section graduates to its own repo and leaves a catalog link.
 
 ## Sandbox notes
 
