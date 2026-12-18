@@ -46,13 +46,11 @@ When changing both schema and API routes, run in this order: `generate-datamodel
 
 ## Docs tier
 
-- `docs/` is user-facing product documentation for operators and integrators, organized by reader job, never by code topology. `docs/*.md` files never auto-inject into agent context.
-- `docs/Deployment/configuration.md` is generated output of `uv run generate-docs`. Never hand-edit it; the preflight staleness gate fails on drift. Regenerated output lands in its own commit with the message exactly `Run generate-docs`.
-- The rendered site is a generated artifact. `.github/workflows/docs.yml` builds and deploys it on push to the release branch.
-- Content changes in `docs/` and the README go through normal PR review.
-- **The README's home fact is the runnable demonstration:** depth defers, demonstration never defers.
-- **Docs examples are executable or generated, never hand-typed.**
-- **The placement law is binding across repos:** the docs repo owns system-level content — the funnel (deploy, test-drive, capture, validate, integrate), concepts, platform reference including the capture-tar wire contract, the version compatibility matrix, the ecosystem catalog, and operations; each client repo keeps a router README and documents itself beyond that; client content that outgrows its funnel section graduates to its own repo and leaves a catalog link.
+- User-facing documentation lives in the `placeframe-docs` repo; the site is `https://outernet-foundation.github.io/placeframe-docs/`.
+- The configuration reference is generated at build time by the docs repo's CI from a pinned placeframe tag via `generate-docs`; the staleness gate is that build-time check, not a preflight gate here.
+- The `generate-docs` verb stays in this repo as the generator the docs repo consumes.
+- This repo's README is the demonstration surface per the shared docs-tier law.
+- Content changes go through the docs repo.
 
 ## Sandbox notes
 
