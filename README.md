@@ -52,7 +52,7 @@ The output above is a captured transcript, not an illustration. Getting a deploy
 
 ## Features
 
-- **Self-hosted, start to finish.** One Docker host or a Kubernetes cluster, no vendor cloud in the loop. ([deployment shapes](https://outernet-foundation.github.io/placeframe-docs/Deployment/deployment-shapes/))
+- **Self-hosted, start to finish.** One Docker host, no vendor cloud in the loop. ([deployment shapes](https://outernet-foundation.github.io/placeframe-docs/Deployment/deployment-shapes/))
 - **Your data stays yours.** Frames process on your GPU; maps and state live in your Postgres and S3-compatible object store. ([security](https://outernet-foundation.github.io/placeframe-docs/Operations/security/))
 - **Apache-2.0, whole stack.** Server, reconstruction pipeline, and every client. ([license](https://github.com/outernet-foundation/placeframe/blob/main/LICENSE))
 - **Capture, map, localize.** Structure-from-motion reconstruction with compressed feature maps, on GPU workers you schedule. ([reconstruction](https://outernet-foundation.github.io/placeframe-docs/Concepts/reconstruction/))
