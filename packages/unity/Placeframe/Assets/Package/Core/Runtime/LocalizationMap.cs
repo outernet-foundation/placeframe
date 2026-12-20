@@ -228,12 +228,13 @@ namespace Placeframe.Core
             {
                 var point = points[i];
                 var vertexBase = i * 4;
+                var linearColor = ((Color)point.color).linear;
 
                 for (var corner = 0; corner < 4; corner++)
                 {
                     vertices[vertexBase + corner] = point.position;
                     corners[vertexBase + corner] = QuadCorners[corner];
-                    colors[vertexBase + corner] = point.color;
+                    colors[vertexBase + corner] = linearColor;
                 }
 
                 var indexBase = i * 6;
