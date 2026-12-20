@@ -192,6 +192,9 @@ def reconstruct(
         context.metrics.prior_drift_residual_rms_m = float((residuals**2).mean() ** 0.5)
         context.metrics.prior_drift_residual_max_m = float(residuals.max())
 
+    # Average the point colors over every observation because per-image extraction misses late-triangulated points
+    best_reconstruction.extract_colors_for_all_images(str(prepared.capture_session_directory))  # pyright: ignore[reportUnknownMemberType]
+
     # Write the COLMAP text model
     best_reconstruction.write_text(str(sfm_output_path))  # pyright: ignore[reportUnknownMemberType]
 
