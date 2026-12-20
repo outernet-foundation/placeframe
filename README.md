@@ -8,7 +8,7 @@ Shared reference frames are what multi-device AR runs on, and getting one usuall
 [![Release](https://img.shields.io/github/v/release/outernet-foundation/placeframe?include_prereleases)](https://github.com/outernet-foundation/placeframe/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/outernet-foundation/placeframe/blob/main/LICENSE)
 
-**Status:** in active development. The current architecture ships as prereleases, ahead of the stable line that carries the earlier server stack. Moving between the two is covered by the [migration guide](https://outernet-foundation.github.io/placeframe-docs/migration-2.0/). The tested envelope is room and building scale, and [known limitations](https://outernet-foundation.github.io/placeframe-docs/Operations/faq-known-limitations/) lists the rest.
+**Status:** in active development. One line exists — the prerelease channel — and the current architecture ships on it. The tested envelope is room and building scale, and [known limitations](https://outernet-foundation.github.io/placeframe-docs/Operations/faq-known-limitations/) lists the rest.
 
 ## Run it
 
