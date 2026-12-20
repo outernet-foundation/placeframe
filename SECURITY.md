@@ -19,12 +19,9 @@ Out of scope — documented operator decisions, not vulnerabilities:
 
 ## Supported versions
 
-The prerelease channel is the real channel: only the newest dev build is supported.
+The prerelease channel is the only supported line; no earlier line is supported. Clients and servers ship as matched sets: pin exact versions.
 
 | Version | Supported |
 |---|---|
 | Newest `dev-*` prerelease | Yes |
-| Earlier `dev-*` prereleases | No |
-| Earlier stable line (1.x) | No |
-
-The [migration guide](https://outernet-foundation.github.io/placeframe-docs/migration-2.0/) covers moving off the earlier stable line. Clients and servers ship as matched sets: pin exact versions.
+| Every earlier build | No |
