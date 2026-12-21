@@ -12,26 +12,41 @@ placeframe-capture-tool gets its own page. The two release as a matched pair.
 
 Operator rulings (locked, do not relitigate):
 
-- Two separate release pages (placeframe + capture-tool), cross-linked.
-- Register: evaluator-facing highlights up top + grouped notable changes (New/Changed/Fixed).
-- No migration tier. ~3 existing 1.x users, all insiders, scrap-and-start-over. The docs
-  site owns the deep evaluator story; release notes stay highlights + changes.
+- Two separate release pages (placeframe + capture-tool), cross-linked. Duplication between
+  the two documents (release page vs press brief) is fine and expected.
+- Register (revised 2026-12-21, supersedes the original highlights-up-top ruling): the
+  release page is three categorized lists — Fixes / Improvements / Additions — plus a short
+  preamble covering where the code went and pointing at capture-tool. No narrative, no
+  highlights section; "Known limitations" and "Try it" sections dropped.
+- The press brief is a self-contained paragraph list only — no glossary, no quotable-facts
+  or leave-out apparatus, no bullet lists. Everything she gets must be in the paragraphs.
+- No migration tier. ~3 existing 1.x users, all insiders, scrap-and-start-over.
 - Linear was abandoned long ago — never mine it.
 - Residue-recall list and two open platform bugs (ML camera-permission hang; ML2 captures
   tagged ARFoundation) were ruled out of the notes on 2026-12-21. Do not re-surface them.
+- Cut by ruling 2026-12-21: Kubernetes (entirely — below experiment grade), the three
+  deployment shapes (demo-oriented, not user-facing), the documentation site (not done),
+  and "every build is a real release" (dropped everywhere — process, not product).
+- Scalar correction (verified 2026-12-21): Scalar was already wired at main 61c2822e
+  (docker/api/src/main.py, auth-enabled branch); the in-window change is b6f182996 serving
+  it when auth is disabled. It is an Improvement, not an Addition.
 
 ## State (2026-12-21)
 
 DONE: orientation → evidence bases → two agent fan-outs → symptom-recovery heavy run →
-synthesis → verification audit (verdict: safe to publish after five corrections, applied).
-The release-notes draft v2 is FINAL-PENDING-OPERATOR-CURATION. It lives in the pulsar
-workspace (not this repo): `/workspace/placeframe-2.0-release-notes-draft.md`.
+synthesis → verification audit (verdict: safe to publish after five corrections, applied) →
+operator curation (2026-12-21, two passes: cuts + register redesign). The curated
+deliverables are FINAL-PENDING-OPERATOR-READ, in the pulsar workspace (not this repo):
+`/workspace/placeframe-2.0-release-notes.md` (release page: code-went preamble +
+Fixes/Improvements/Additions lists) and `/workspace/placeframe-2.0-press-brief.md`
+(press-release source: ten self-contained plain-English paragraphs). The v2 draft file
+(`/workspace/placeframe-2.0-release-notes-draft.md`) is a superseded archive.
 
 NOT done:
 
-1. Operator curation of the draft (trim/reweight bullets, fill `<!-- link -->` placeholders).
+1. Operator read of the two curated docs (paragraph-level tweaks expected).
 2. Re-verify pinned version numbers against `boatyard.lock.yml` at the actual cut commit
-   (draft deliberately carries almost no version numbers; ADR §6-style version policy).
+   (the docs deliberately carry almost no version numbers; ADR §6-style version policy).
 3. If dev moves materially before the cut: re-pin SHAs and re-run a light delta pass
    (mechanics below). The heavy run pinned at cfd88676a (PR #197, 2026-12-20).
 4. capture-tool medium pass (one deep agent + draft 2 refresh; its dev moved one prose PR

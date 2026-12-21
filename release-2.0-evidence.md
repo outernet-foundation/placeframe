@@ -51,7 +51,7 @@ symptom; doc = a docs-site page or diagnosis artifact.
 | Claim | Evidence |
 |---|---|
 | /server-info discovery | branch merge c353e447 commit 02a115cbf; PR #182 (typed, in OpenAPI); tests api/test_server_info; docs/Integration/client-auth.md |
-| Scalar in both auth modes | PR #120 ("Serve Scalar API docs when auth is disabled"); images/api/src/main.py at tip |
+| Scalar in both auth modes | PR #120 ("Serve Scalar API docs when auth is disabled", b6f182996); images/api/src/main.py at tip carries both instantiations. Verified 2026-12-21: ScalarRenderPlugin already wired at main 61c2822e (docker/api/src/main.py, auth-enabled branch) — an improvement over 1.x, not an addition |
 | SeaweedFS + s3-initializer | branch merge 596e4bfb (swap + mirror images); commit 54bd76422 (initializer); test s3-init/test_ensure_bucket |
 | Tar export (API) + full-fidelity raw-REST import/export | branch merge c353e447 (export/import endpoints); PR #179 8f1db809 (3b2b0211b import resolves capture, standalone flag); PR #192 8f049cdb0 (69fd9e70d doc raw-REST path, 83372eabc stand-in verb deleted — stand-in rows died NoSuchKey); tests api/test_reconstruction_tar_import, api/test_capture_sessions |
 | Status/phase split, queue position/depth, per-phase timings | PR #182 (schema reshape; DOWNLOADING/UPLOADING phases eliminated); branch merge 2874a54e (queue position + HTTP progress); commit 79c7c465 (timings + pipeline_version); database/21_reconstructions.sql at tip |
