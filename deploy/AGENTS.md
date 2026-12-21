@@ -16,6 +16,7 @@ The score tier: one authored description per service. `generate-score` compiles 
 
 ## Deploy: Kubernetes
 
+- The `deploy/generated/k8s/` rendering is work-in-progress and essentially untested. It is not a supported deployment surface; no one should use it.
 - On the real cluster, Argo CD applies the k8s artifact (see the infra repo).
 - Install KEDA next — the operator is cluster tier (infra's Pulumi release on the real cluster; the operator is not part of the artifact): `kubectl apply -f https://github.com/kedacore/keda/releases/download/v2.20.2/keda-2.20.2-core.yaml`.
 - Without KEDA's CRDs the artifact's ScaledObject does not apply.
