@@ -1,4 +1,7 @@
+from functools import lru_cache
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env")
@@ -26,6 +29,14 @@ class Settings(BaseSettings):
     poll_interval_seconds: int
     idle_timeout_seconds: int
     max_lifetime_seconds: int
+    # How long a VM may exist without its k3s node appearing before it's
+    # treated as a failed boot and deleted.
+    boot_timeout_seconds: int = 900
 
     namespace: str = "placeframe"
     dry_run: bool = False
+
+
+@lru_cache()
+def get_settings() -> Settings:
+    return Settings.model_validate({})

@@ -5,6 +5,8 @@ description = "Reconciles Nebius GPU instances against unschedulable reconstruct
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "cryptography>=46.0.4",
+    "grpcio>=1.81.0",
     "kubernetes>=34.1.0",
     "nebius>=0.6.35",
     "pydantic>=2.12.5",

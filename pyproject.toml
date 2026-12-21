@@ -87,4 +87,4 @@ ignore = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["build/tests", "packages/python/common/tests", "scripts/tests", "workloads/s3-initializer/tests"]
+testpaths = ["build/tests", "packages/python/common/tests", "scripts/tests", "workloads/nebius-gpu-autoscaler/tests", "workloads/s3-initializer/tests"]

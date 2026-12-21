@@ -1870,6 +1870,8 @@ name = "nebius-gpu-autoscaler"
 version = "0.1.0"
 source = { editable = "workloads/nebius-gpu-autoscaler" }
 dependencies = [
+    { name = "cryptography" },
+    { name = "grpcio" },
     { name = "kubernetes" },
     { name = "nebius" },
     { name = "pydantic" },
@@ -1878,6 +1880,8 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography", specifier = ">=46.0.4" },
+    { name = "grpcio", specifier = ">=1.81.0" },
     { name = "kubernetes", specifier = ">=34.1.0" },
     { name = "nebius", specifier = ">=0.6.35" },
     { name = "pydantic", specifier = ">=2.12.5" },
