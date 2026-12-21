@@ -9,7 +9,7 @@ import sys
 import tarfile
 import zipfile
 from asyncio import gather, run, sleep, to_thread
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
 from dataclasses import asdict, dataclass
 from io import BytesIO, TextIOWrapper
@@ -27,14 +27,17 @@ from common.limits import REQUEST_MAX_BODY_SIZE
 from core.camera_config import SphericalCameraConfig
 from core.capture_session_manifest import CaptureSessionManifest
 from core.localization_metrics import RANSAC_THRESHOLD_DEFAULT, RETRIEVAL_TOP_K_DEFAULT
-from panorama.projection import LAYOUTS, ViewMap as ViewMapT, camera_params
+from core.camera_config import PinholeCameraConfig as CorePinholeCameraConfig
+from core.image_preprocess import canonicalize_image, canonicalize_intrinsics
+from panorama.projection import LAYOUTS, View as ViewT, ViewMap as ViewMapT, camera_params
 from panorama.projection import layout as panorama_layout
 from panorama.projection import render as panorama_render
 from panorama.projection import view_map as panorama_view_map
 from panorama.projection import views_by_name as panorama_views_by_name
-from panorama import imu_scale, insv
+from panorama import fiducials, imu_scale, insv, tag_bundle
 from panorama.motion import MOTION_MEMBER, Motion, motion_bytes
 from panorama.video import frames as video_frames
+from panorama.video import frames_at as video_frames_at
 from panorama.video import sample_frames
 from panorama.video import inspect as inspect_video
 from core.reconstruction_options import ReconstructionOptions as CoreReconstructionOptions
@@ -99,6 +102,7 @@ LOCALIZATION_DETAILS_DIRNAME = "details"
 CAPTURES_DIR = DATA_DIR / "captures"
 # Each IMU-scaled copy's fit report, by the copy's id; also recorded in the copy's manifest.
 IMU_SCALE_DIR = DATA_DIR / "imu_scale"
+TAG_SCALE_DIR = DATA_DIR / "tag_scale"
 
 # A spherical capture's spheres, as build_spherical_capture_tar writes them: one per instant, named
 # by capture timestamp. The views rendered from them are what an export writes.
@@ -536,12 +540,19 @@ def estimate_capture_size(video_path: Path, stride: int, max_width: int) -> Capt
     )
 
 
+def default_tag_dense_stride(stride: int) -> int:
+    """Around a tag, sample four times as often as elsewhere."""
+    return max(1, stride // 4)
+
+
 def build_spherical_capture_tar(
     video_path: Path,
     stride: int,
     max_width: int,
     on_frame: Callable[[int, int], None] | None = None,
     insv_width: int | None = None,
+    tag_dense_stride: int | None = None,
+    on_tag_frame: Callable[[int, int], None] | None = None,
     metres_per_map_unit: float | None = None,
 ) -> tuple[bytes, int, str]:
     """Package a spherical video as a capture: one equirectangular frame per instant.
@@ -550,6 +561,13 @@ def build_spherical_capture_tar(
     reconstructor can model are rendered from them at reconstruction time, so
     the layout stays a per-reconstruction choice (ReconstructionOptions'
     spherical_* fields) rather than something baked into the capture.
+
+    With `tag_dense_stride`, every sampled frame is searched for AprilTags, and around each
+    frame one is found in the video is sampled again every `tag_dense_stride` frames (see
+    fiducials.dense_frame_indices). Each spherical frame is a keyframe (the placeholder path steps
+    one keyframe spacing per frame), so the added frames all reach the map. The frames near tags are
+    searched once more on the sphere at full resolution, and those sightings, in the sphere's own
+    axes, go into the capture as rig0/<fiducials.SIGHTINGS_MEMBER> for `tag-scale` to fit.
 
     An .insv also gets rig0/<insv.LENS_GEOMETRY_MEMBER>: where its lens 1 looks and sits relative to
     lens 0. The reconstructor models the offset only with `metres_per_map_unit`, the map's units.
@@ -601,12 +619,22 @@ def build_spherical_capture_tar(
     buffer = BytesIO()
     timestamps: list[int] = []
     timestamps_by_index: dict[int, int] = {}
+    coarse_detector: fiducials.TagDetector | None = None
+    tag_hits: list[int] = []
     with tarfile.open(fileobj=buffer, mode="w") as tar:
 
         def add_bytes(name: str, data: bytes) -> None:
             info_member = tarfile.TarInfo(name=name)
             info_member.size = len(data)
             tar.addfile(info_member, BytesIO(data))
+
+        def add_frame(timestamp_ms: int, frame: NDArray[np.uint8]) -> None:
+            image = Image.fromarray(frame[:, :, ::-1])  # decoded BGR; PIL wants RGB
+            if image.width != width:  # an .insv is already stitched at `width`
+                image = image.resize((width, height), Image.Resampling.LANCZOS)
+            encoded = BytesIO()
+            image.save(encoded, format="JPEG", quality=JPEG_QUALITY)
+            add_bytes(f"rig0/camera0/{timestamp_ms}.jpg", encoded.getvalue())
 
         expected = -(-info.frame_count // stride)
         for index, frame in video_frames(video_path, stride, width):
@@ -615,15 +643,44 @@ def build_spherical_capture_tar(
             timestamp_ms = round(index * 1000 / info.fps)
             timestamps.append(timestamp_ms)
             timestamps_by_index[index] = timestamp_ms
-            image = Image.fromarray(frame[:, :, ::-1])  # decoded BGR; PIL wants RGB
-            if image.width != width:  # an .insv is already stitched at `width`
-                image = image.resize((width, height), Image.Resampling.LANCZOS)
-            encoded = BytesIO()
-            image.save(encoded, format="JPEG", quality=JPEG_QUALITY)
-            add_bytes(f"rig0/camera0/{timestamp_ms}.jpg", encoded.getvalue())
+            if tag_dense_stride is not None:
+                grey = _grey_from_bgr(frame)
+                if coarse_detector is None or coarse_detector.pano_width != grey.shape[1]:
+                    coarse_detector = fiducials.TagDetector(grey.shape[1], grey.shape[0], reference=None)
+                if coarse_detector.detect(grey, timestamp_ms):
+                    tag_hits.append(index)
+            add_frame(timestamp_ms, frame)
 
         if not timestamps:
             raise ValueError(f"No frames decoded from {video_path}")
+
+        tag_summary = ""
+        if tag_dense_stride is not None:
+            added, sightings, record = _sample_around_tags(
+                video_path,
+                info.fps,
+                info.frame_count,
+                stride,
+                tag_dense_stride,
+                tag_hits,
+                set(timestamps_by_index),
+                add_frame,
+                on_tag_frame,
+            )
+            for index in added:
+                timestamp_ms = round(index * 1000 / info.fps)
+                timestamps_by_index[index] = timestamp_ms
+                timestamps.append(timestamp_ms)
+            timestamps.sort()
+            if record is not None:
+                add_bytes(f"rig0/{fiducials.SIGHTINGS_MEMBER}", dumps(record).encode())
+            tag_ids = sorted({s.tag_id for s in sightings})
+            tag_summary = (
+                f"; tags {tag_ids} seen in {len(tag_hits)} sampled frames, {len(added)} frames added around them, "
+                f"{len(sightings)} full-resolution sightings"
+                if tag_hits
+                else "; no tags seen"
+            )
 
         # Same synthetic straight-line trajectory as an image folder, for the same
         # reason: a video carries no poses, and keyframe selection needs translations.
@@ -645,8 +702,63 @@ def build_spherical_capture_tar(
             )
         add_bytes("manifest.json", dumps(manifest).encode())
 
-    summary = f"{len(timestamps)} frames at {width}x{height} (every {stride} of {info.frame_count}, {info.fps:g} fps)"
+    summary = (
+        f"{len(timestamps)} frames at {width}x{height} (every {stride} of {info.frame_count}, {info.fps:g} fps)"
+        + tag_summary
+    )
     return buffer.getvalue(), len(timestamps), summary
+
+
+def _grey_from_bgr(frame: NDArray[np.uint8]) -> NDArray[np.uint8]:
+    weights = np.array([0.114, 0.587, 0.299])  # BGR, as OpenCV's own conversion weighs them
+    return np.asarray(np.clip(frame.astype(np.float32) @ weights, 0, 255).round(), dtype=np.uint8)
+
+
+def _sample_around_tags(
+    video_path: Path,
+    fps: float,
+    frame_count: int,
+    stride: int,
+    dense_stride: int,
+    tag_hits: list[int],
+    sampled: set[int],
+    add_frame: Callable[[int, NDArray[np.uint8]], None],
+    on_tag_frame: Callable[[int, int], None] | None,
+) -> tuple[list[int], list[fiducials.TagSighting], dict[str, Any] | None]:
+    """Add frames around the sampled frames a tag was seen in, and measure every frame near a tag.
+
+    Returns the video frame indices added, the full-resolution sightings, and the record stored in
+    the capture (None when no tag was seen).
+    """
+    if not tag_hits:
+        return [], [], None
+    added = fiducials.dense_frame_indices(tag_hits, stride, dense_stride, frame_count)
+    near = sorted(set(added) | {index for index in sampled if any(abs(index - hit) <= stride for hit in tag_hits)})
+    detector: fiducials.TagDetector | None = None
+    sightings: list[fiducials.TagSighting] = []
+    added_set = set(added)
+    # No width hint: an .insv is stitched at its native width, other videos come at their own, so
+    # the tags are measured on every pixel the camera has; the stored copy is scaled to the capture's.
+    for done, (index, frame) in enumerate(video_frames_at(video_path, near)):
+        timestamp_ms = round(index * 1000 / fps)
+        grey = _grey_from_bgr(frame)
+        if detector is None:
+            detector = fiducials.TagDetector(grey.shape[1], grey.shape[0], reference=None)
+        sightings += detector.detect(grey, timestamp_ms)
+        if index in added_set:
+            add_frame(timestamp_ms, frame)
+        if on_tag_frame is not None:
+            on_tag_frame(done + 1, len(near))
+    record: dict[str, Any] = {
+        "family": fiducials.TAG_FAMILY,
+        "axes": "sphere",
+        "sphere_width": None if detector is None else detector.pano_width,
+        "base_stride": stride,
+        "dense_stride": dense_stride,
+        "frames_added": len(added),
+        "sightings": fiducials.sightings_record(sightings),
+    }
+    return added, sightings, record
 
 
 def poseless_image_paths(image_dir: Path) -> list[Path]:
@@ -1525,6 +1637,355 @@ async def _imu_scale(
     return reconstruction, report
 
 
+@app.command(name="tag-scale")
+def tag_scale_command(
+    reconstruction_id: Annotated[UUID, typer.Argument(help="Reconstruction of a capture with AprilTags in view")],
+    size_m: Annotated[
+        float | None,
+        typer.Option(
+            "--size-m",
+            help="Measured edge of the tags' outer black square, in metres, for every tag --size does not name",
+        ),
+    ] = None,
+    sizes: Annotated[
+        list[str] | None,
+        typer.Option("--size", help="One tag's measured edge, as ID:metres (the outer black square); repeatable"),
+    ] = None,
+    size_sigma_mm: Annotated[
+        float,
+        typer.Option("--size-sigma-mm", help="How well the tags' edges were measured, in millimetres (one sigma)"),
+    ] = 1000 * fiducials.DEFAULT_SIZE_SIGMA_M,
+    distances: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--distance",
+            help="A measured distance between two tags' centres, as A:B:metres[:sigma_m]; repeatable",
+        ),
+    ] = None,
+    corner_sigma_px: Annotated[
+        float,
+        typer.Option("--corner-sigma-px", help="Tag corner noise the bundle adjustment weights corners by, in pixels"),
+    ] = tag_bundle.DEFAULT_CORNER_SIGMA_PX,
+    apply: Annotated[
+        bool,
+        typer.Option("--apply", help="Import a copy bundle-adjusted with the tags, in metres, when the result passes"),
+    ] = False,
+    json_output: Annotated[bool, typer.Option("--json", help="Emit JSON instead of text")] = False,
+) -> None:
+    """Put a map into metres with AprilTags (tag36h11) of measured size seen in its capture.
+
+    A spherical capture imported with tag sampling carries full-resolution sightings, which are used
+    as they are; otherwise every registered frame is searched (a sphere's stored frames, or a pinhole
+    rig's reference camera, such as a Zed's left camera).
+
+    First each tag is fitted on its own as a square of its measured size against the map's poses,
+    which says what scale each tag sees and whether they agree: tags that disagree are the map's
+    drift. Then the tags go into one global bundle adjustment with every image observation: each
+    tag a square held to its measured size, each measured distance between tags a constraint, and
+    the map's scale left free for them to set, so the map is stretched where it drifted rather than
+    scaled by one factor. The report is written to data/tag_scale/<reconstruction id>.json. With
+    --apply, the adjusted map is imported as a copy when it passes; the map itself is untouched.
+    """
+    measured = [_parse_distance(text) for text in distances or []]
+    tag_sizes = dict(_parse_size(text) for text in sizes or [])
+    if size_m is None and not tag_sizes:
+        _fail_message("Give the tags' measured size: --size-m for all of them, or --size ID:metres for each")
+    report, reconstruction = run(
+        _tag_scale(
+            reconstruction_id,
+            tag_bundle.TagSizes(tag_sizes, size_m, size_sigma_mm / 1000),
+            measured,
+            corner_sigma_px,
+            apply,
+        )
+    )
+    if json_output:
+        typer.echo(dumps({"tag_scale": report, "copy": None if reconstruction is None else str(reconstruction.id)}))
+        return
+    initial = report["initial_scale"]
+    typer.echo("Each tag on its own, against the map as it was:")
+    for estimate in initial.get("estimates", []):
+        typer.echo(
+            f"  {estimate['source']:>16}: {estimate['metres_per_unit']:.4f} m/unit "
+            f"± {100 * estimate['relative_sigma']:.2f}%"
+        )
+    for tag_id, reason in report["unfitted"].items():
+        typer.echo(f"  tag {tag_id}: not fitted ({reason})")
+    if initial.get("drift_p_value") is not None:
+        typer.echo(f"  agree on one scale: p = {initial['drift_p_value']:.3g}")
+    if "tags" not in report:
+        typer.echo("No adjustment: " + report["rejected_because"])
+        return
+    reprojection = report["reprojection_error_px"]
+    along = report["scale_change_along_walk"]
+    typer.echo(
+        f"Bundle adjustment with the tags: started from {report['initial_metres_per_unit']:.4f} m/unit; "
+        f"image reprojection {reprojection['before']:.3f} -> {reprojection['after']:.3f} px; "
+        f"tag corners {report['tag_rms_px']:.2f} px RMS"
+    )
+    if along["min"] is not None:
+        typer.echo(
+            f"  map stretched along the walk by {along['min']:.4f}-{along['max']:.4f} "
+            f"(per {along['window_frames']} frames), {along['overall']:.4f} overall"
+        )
+    for tag in report["tags"]:
+        refit = "" if tag["refit_scale"] is None else f", refitted alone {tag['refit_scale']:.4f}"
+        typer.echo(
+            f"  tag {tag['tag_id']}: {tag['sightings']} sightings, {tag['rms_px']:.2f} px RMS, "
+            f"size {1000 * tag['adjusted_size_m']:.1f} mm (measured {1000 * tag['measured_size_m']:.1f}){refit}"
+        )
+    for distance in report["distances"]:
+        typer.echo(
+            f"  distance {distance['tag_a']}-{distance['tag_b']}: {distance['adjusted_m']:.3f} m "
+            f"(measured {distance['measured_m']:.3f})"
+        )
+    if report["rejected_because"]:
+        typer.echo("Not applied: " + report["rejected_because"])
+    if reconstruction is not None:
+        typer.echo(f"Metric copy {reconstruction.id}")
+
+
+def _parse_size(text: str) -> tuple[int, float]:
+    parts = text.split(":")
+    if len(parts) != 2:
+        _fail_message(f"--size {text!r}: expected ID:metres")
+    return int(parts[0]), float(parts[1])
+
+
+def _parse_distance(text: str) -> fiducials.MeasuredDistance:
+    parts = text.split(":")
+    if len(parts) not in (3, 4):
+        _fail_message(f"--distance {text!r}: expected A:B:metres or A:B:metres:sigma_m")
+    sigma = float(parts[3]) if len(parts) == 4 else fiducials.DEFAULT_DISTANCE_SIGMA_M
+    return fiducials.MeasuredDistance(int(parts[0]), int(parts[1]), float(parts[2]), sigma)
+
+
+def _reconstruction_reference(reconstruction_tar: Path) -> ViewT:
+    """The reference view of the layout a single-rig reconstruction was built with (its rig frame)."""
+    with tarfile.open(reconstruction_tar) as tar:
+        member = tar.extractfile(FRAME_POSES_MEMBER)
+        if member is None:
+            _fail_message(f"{reconstruction_tar.name} has no {FRAME_POSES_MEMBER}")
+        poses_npz = np.load(BytesIO(member.read()))
+        metadata_member = tar.extractfile(TAR_METADATA_MEMBER)
+        metadata: dict[str, Any] = loads(metadata_member.read()) if metadata_member is not None else {}
+    if len(set(poses_npz["rig_indices"].tolist())) != 1:
+        _fail_message("tag-scale handles a single-rig capture only")
+    reconstruction_record: dict[str, Any] = metadata.get("reconstruction") or {}
+    manifest: dict[str, Any] = reconstruction_record.get("manifest") or {}
+    options: dict[str, Any] = manifest.get("options") or {}
+    return panorama_layout(options.get("spherical_layout") or "dodecahedron")[0]
+
+
+SFM_TEXT_MEMBERS = tuple(f"sfm_model/{name}.txt" for name in ("cameras", "frames", "images", "points3D", "rigs"))
+
+
+def _adjust_with_tags(
+    reconstruction_tar: Path,
+    capture_tar: Path,
+    sizes: tag_bundle.TagSizes,
+    distances: list[fiducials.MeasuredDistance],
+    corner_sigma_px: float,
+    new_id: UUID | None,
+) -> tuple[dict[str, Any], bytes | None]:
+    """The tags' bundle adjustment of a reconstruction, and with `new_id`, the adjusted copy's tar
+    when the adjustment passes."""
+    import tempfile
+
+    import pycolmap
+
+    reference = _reconstruction_reference(reconstruction_tar)
+    with tempfile.TemporaryDirectory() as work:
+        model_dir = Path(work) / "model"
+        model_dir.mkdir()
+        emit_progress("loading", detail="map")
+        with tarfile.open(reconstruction_tar) as tar:
+            for name in SFM_TEXT_MEMBERS:
+                member = tar.extractfile(name)
+                if member is None:
+                    _fail_message(f"{reconstruction_tar.name} has no {name}")
+                (model_dir / Path(name).name).write_bytes(member.read())
+        reconstruction = pycolmap.Reconstruction(str(model_dir))
+        frame_ids = tag_bundle.adjusted_frame_ids(reconstruction)
+        poses = tag_bundle.frame_poses(reconstruction, frame_ids)
+        sightings, source = _capture_tag_sightings(capture_tar, poses, reference)
+        emit_progress("adjusting")
+        adjustment = tag_bundle.adjust(
+            reconstruction, frame_ids, sightings, sizes, distances, corner_sigma_px=corner_sigma_px
+        )
+        report: dict[str, Any] = {
+            **adjustment.report,
+            "sizes_m": sizes.record(),
+            "sightings_from": source,
+            "family": fiducials.TAG_FAMILY,
+            "frames_searched": len(poses),
+            "sightings": len(sightings),
+        }
+        if new_id is None or adjustment.rejected_because is not None:
+            return report, None
+        out_dir = Path(work) / "adjusted"
+        out_dir.mkdir()
+        reconstruction.write_text(str(out_dir))  # pyright: ignore[reportUnknownMemberType] — upstream stub uses unparameterized os.PathLike
+        record = {"tag_bundle_adjustment": report, "viewer_only": False}
+        label = f"Metric from tags, bundle-adjusted (×{report['initial_metres_per_unit']:.3f} start)"
+        emit_progress("writing")
+        return report, _adjusted_tar(
+            reconstruction_tar.read_bytes(), reconstruction, frame_ids, out_dir, new_id, label, record
+        )
+
+
+def _adjusted_tar(
+    tar_bytes: bytes,
+    reconstruction: Any,
+    frame_ids: Mapping[int, int],
+    model_dir: Path,
+    new_id: UUID,
+    label: str,
+    record: dict[str, Any],
+) -> bytes:
+    """A copy of a reconstruction tar carrying an adjusted model: its COLMAP text files, point cloud
+    and frame poses replaced, everything else (features, retrieval index) as it was."""
+    poses = tag_bundle.frame_poses(reconstruction, frame_ids)
+    out = BytesIO()
+    with (
+        tarfile.open(fileobj=BytesIO(tar_bytes), mode="r:*") as source,
+        tarfile.open(fileobj=out, mode="w", format=tarfile.GNU_FORMAT) as target,
+    ):
+        for member in source:
+            handle = source.extractfile(member)
+            if handle is None:
+                target.addfile(member)
+                continue
+            payload: bytes | None = None
+            if member.name == TAR_METADATA_MEMBER:
+                metadata = loads(handle.read())
+                metadata["reconstruction"]["id"] = str(new_id)
+                manifest = metadata["reconstruction"].setdefault("manifest", {})
+                manifest["label"] = label
+                manifest["alignment"] = record
+                payload = dumps(metadata).encode()
+            elif member.name in SFM_TEXT_MEMBERS:
+                payload = (model_dir / Path(member.name).name).read_bytes()
+            elif member.name == POINT_CLOUD_TAR_MEMBER:
+                points = list(reconstruction.points3D.values())
+                buffer = BytesIO()
+                np.savez_compressed(
+                    buffer,
+                    positions=np.array([p.xyz for p in points], dtype=np.float32).reshape(-1, 3),
+                    colors=np.array([p.color for p in points], dtype=np.uint8).reshape(-1, 3),
+                )
+                payload = buffer.getvalue()
+            elif member.name == FRAME_POSES_TAR_MEMBER:
+                # Same frames, same order (by rig, then capture frame id), new poses.
+                data = np.load(BytesIO(handle.read()))
+                arrays = {k: data[k] for k in data.files}
+                rotations = np.stack([poses[int(frame_id)][0] for frame_id in data["frame_ids"]])
+                arrays["positions"] = np.stack([poses[int(frame_id)][1] for frame_id in data["frame_ids"]]).astype(
+                    np.float32
+                )
+                arrays["orientations"] = Rotation.from_matrix(rotations).as_quat().astype(np.float32)
+                buffer = BytesIO()
+                np.savez_compressed(buffer, **arrays)
+                payload = buffer.getvalue()
+            if payload is None:
+                target.addfile(member, handle)
+                continue
+            member.size = len(payload)
+            target.addfile(member, BytesIO(payload))
+    return out.getvalue()
+
+
+def _capture_tag_sightings(
+    capture_tar: Path, poses: Mapping[int, fiducials.Pose], reference: ViewT
+) -> tuple[list[fiducials.TagSighting], str]:
+    """The tag sightings in a capture's registered frames, in the map's rig frame, and where they came from.
+
+    A spherical capture's stored full-resolution sightings when it has them; otherwise found in its
+    registered frames: whole spheres, or the reference camera of a pinhole rig.
+    """
+    with tarfile.open(capture_tar) as tar:
+        manifest_member = tar.extractfile("manifest.json")
+        if manifest_member is None:
+            _fail_message(f"{capture_tar.name} has no manifest.json")
+        manifest: dict[str, Any] = loads(manifest_member.read())
+        rig = manifest["rigs"][0]
+        camera = next(c for c in rig["cameras"] if c.get("ref_sensor"))
+        config: dict[str, Any] = camera["camera_config"]
+        prefix = f"{rig['id']}/{camera['id']}/"
+        stored = (
+            tar.extractfile(f"{rig['id']}/{fiducials.SIGHTINGS_MEMBER}")
+            if config.get("projection") == "EQUIRECTANGULAR"
+            and f"{rig['id']}/{fiducials.SIGHTINGS_MEMBER}" in tar.getnames()
+            else None
+        )
+        if stored is not None:
+            record: dict[str, Any] = loads(stored.read())
+            found = fiducials.sightings_from_record(record["sightings"])
+            return fiducials.reframe([s for s in found if s.frame_id in poses], reference), "stored full-resolution"
+
+        members = [
+            m
+            for m in tar.getmembers()
+            if m.isfile() and m.name.startswith(prefix) and m.name.endswith(".jpg") and Path(m.name).stem.isdigit()
+        ]
+        members = sorted((m for m in members if int(Path(m.name).stem) in poses), key=lambda m: int(Path(m.name).stem))
+        sightings: list[fiducials.TagSighting] = []
+        detector: fiducials.TagDetector | fiducials.PinholeTagDetector | None = None
+        spherical = config.get("projection") == "EQUIRECTANGULAR"
+        if not spherical:
+            # As the reconstructor sees the image: turned upright and resized, intrinsics to match.
+            width, height, fx, fy, cx, cy = canonicalize_intrinsics(CorePinholeCameraConfig.model_validate(config))
+            detector = fiducials.PinholeTagDetector(width, height, fx, fy, cx, cy)
+        for index, member in enumerate(members):
+            data = tar.extractfile(member)
+            assert data is not None
+            if spherical:
+                with Image.open(data) as opened:
+                    frame = np.asarray(opened.convert("L"))
+                if detector is None:
+                    detector = fiducials.TagDetector(frame.shape[1], frame.shape[0], reference)
+            else:
+                frame = np.asarray(canonicalize_image(data.read(), config["orientation"]).convert("L"))
+            assert detector is not None
+            sightings += detector.detect(frame, int(Path(member.name).stem))
+            emit_progress("detecting_tags", index + 1, len(members))
+    return sightings, "stored frames" if spherical else f"{camera['id']} images"
+
+
+async def _tag_scale(
+    reconstruction_id: UUID,
+    sizes: tag_bundle.TagSizes,
+    distances: list[fiducials.MeasuredDistance],
+    corner_sigma_px: float,
+    apply: bool,
+) -> tuple[dict[str, Any], ReconstructionReadWithQueue | None]:
+    async with authenticated_api_client() as api:
+        try:
+            source = await api.get_reconstruction(id=reconstruction_id)
+            emit_progress("downloading", detail="map")
+            reconstruction_tar = await _ensure_cached_tar(api, reconstruction_id)
+            if source.capture_session_id is None:
+                _fail_message(f"Reconstruction {reconstruction_id} has no capture to search for tags")
+            emit_progress("downloading", detail="capture")
+            capture_tar = await _ensure_cached_capture_tar(api, source.capture_session_id)
+        except ApiException as exception:
+            _fail(exception)
+    new_id = uuid4() if apply else None
+    report, tar_bytes = await to_thread(
+        _adjust_with_tags, reconstruction_tar, capture_tar, sizes, distances, corner_sigma_px, new_id
+    )
+    report["reconstruction_id"] = str(reconstruction_id)
+    TAG_SCALE_DIR.mkdir(parents=True, exist_ok=True)
+    (TAG_SCALE_DIR / f"{reconstruction_id}.json").write_text(dumps(report, indent=2))
+    if tar_bytes is None:
+        return report, None
+    async with authenticated_api_client() as api:
+        try:
+            return report, await submit_reconstruction_tar(api, f"{new_id}.tar", tar_bytes)
+        except ApiException as exception:
+            _fail(exception)
+
+
 @app.command()
 def reconstruct(
     capture_id: Annotated[UUID, typer.Argument(help="Capture session to reconstruct")],
@@ -1965,6 +2426,21 @@ def reconstruct_spherical(
     timeout_s: Annotated[float, typer.Option(help="Seconds to wait for --wait before giving up")] = (
         RECONSTRUCTION_TIMEOUT_S
     ),
+    tags: Annotated[
+        bool,
+        typer.Option(
+            "--tags/--no-tags",
+            help="Search the frames for AprilTags (tag36h11), sample the video more densely around each one, "
+            "and store their full-resolution sightings for tag-scale",
+        ),
+    ] = True,
+    tag_dense_stride: Annotated[
+        int | None,
+        typer.Option(
+            "--tag-dense-stride",
+            help="Around a tag, keep every Nth video frame. Omitted, a quarter of --stride",
+        ),
+    ] = None,
     json_output: Annotated[bool, typer.Option("--json", help="Emit JSON instead of text")] = False,
 ) -> None:
     fov_deg = view_fov_deg if view_fov_deg is not None else SPHERICAL_LAYOUT_FOV_DEG.get(layout, SPHERICAL_VIEW_FOV_DEG)
@@ -1980,6 +2456,10 @@ def reconstruct_spherical(
     overrides.setdefault("spherical_view_fov_deg", fov_deg)
     overrides.setdefault("spherical_view_size", view_size)
     overrides = with_spherical_defaults(overrides)
+    if tags and target_keyframes is not None:
+        # Thinning keeps every k-th frame, which would throw away the frames added around tags.
+        typer.echo("--target-keyframes thins the frames added around tags too; sampling around tags is off", err=True)
+        tags = False
     reconstruction = run(
         _reconstruct_spherical(
             video,
@@ -1991,6 +2471,7 @@ def reconstruct_spherical(
             wait,
             timeout_s,
             direct,
+            (tag_dense_stride or default_tag_dense_stride(stride)) if tags else None,
         )
     )
     _report_reconstruction(reconstruction, json_output)
@@ -3542,6 +4023,7 @@ async def _import_spherical(
     max_width: int,
     direct: bool | None = None,
     insv_width: int | None = None,
+    tag_dense_stride: int | None = None,
     metres_per_map_unit: float | None = None,
 ) -> dict[str, Any]:
     """Build a capture from a spherical video and upload it, stopping there.
@@ -3557,6 +4039,8 @@ async def _import_spherical(
         max_width,
         lambda current, total: emit_progress("extracting", current, total),
         insv_width,
+        tag_dense_stride,
+        lambda current, total: emit_progress("sampling_tags", current, total),
         metres_per_map_unit,
     )
     typer.echo(f"{video_path.name}: {summary}; capture is {_format_size(len(tar_bytes))}", err=True)
@@ -3609,6 +4093,21 @@ def import_spherical(
             "in place of --max-width",
         ),
     ] = None,
+    tags: Annotated[
+        bool,
+        typer.Option(
+            "--tags/--no-tags",
+            help="Search the frames for AprilTags (tag36h11), sample the video more densely around each one, "
+            "and store their full-resolution sightings for tag-scale",
+        ),
+    ] = True,
+    tag_dense_stride: Annotated[
+        int | None,
+        typer.Option(
+            "--tag-dense-stride",
+            help="Around a tag, keep every Nth video frame. Omitted, a quarter of --stride",
+        ),
+    ] = None,
     metres_per_map_unit: Annotated[
         float | None,
         typer.Option(
@@ -3629,7 +4128,10 @@ def import_spherical(
     estimate = estimate_capture_size(video, stride, resolved_max_width)
     typer.echo(f"{video.name}: {estimate.describe()}", err=True)
     _announce_direct_store(estimate, direct)
-    result = run(_import_spherical(video, name, stride, resolved_max_width, direct, insv_width, metres_per_map_unit))
+    dense = (tag_dense_stride or default_tag_dense_stride(stride)) if tags else None
+    result = run(
+        _import_spherical(video, name, stride, resolved_max_width, direct, insv_width, dense, metres_per_map_unit)
+    )
     if json_output:
         typer.echo(dumps(result))
         return
@@ -3646,6 +4148,7 @@ async def _reconstruct_spherical(
     wait: bool,
     timeout_s: float,
     direct: bool | None = None,
+    tag_dense_stride: int | None = None,
 ) -> ReconstructionReadWithQueue:
     # Extraction is minutes of decoding with nothing to show for it until the end, so it reports
     # per frame; the upload that follows is one body, so it can only announce itself.
@@ -3655,6 +4158,9 @@ async def _reconstruct_spherical(
         stride,
         max_width,
         lambda current, total: emit_progress("extracting", current, total),
+        None,
+        tag_dense_stride,
+        lambda current, total: emit_progress("sampling_tags", current, total),
     )
     # How many frames a video holds is only known once they are extracted, and the keyframe
     # threshold is derived from that count, so the options are settled here rather than by the

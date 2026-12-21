@@ -217,3 +217,38 @@ def frames(path: Path, stride: int = 1, width: int | None = None) -> Iterator[tu
             index += 1
     finally:
         capture.release()
+
+
+def frames_at(path: Path, indices: list[int], width: int | None = None) -> Iterator[tuple[int, NDArray[np.uint8]]]:
+    """Yield (frame index, BGR frame) at exactly these frames, in order. Needs the `video` extra.
+
+    For going back to a few stretches of a video after a first pass -- the frames around a tag,
+    say -- without decoding the rest. `width` is a hint, as in `frames`.
+    """
+    from . import insv
+
+    if insv.is_insv(path):
+        yield from insv.equirect_frames_at(path, indices, width)
+        return
+    import cv2
+
+    capture = cv2.VideoCapture(str(path))
+    if not capture.isOpened():
+        raise ValueError(f"could not open {path}")
+    try:
+        position = -1
+        for index in sorted(set(indices)):
+            if index <= position or index - position > insv.SEEK_GAP_FRAMES:
+                capture.set(cv2.CAP_PROP_POS_FRAMES, index)
+                position = index - 1
+            frame: NDArray[np.uint8] | None = None
+            while position < index:
+                ok, read = capture.read()
+                if not ok:
+                    return
+                frame = cast("NDArray[np.uint8]", read)
+                position += 1
+            if frame is not None:
+                yield index, frame
+    finally:
+        capture.release()

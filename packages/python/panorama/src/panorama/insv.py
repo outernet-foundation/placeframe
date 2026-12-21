@@ -406,6 +406,51 @@ def lens_pairs_at(path: Path, indices: list[int]) -> Iterator[tuple[int, Image, 
         container.close()
 
 
+def _runs(indices: list[int], max_gap: int) -> list[list[int]]:
+    """Sorted indices split wherever consecutive ones are more than `max_gap` apart."""
+    runs: list[list[int]] = []
+    for index in sorted(set(indices)):
+        if runs and index - runs[-1][-1] <= max_gap:
+            runs[-1].append(index)
+        else:
+            runs.append([index])
+    return runs
+
+
+# A run of wanted frames closer than this is decoded straight through rather than seeked across.
+SEEK_GAP_FRAMES = 60
+
+
+def lens_pairs_in(path: Path, indices: list[int]) -> Iterator[tuple[int, Image, Image]]:
+    """Both lenses at exactly these frames, seeking to each run of them and decoding through it."""
+    container, streams = _open(path)
+    fps = float(streams[0].average_rate or 30)
+    time_base = streams[0].time_base or Fraction(1, 30000)
+    try:
+        for run in _runs(indices, SEEK_GAP_FRAMES):
+            wanted, last = set(run), run[-1]
+            container.seek(int(run[0] / fps / time_base), stream=streams[0], backward=True)
+            pending: dict[int, dict[int, Image]] = {}
+            done = False
+            for packet in container.demux(*streams):
+                for frame in _video_frames(packet):
+                    index = _frame_index(frame, fps)
+                    if index > last + 2:
+                        done = True
+                    if index not in wanted:
+                        continue
+                    slot = pending.setdefault(index, {})
+                    slot[_stream_slot(streams, packet)] = _bgr(frame)
+                    if len(slot) == 2:
+                        del pending[index]
+                        wanted.discard(index)
+                        yield index, slot[0], slot[1]
+                if done or not wanted:
+                    break
+    finally:
+        container.close()
+
+
 # --- per-file fit: the turn between the lenses ---------------------------------------------------
 
 RadialTable = tuple[Floats, Floats]
@@ -605,6 +650,14 @@ def equirect_frames(path: Path, stride: int = 1, width: int | None = None) -> It
     calibration = calibrate(path)
     out_width = width or calibration.equirect_width
     for index, a, b in lens_pairs(path, stride):
+        yield index, stitch(calibration, a, b, out_width)
+
+
+def equirect_frames_at(path: Path, indices: list[int], width: int | None = None) -> Iterator[tuple[int, Image]]:
+    """(frame index, stitched equirectangular BGR frame) at exactly these frames."""
+    calibration = calibrate(path)
+    out_width = width or calibration.equirect_width
+    for index, a, b in lens_pairs_in(path, indices):
         yield index, stitch(calibration, a, b, out_width)
 
 

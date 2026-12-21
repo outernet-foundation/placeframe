@@ -20,6 +20,9 @@ video = ["opencv-python>=4.10", "av>=14"]
 # The metric-scale fit (panorama.imu_scale) against a capture's motion. The reconstructor runs
 # it without the decoder; the decoder never needs it.
 imu = ["scipy>=1.14"]
+# Tags inside a global bundle adjustment (panorama.tag_bundle): COLMAP's reprojection costs and a
+# Ceres problem to put them in, from the same Ceres build.
+bundle = ["scipy>=1.14", "pycolmap>=4.0.4", "pyceres>=2.6"]
 
 [build-system]
 requires = ["hatchling"]

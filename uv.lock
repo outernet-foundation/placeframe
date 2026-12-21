@@ -1673,6 +1673,11 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+bundle = [
+    { name = "pyceres" },
+    { name = "pycolmap" },
+    { name = "scipy" },
+]
 imu = [
     { name = "scipy" },
 ]
@@ -1686,9 +1691,12 @@ requires-dist = [
     { name = "av", marker = "extra == 'video'", specifier = ">=14" },
     { name = "numpy", specifier = ">=2.4.0" },
     { name = "opencv-python", marker = "extra == 'video'", specifier = ">=4.10" },
+    { name = "pyceres", marker = "extra == 'bundle'", specifier = ">=2.6" },
+    { name = "pycolmap", marker = "extra == 'bundle'", specifier = ">=4.0.4" },
+    { name = "scipy", marker = "extra == 'bundle'", specifier = ">=1.14" },
     { name = "scipy", marker = "extra == 'imu'", specifier = ">=1.14" },
 ]
-provides-extras = ["video", "imu"]
+provides-extras = ["video", "imu", "bundle"]
 
 [[package]]
 name = "pathspec"
@@ -2127,6 +2135,19 @@ wheels = [
 ]
 
 [[package]]
+name = "pyceres"
+version = "2.6"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7a/6d/9e55d8f6b1c504b2a5ac8220aa979e4d2c209be680a67cccb8e729cca34e/pyceres-2.6-cp313-cp313-macosx_14_0_arm64.whl", hash = "sha256:8561fe1e520171499a606ca500baa5d3f90012dd264e9696fdd87126bed9378d", size = 2420311, upload-time = "2025-11-05T12:36:12.29Z" },
+    { url = "https://files.pythonhosted.org/packages/49/9a/17e371fbcbe29f1041a7014630bb7ff03c87215240b14362fe7e57bdef40/pyceres-2.6-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:f5a408a205a690431190b21a4448130c67b838b14dfd459cee22361a06060a1f", size = 4933511, upload-time = "2025-11-05T12:36:14.367Z" },
+    { url = "https://files.pythonhosted.org/packages/1f/32/7588f22cc526abdef03414648eb7bedff5bd5353627f5646f988c2129687/pyceres-2.6-cp313-cp313-win_amd64.whl", hash = "sha256:c8da59494f317f38d8f7c3e980052997f4d5b01d456e440d964a38d09a26bdea", size = 8457867, upload-time = "2025-11-05T12:36:16.084Z" },
+]
+
+[[package]]
 name = "pycolmap"
 version = "4.0.4"
 source = { registry = "https://pypi.org/simple" }
@@ -2509,7 +2530,7 @@ dependencies = [
     { name = "httpx" },
     { name = "matplotlib" },
     { name = "numpy" },
-    { name = "panorama", extra = ["imu", "video"] },
+    { name = "panorama", extra = ["bundle", "imu", "video"] },
     { name = "pillow" },
     { name = "placeframe-api-client" },
     { name = "pydantic" },
@@ -2528,7 +2549,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "matplotlib", specifier = ">=3.9" },
     { name = "numpy", specifier = ">=2.1" },
-    { name = "panorama", extras = ["video", "imu"], editable = "packages/python/panorama" },
+    { name = "panorama", extras = ["video", "imu", "bundle"], editable = "packages/python/panorama" },
     { name = "pillow", specifier = ">=11.0" },
     { name = "placeframe-api-client", editable = "packages/generated/python/api-client" },
     { name = "pydantic", specifier = ">=2" },

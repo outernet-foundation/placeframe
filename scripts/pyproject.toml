@@ -7,7 +7,7 @@ dependencies = [
     "bashrun",
     "stack-lifecycle",
     "core",
-    "panorama[video,imu]",
+    "panorama[video,imu,bundle]",
     "placeframe-api-client",
     "pydantic>=2",
     "httpx>=0.28.1",

@@ -311,8 +311,11 @@ def run_colmap_reconstruction(
 
     # Metres and true gravity from the capture's own IMU, where it carries one (an .insv import).
     # About the origin, so the first registered frame stays there. Read back from the map rather
-    # than reusing `registered`, so the fit sees the poses as they now stand.
-    scale_from_imu(
+    # than reusing `registered`, so the fit sees the poses as they now stand. A map whose scale
+    # drifts may come back refined against the IMU as a new reconstruction, so everything below
+    # works from the one returned, and `registered` is read again from it.
+    sfm_reconstruction = best_reconstruction
+    best_reconstruction = scale_from_imu(
         best_reconstruction,
         [
             (rig_id, frame_id, rig_from_world)
@@ -322,6 +325,11 @@ def run_colmap_reconstruction(
         output_path,
         metrics,
     )
+    registered = sorted(_registered_frames(rigs, colmap_image_ids, best_reconstruction), key=lambda entry: entry[1])
+    if best_reconstruction is not sfm_reconstruction:
+        # The refinement's bundle adjustment moved every point, so the reprojection figures built
+        # above describe a map that is no longer the one shipped.
+        metrics.build_reconstruction_metrics(best_reconstruction)
 
     # Rigid Umeyama best-fit of map centers to VIO position priors. Fit is not applied — the
     # residual is the prior-drift diagnostic surfaced for calibration-corpus filtering.
