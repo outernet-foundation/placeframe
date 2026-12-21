@@ -795,3 +795,16 @@ button.pencil:hover {
   height: 1px;
   opacity: 0.6;
 }
+
+/* Rows hidden from the tree, shown greyed while "Show hidden" is on. */
+.node-hidden > .node-row {
+  opacity: 0.45;
+}
+
+.node-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.9em;
+  white-space: nowrap;
+}

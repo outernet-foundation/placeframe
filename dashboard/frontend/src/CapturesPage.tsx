@@ -136,6 +136,15 @@ function readExpanded(): Record<string, boolean> {
   }
 }
 
+function readHidden(): Set<SelectionKey> {
+  try {
+    const keys = JSON.parse(readStored(STORAGE_KEYS.hidden, "[]")) as unknown;
+    return new Set(Array.isArray(keys) ? (keys as SelectionKey[]) : []);
+  } catch {
+    return new Set();
+  }
+}
+
 function Toggle({ open, onClick }: { open: boolean; onClick: () => void }) {
   return (
     <button className="toggle" onClick={onClick} aria-expanded={open}>
@@ -211,6 +220,11 @@ export function CapturesPage() {
   const [renaming, setRenaming] = useState<Renaming>(null);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<SelectionKey>>(new Set());
+  // Rows the operator hid to cut clutter: a display preference of this browser, like expansion.
+  // Hiding a capture or map hides what sits under it too, since its row is gone.
+  const [hidden, setHidden] = useState<Set<SelectionKey>>(readHidden);
+  // Shows hidden rows greyed out, so some can be selected and unhidden on their own.
+  const [showHidden, setShowHidden] = useState(false);
   const nextNoticeId = useRef(0);
 
   function notify(tone: Notice["tone"], text: string): void {
@@ -469,6 +483,44 @@ export function CapturesPage() {
     });
   }
 
+  function saveHidden(next: Set<SelectionKey>): void {
+    setHidden(next);
+    store(STORAGE_KEYS.hidden, JSON.stringify([...next]));
+  }
+
+  function hideSelection(): void {
+    const count = selected.size;
+    saveHidden(new Set([...hidden, ...selected]));
+    endSelecting();
+    notify("success", `Hid ${count} row${count === 1 ? "" : "s"}. Unhide brings them back.`);
+  }
+
+  // Filters a row out of the tree; with "Show hidden" on, hidden rows stay and are greyed instead.
+  const isHidden = (key: SelectionKey): boolean => !showHidden && hidden.has(key);
+  const hiddenClass = (key: SelectionKey): string => (hidden.has(key) ? " node-hidden" : "");
+
+  const selectedHidden = useMemo(() => [...selected].filter((k) => hidden.has(k)), [selected, hidden]);
+
+  function unhideSelection(): void {
+    const count = selectedHidden.length;
+    const next = new Set(hidden);
+    for (const k of selectedHidden) next.delete(k);
+    saveHidden(next);
+    // Nothing left hidden: the toggle disappears, so turn it off rather than leave it stuck on.
+    if (count >= hiddenCount) setShowHidden(false);
+    endSelecting();
+    notify("success", `Unhid ${count} row${count === 1 ? "" : "s"}.`);
+  }
+
+  // Hidden rows that still exist; keys of deleted items linger in storage but are not counted.
+  const hiddenCount = useMemo(
+    () =>
+      captures.filter((c) => hidden.has(`capture:${c.id}`)).length +
+      reconstructions.filter((r) => hidden.has(`reconstruction:${r.id}`)).length +
+      runs.filter((r) => hidden.has(`run:${r.run_id}`)).length,
+    [hidden, captures, reconstructions, runs],
+  );
+
   function endSelecting(): void {
     setSelecting(false);
     setSelected(new Set());
@@ -555,7 +607,7 @@ export function CapturesPage() {
     // filled green once the capture is open.
     const published = children.some((r) => r.localization_map_id);
     return (
-      <div className={published ? "node node-capture node-published" : "node node-capture"} key={c.id}>
+      <div className={(published ? "node node-capture node-published" : "node node-capture") + hiddenClass(`capture:${c.id}`)} key={c.id}>
         <div className="node-row">
           <Check selectionKey={`capture:${c.id}`} />
           <Toggle open={open} onClick={() => setOpen(c.id, !open)} />
@@ -597,7 +649,7 @@ export function CapturesPage() {
         {open && (
           <div className="node-children">
             {jobs.map(alignJobNode)}
-            {children.map(reconstructionNode)}
+            {children.filter((r) => !isHidden(`reconstruction:${r.id}`)).map(reconstructionNode)}
             {children.length === 0 && jobs.length === 0 && <div className="node-empty">Not reconstructed yet.</div>}
           </div>
         )}
@@ -707,7 +759,13 @@ export function CapturesPage() {
       isStereo == null ? null : isStereo ? "stereo" : "mono",
     ].filter(Boolean);
     return (
-      <div className={r.localization_map_id ? "node node-reconstruction node-published" : "node node-reconstruction"} key={r.id}>
+      <div
+        className={
+          (r.localization_map_id ? "node node-reconstruction node-published" : "node node-reconstruction") +
+          hiddenClass(`reconstruction:${r.id}`)
+        }
+        key={r.id}
+      >
         <div className="node-row">
           <Check selectionKey={`reconstruction:${r.id}`} />
           {childCount > 0 ? <Toggle open={open} onClick={() => setOpen(r.id, !open)} /> : <span className="toggle-spacer" />}
@@ -835,7 +893,7 @@ export function CapturesPage() {
         {open && childCount > 0 && (
           <div className="node-children">
             {fusionChildren.map(fusionRunNode)}
-            {children.map(runNode)}
+            {children.filter((run) => !isHidden(`run:${run.run_id}`)).map(runNode)}
           </div>
         )}
       </div>
@@ -899,7 +957,7 @@ export function CapturesPage() {
     const done = run.status === "done";
     const showing = resultsOpen.has(run.run_id);
     return (
-      <div className="node node-run" key={run.run_id}>
+      <div className={"node node-run" + hiddenClass(`run:${run.run_id}`)} key={run.run_id}>
         <div className="node-row">
           <Check selectionKey={`run:${run.run_id}`} />
           {done ? <Toggle open={showing} onClick={() => toggleResults(run.run_id)} /> : <span className="toggle-spacer" />}
@@ -975,6 +1033,22 @@ export function CapturesPage() {
               >
                 Align{plan.mergeableIds.length >= 2 ? ` ${plan.mergeableIds.length}…` : ""}
               </button>
+              <button
+                disabled={selected.size === 0}
+                title="Hide the selected rows (and anything under them) in this browser; Unhide brings them back"
+                onClick={hideSelection}
+              >
+                Hide
+              </button>
+              {showHidden && (
+                <button
+                  disabled={selectedHidden.length === 0}
+                  title="Show the selected hidden rows again"
+                  onClick={unhideSelection}
+                >
+                  Unhide{selectedHidden.length > 0 ? ` ${selectedHidden.length}` : ""}
+                </button>
+              )}
               <button disabled={plan.total === 0} onClick={() => setDialog({ kind: "deleteSelection" })}>
                 Delete…
               </button>
@@ -983,6 +1057,23 @@ export function CapturesPage() {
           ) : (
             <>
               <button onClick={() => setSelecting(true)}>Select</button>
+              {hiddenCount > 0 && (
+                <>
+                  <label className="node-toggle" title="Show hidden rows greyed out; select some to unhide just those">
+                    <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> Show
+                    hidden
+                  </label>
+                  <button
+                    title="Show every hidden row again"
+                    onClick={() => {
+                      saveHidden(new Set());
+                      setShowHidden(false);
+                    }}
+                  >
+                    Unhide all {hiddenCount}
+                  </button>
+                </>
+              )}
               <button onClick={() => setDialog({ kind: "import" })}>Import…</button>
               <button onClick={() => void refreshAll()} disabled={refreshing}>
                 {refreshing ? "Refreshing…" : "Refresh"}
@@ -1009,7 +1100,7 @@ export function CapturesPage() {
       <div className="tree">
         {tree.topJobs.map(alignJobNode)}
         {tree.pendingSets.map(pendingSetNode)}
-        {tree.sortedCaptures.map(captureNode)}
+        {tree.sortedCaptures.filter((c) => !isHidden(`capture:${c.id}`)).map(captureNode)}
       </div>
 
       {tree.orphanReconstructions.length > 0 && (
@@ -1017,7 +1108,9 @@ export function CapturesPage() {
           <div className="panel-header">
             <h2>Reconstructions without a listed capture</h2>
           </div>
-          <div className="tree">{tree.orphanReconstructions.map(reconstructionNode)}</div>
+          <div className="tree">
+            {tree.orphanReconstructions.filter((r) => !isHidden(`reconstruction:${r.id}`)).map(reconstructionNode)}
+          </div>
         </>
       )}
       {tree.orphanRuns.length > 0 && (
@@ -1025,7 +1118,7 @@ export function CapturesPage() {
           <div className="panel-header">
             <h2>Localization runs without a reconstruction</h2>
           </div>
-          <div className="tree">{tree.orphanRuns.map(runNode)}</div>
+          <div className="tree">{tree.orphanRuns.filter((run) => !isHidden(`run:${run.run_id}`)).map(runNode)}</div>
         </>
       )}
 

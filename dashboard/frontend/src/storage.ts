@@ -19,6 +19,7 @@ export function store(key: string, value: string): void {
 
 export const STORAGE_KEYS = {
   expanded: "placeframe-dashboard.tree.expanded",
+  hidden: "placeframe-dashboard.tree.hidden",
   localizeImageDir: "placeframe-dashboard.localize.imageDir",
   localizeFovDeg: "placeframe-dashboard.localize.fovDeg",
   importTar: "placeframe-dashboard.localize.importTar",
