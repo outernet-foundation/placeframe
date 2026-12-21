@@ -19,7 +19,7 @@ Out of scope — documented operator decisions, not vulnerabilities:
 
 ## Supported versions
 
-The prerelease channel is the only supported line; no earlier line is supported. Clients and servers ship as matched sets, so pin exact versions.
+The prerelease channel is the only supported line. Clients and servers ship as matched sets, so pin exact versions.
 
 | Version | Supported |
 |---|---|

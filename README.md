@@ -18,7 +18,7 @@ What follows is the typed-client first call against a running Placeframe deploym
 uv pip install "placeframe-api-client @ git+https://github.com/outernet-foundation/placeframe.git#subdirectory=packages/generated/python/api-client"
 ```
 
-Save this as `server_info.py`:
+Then save this as `server_info.py`:
 
 ```python
 import asyncio
@@ -41,7 +41,7 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
-Point it at your server and run it:
+Now point it at your server and run it:
 
 ```console
 $ PLACEFRAME_HOST=http://localhost:8000 python server_info.py
