@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Report vulnerabilities through GitHub private vulnerability reporting on this repository: open the Security tab and choose "Report a vulnerability". Never open a public issue for a suspected vulnerability.
+Report vulnerabilities through GitHub private vulnerability reporting on this repository. Open the Security tab and choose "Report a vulnerability". Never open a public issue for a suspected vulnerability.
 
 ## Scope
 
@@ -19,7 +19,7 @@ Out of scope — documented operator decisions, not vulnerabilities:
 
 ## Supported versions
 
-The prerelease channel is the only supported line; no earlier line is supported. Clients and servers ship as matched sets: pin exact versions.
+The prerelease channel is the only supported line; no earlier line is supported. Clients and servers ship as matched sets, so pin exact versions.
 
 | Version | Supported |
 |---|---|
