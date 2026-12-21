@@ -40,7 +40,8 @@ from .options_builder import OptionsBuilder
 from .pairs import generate_image_pairs, write_pairs, write_pairs_with_source
 from .progress_publisher import ReconstructionPublisher
 from .rig import Rig
-from .spherical import inside_image_circle, render_spherical_views, spherical_frame_count
+from .dual_fisheye import DUAL_FISHEYE_MEMBER, DualFisheye
+from .spherical import inside_image_circle, inside_own_lens, render_spherical_views, spherical_frame_count
 from .settings import get_settings
 
 DEVICE = "cuda" if cuda.is_available() else "cpu"
@@ -124,6 +125,8 @@ def run_reconstruction(
             held_out_frame_timestamps=held_out,
             # A spherical rig is expanded into views here, so it needs the layout options.
             options=reconstruction_options,
+            # An .insv capture can say which lens each part of its sphere came from (dual_fisheye).
+            dual_fisheye=DualFisheye.load(CAPTURE_SESSION_DIRECTORY / rig.id / DUAL_FISHEYE_MEMBER),
         )
         for rig in capture_session_manifest.rigs
     }
@@ -210,6 +213,12 @@ def run_reconstruction(
             # would match frame to frame like a pattern stuck to the lens.
             inside = inside_image_circle(image_keypoints, image.width)
             image_keypoints, image_descriptors = image_keypoints[inside], image_descriptors[inside]
+            rig_id, camera_id, _ = image_name.split("/")
+            expansion = rigs[rig_id].spherical_expansion
+            if expansion is not None:
+                own = inside_own_lens(expansion, camera_id, image_keypoints, image.width)
+                if own is not None:
+                    image_keypoints, image_descriptors = image_keypoints[own], image_descriptors[own]
 
         global_descriptors[image_name] = image_descriptor.cpu().numpy().astype(float32, copy=False)
         keypoints[image_name] = image_keypoints.cpu().numpy().astype(float32, copy=False)
