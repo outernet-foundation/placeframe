@@ -1,5 +1,7 @@
 import type {
   CaptureSession,
+  Comparison,
+  ComparisonSummary,
   FusionResult,
   FusionRunParams,
   FusionRunSummary,
@@ -61,7 +63,7 @@ export function importReconstruction(tarPath: string, newId = false): Promise<Re
   });
 }
 
-export type ImportKind = "image_folder" | "capture_tar" | "reconstruction_tar" | "spherical_video";
+export type ImportKind = "image_folder" | "capture_tar" | "reconstruction_tar" | "spherical_video" | "blk_job";
 
 export interface ImportResult {
   kind: ImportKind;
@@ -237,6 +239,26 @@ export function deleteCapture(captureId: string, cascade = false): Promise<void>
 // Removes a finished (or interrupted) run's local results; the backend refuses a running one.
 export function deleteLocalization(runId: string): Promise<void> {
   return deleteRequest(`/api/localizations/${runId}`);
+}
+
+// Errors of `runId`'s poses against `referenceRunId`'s, image by image (same images, any two maps).
+export function createComparison(referenceRunId: string, runId: string, fit = false): Promise<ComparisonSummary> {
+  return request("/api/comparisons", {
+    method: "POST",
+    body: JSON.stringify({ reference_run_id: referenceRunId, run_id: runId, fit }),
+  });
+}
+
+export function listComparisons(): Promise<ComparisonSummary[]> {
+  return request("/api/comparisons");
+}
+
+export function getComparison(comparisonId: string): Promise<Comparison> {
+  return request(`/api/comparisons/${comparisonId}`);
+}
+
+export function deleteComparison(comparisonId: string): Promise<void> {
+  return deleteRequest(`/api/comparisons/${comparisonId}`);
 }
 
 export function startReconstruct(captureId: string, optionsJson: string | null): Promise<{ job_id: string }> {

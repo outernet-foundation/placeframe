@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import {
   cancelReconstruction,
   deleteCapture,
+  deleteComparison,
   deleteFusionRun,
   deleteLocalization,
   deleteReconstruction,
   getJob,
   listCaptures,
+  listComparisons,
   listFusionRuns,
   listLocalizations,
   listPoselessSets,
@@ -15,6 +17,7 @@ import {
   renameCapture,
   renameReconstruction,
   renamePoselessSet,
+  startReconstruct,
   unpublishMap,
   dismissJob,
   listAlignJobs,
@@ -34,13 +37,23 @@ import {
   SaveRunDialog,
   type ExportKind,
 } from "./components/ActionDialogs";
+import { alignmentText, CompareDialog, ComparisonResults, statsLine } from "./components/Comparisons";
 import { FusionPlayer } from "./components/FusionPlayer";
 import { Menu } from "./components/Menu";
 import { ReconstructionFrames } from "./components/ReconstructionFrames";
 import { RunResults } from "./components/RunResults";
 import { errorText, readStored, store, STORAGE_KEYS } from "./storage";
-import type { CaptureSession, FusionRunSummary, Job, JobProgress, LocalizationSummary, PoselessImageSet, Reconstruction } from "./types";
-import { TERMINAL_STATUSES, isFromInsv, isImuScaled, isViewerOnly } from "./types";
+import type {
+  CaptureSession,
+  ComparisonSummary,
+  FusionRunSummary,
+  Job,
+  JobProgress,
+  LocalizationSummary,
+  PoselessImageSet,
+  Reconstruction,
+} from "./types";
+import { TERMINAL_STATUSES, isBlk, isFromInsv, isImuScaled, isViewerOnly } from "./types";
 
 // One page, one tree: capture → its reconstructions (one per set of options) → each
 // reconstruction's localization runs. Captures and reconstructions come from the API; runs are the
@@ -49,6 +62,8 @@ import { TERMINAL_STATUSES, isFromInsv, isImuScaled, isViewerOnly } from "./type
 
 type Dialog =
   | { kind: "reconstruct"; capture: CaptureSession }
+  | { kind: "blkReconstruct"; capture: CaptureSession }
+  | { kind: "compare"; runs: [LocalizationSummary, LocalizationSummary] }
   | { kind: "poseless"; set: PoselessImageSet }
   | { kind: "localize"; reconstruction: Reconstruction; label: string }
   | { kind: "fusion"; reconstruction: Reconstruction; label: string }
@@ -103,6 +118,12 @@ function describeProgress(progress: JobProgress | null): string | null {
     fitting: "Fitting by ICP",
     fitting_imu: "Fitting the IMU to the map",
     transforming: "Transforming the map",
+    colouring: "Colouring scans from the photos",
+    levelling: "Levelling scans",
+    registering: "Registering scans",
+    stations: "Writing stations",
+    merging: "Merging",
+    crops: "Rendering crops",
   };
   const name = label[progress.phase] ?? progress.phase;
   if (progress.total) return `${name}: ${progress.current ?? 0} of ${progress.total}`;
@@ -199,6 +220,8 @@ export function CapturesPage() {
   const [runs, setRuns] = useState<LocalizationSummary[]>([]);
   // Offline fusion runs (data/fusion/runs/*), shown under their reconstruction beside its localization runs.
   const [fusionRuns, setFusionRuns] = useState<FusionRunSummary[]>([]);
+  // Run-vs-run comparisons (data/comparisons/*), shown under the run that was measured.
+  const [comparisons, setComparisons] = useState<ComparisonSummary[]>([]);
   const [playingFusion, setPlayingFusion] = useState<string | null>(null);
   const [sets, setSets] = useState<PoselessImageSet[]>([]);
   const [frameStats, setFrameStats] = useState<Record<string, FrameStats>>({});
@@ -235,13 +258,15 @@ export function CapturesPage() {
   // ── Loading ───────────────────────────────────────────────────────────────
 
   const refreshFast = useCallback(async (): Promise<void> => {
-    const [c, r, l, s, f] = await Promise.all([
+    const [c, r, l, s, f, cmp] = await Promise.all([
       listCaptures(),
       listReconstructions(false),
       listLocalizations(),
       listPoselessSets(),
       listFusionRuns(),
+      listComparisons().catch((): ComparisonSummary[] => []),
     ]);
+    setComparisons(cmp);
     setCaptures(c);
     setReconstructions(r);
     setRuns(l);
@@ -249,6 +274,20 @@ export function CapturesPage() {
     setSets(s);
     setLoaded(true);
     setLoadError(null);
+  }, []);
+
+  // Localization, fusion and comparison listings are local files: cheap. Captures and reconstructions
+  // each cost an API round trip of several seconds, and localization requests go through the same API,
+  // so while only runs are in progress the poll leaves those alone rather than slowing the runs it watches.
+  const refreshRuns = useCallback(async (): Promise<void> => {
+    const [l, f, cmp] = await Promise.all([
+      listLocalizations(),
+      listFusionRuns(),
+      listComparisons().catch((): ComparisonSummary[] => []),
+    ]);
+    setRuns(l);
+    setFusionRuns(f);
+    setComparisons(cmp);
   }, []);
 
   // Mono/stereo and frame counts need a slow per-capture lookup, so they arrive after the tree.
@@ -302,11 +341,21 @@ export function CapturesPage() {
     runs.some((r) => r.status === "running") ||
     fusionRuns.some((r) => r.status === "running");
 
+  const buildsActive = pendingJobs > 0 || reconstructions.some((r) => !TERMINAL_STATUSES.has(r.status));
+  // A run that just finished is re-listed in full once, so its reconstruction row catches up too.
+  const runsWereActive = useRef(false);
   useEffect(() => {
-    if (!active) return;
-    const timer = window.setTimeout(() => void refreshFast().catch(() => undefined), POLL_MS);
+    const runsActive = runs.some((r) => r.status === "running") || fusionRuns.some((r) => r.status === "running");
+    if (!active) {
+      if (runsWereActive.current) void refreshFast().catch(() => undefined);
+      runsWereActive.current = false;
+      return;
+    }
+    runsWereActive.current = runsActive;
+    const refresh = buildsActive ? refreshFast : refreshRuns;
+    const timer = window.setTimeout(() => void refresh().catch(() => undefined), POLL_MS);
     return () => window.clearTimeout(timer);
-  }, [active, reconstructions, runs, fusionRuns, refreshFast]);
+  }, [active, buildsActive, reconstructions, runs, fusionRuns, refreshFast, refreshRuns]);
 
   // The align page's jobs are polled all the time, not only while something here is active: they
   // are started in another tab, so nothing on this page knows when one begins. The listing is the
@@ -560,6 +609,16 @@ export function CapturesPage() {
     };
   }, [selected, tree]);
 
+  // Compare takes the runs picked directly (not ones implied by a selected map), finished ones only.
+  const selectedRuns = useMemo(
+    () =>
+      [...selected]
+        .filter((k) => k.startsWith("run:"))
+        .map((k) => runs.find((r) => r.run_id === k.slice(4)))
+        .filter((r): r is LocalizationSummary => r !== undefined && r.status === "done"),
+    [selected, runs],
+  );
+
   // Runs first, then reconstructions, then captures: each level is a dependency of the next, and
   // deleting a child twice (once explicitly, once by cascade) would 404 the second time.
   async function deleteSelection(): Promise<void> {
@@ -627,7 +686,9 @@ export function CapturesPage() {
               </span>
             </div>
             <div className="node-meta" title={c.id}>
-              {set
+              {c.kind === "blk"
+                ? `${c.setup_count ?? "?"} setups · ${formatSize(c.size_bytes)} · recorded ${formatDate(c.recorded_at)} · ${c.path}`
+                : set
                 ? `${set.image_count} images · f = ${set.focal_length ?? "?"} px · ${set.path}`
                 : imported
                   ? "Reconstruction imported from a tar; no capture data"
@@ -639,7 +700,9 @@ export function CapturesPage() {
             {/* Rendering views is a property of the capture, so it sits here rather than on each
                 reconstruction, which would all render the same images. */}
             {c.is_spherical && <button onClick={() => setDialog({ kind: "exportViews", capture: c })}>Export…</button>}
-            {set ? (
+            {c.kind === "blk" ? (
+              <button onClick={() => setDialog({ kind: "blkReconstruct", capture: c })}>Reconstruct…</button>
+            ) : set ? (
               <button onClick={() => setDialog({ kind: "poseless", set })}>Reconstruct…</button>
             ) : (
               !imported && <button onClick={() => setDialog({ kind: "reconstruct", capture: c })}>Reconstruct…</button>
@@ -749,7 +812,15 @@ export function CapturesPage() {
     const isStereo = stats?.is_stereo ?? r.is_stereo;
     const succeeded = r.status === "succeeded";
     const showingFrames = resultsOpen.has(r.id);
-    const facts = [
+    const blk = isBlk(r);
+    const facts = blk
+      ? [
+          r.map_point_count != null ? `${r.map_point_count.toLocaleString()} pts (1 cm)` : null,
+          r.registered_frame_count != null ? `${r.registered_frame_count} setups registered` : null,
+          r.map_image_count != null ? `${r.map_image_count} crops` : null,
+          ...(r.blk?.loops ?? []).map((l) => `loop ${l.rotation_deg.toFixed(3)}° / ${l.translation_mm.toFixed(0)} mm`),
+        ].filter(Boolean)
+      : [
       r.map_point_count != null ? `${r.map_point_count.toLocaleString()} pts` : null,
       r.registered_frame_count != null
         ? total != null
@@ -799,7 +870,21 @@ export function CapturesPage() {
                 )}
               </div>
             <div className="node-actions">
-              {succeeded && !isViewerOnly(r) && (
+              {succeeded && blk && (
+                <>
+                  <button onClick={() => openViewer(r.id)}>Visualize</button>
+                  <button
+                    title="Pose images against the BLK scan (ALIKED crop matching; a queries.json in the folder pools a 360 frame's views)"
+                    onClick={() => setDialog({ kind: "localize", reconstruction: r, label: reconstructionLabel(r) })}
+                  >
+                    Localize…
+                  </button>
+                </>
+              )}
+              {blk && TERMINAL_STATUSES.has(r.status) && (
+                <button onClick={() => setDialog({ kind: "deleteReconstruction", reconstruction: r })}>Delete</button>
+              )}
+              {succeeded && !blk && !isViewerOnly(r) && (
                 <>
                   <button
                     disabled={publishing === r.id}
@@ -847,10 +932,10 @@ export function CapturesPage() {
                   />
                 </>
               )}
-              {!TERMINAL_STATUSES.has(r.status) && (
+              {!blk && !TERMINAL_STATUSES.has(r.status) && (
                 <button onClick={() => setDialog({ kind: "cancelReconstruction", reconstruction: r })}>Cancel</button>
               )}
-              {DELETABLE_STATUSES.has(r.status) && <button onClick={() => setDialog({ kind: "deleteReconstruction", reconstruction: r })}>Delete</button>}
+              {!blk && DELETABLE_STATUSES.has(r.status) && <button onClick={() => setDialog({ kind: "deleteReconstruction", reconstruction: r })}>Delete</button>}
             </div>
             </div>
             <div className="node-meta">
@@ -875,13 +960,16 @@ export function CapturesPage() {
                   </span>{" "}
                 </>
               )}
-              {facts.length > 0 && <>{facts.join(" · ")} · </>}
-              <span className="mono" title={JSON.stringify(r.options ?? {}, null, 1)}>
-                {optionsSummary(r)}
-              </span>
+              {blk && <span className="badge" title="Built on this machine from a BLK360 scan: stations and crops, no Placeframe map">BLK360 reference</span>}{" "}
+              {facts.length > 0 && <>{facts.join(" · ")}{blk ? "" : " · "}</>}
+              {!blk && (
+                <span className="mono" title={JSON.stringify(r.options ?? {}, null, 1)}>
+                  {optionsSummary(r)}
+                </span>
+              )}
               <span className="mono"> · {r.id.slice(0, 8)}</span>
             </div>
-            {!TERMINAL_STATUSES.has(r.status) && progressBar(r.progress_current, r.progress_total, "")}
+            {!TERMINAL_STATUSES.has(r.status) && progressBar(r.progress_current, r.progress_total, blk ? "setups" : "")}
             {r.error && <div className="node-error">{r.error}</div>}
           </div>
         </div>
@@ -953,9 +1041,56 @@ export function CapturesPage() {
     );
   }
 
+  function runLabel(run: LocalizationSummary): string {
+    const r = reconstructions.find((x) => x.id === run.reconstruction_id);
+    const map = r ? `${r.label ?? "Reconstruction"} · ${captureName(r.capture_session_id)}` : "unknown map";
+    return `${run.image_dir?.split("/").pop() ?? "images"} against ${map}`;
+  }
+
+  function comparisonNode(c: ComparisonSummary): ReactNode {
+    const showing = resultsOpen.has(c.id);
+    const reference = runs.find((x) => x.run_id === c.reference_run_id);
+    return (
+      <div className="node node-run" key={c.id}>
+        <div className="node-row">
+          <Toggle open={showing} onClick={() => toggleResults(c.id)} />
+          <div className="node-main">
+            <div className="node-title">
+              <span className="node-name">Comparison</span>
+              <span className="node-count">vs {reference ? runLabel(reference) : `run ${c.reference_run_id.slice(0, 8)}`}</span>
+              <span className="node-count">{formatDate(c.created_at)}</span>
+            </div>
+            <div className="node-meta">
+              {statsLine(c.summary)} · {alignmentText(c)}
+              <span className="mono"> · {c.id.slice(0, 8)}</span>
+            </div>
+          </div>
+          <div className="node-actions">
+            <button onClick={() => toggleResults(c.id)}>{showing ? "Hide" : "Results"}</button>
+            <button
+              onClick={() =>
+                void deleteComparison(c.id)
+                  .then(refreshFast)
+                  .catch((err: unknown) => notify("error", errorText(err)))
+              }
+            >
+              Delete
+            </button>
+          </div>
+        </div>
+        {showing && (
+          <div className="node-children">
+            <ComparisonResults comparisonId={c.id} />
+          </div>
+        )}
+      </div>
+    );
+  }
+
   function runNode(run: LocalizationSummary): ReactNode {
     const done = run.status === "done";
     const showing = resultsOpen.has(run.run_id);
+    const runComparisons = comparisons.filter((c) => c.run_id === run.run_id);
     return (
       <div className={"node node-run" + hiddenClass(`run:${run.run_id}`)} key={run.run_id}>
         <div className="node-row">
@@ -995,6 +1130,7 @@ export function CapturesPage() {
             <RunResults runId={run.run_id} />
           </div>
         )}
+        {runComparisons.length > 0 && <div className="node-children">{runComparisons.map(comparisonNode)}</div>}
       </div>
     );
   }
@@ -1032,6 +1168,17 @@ export function CapturesPage() {
                 onClick={() => openAligner(plan.mergeableIds)}
               >
                 Align{plan.mergeableIds.length >= 2 ? ` ${plan.mergeableIds.length}…` : ""}
+              </button>
+              <button
+                disabled={selectedRuns.length !== 2}
+                title={
+                  selectedRuns.length !== 2
+                    ? "Select exactly two finished localization runs of the same images"
+                    : "Measure one run's poses against the other's, image by image"
+                }
+                onClick={() => selectedRuns.length === 2 && setDialog({ kind: "compare", runs: [selectedRuns[0], selectedRuns[1]] })}
+              >
+                Compare…
               </button>
               <button
                 disabled={selected.size === 0}
@@ -1136,6 +1283,37 @@ export function CapturesPage() {
           }}
         />
       )}
+      {dialog?.kind === "blkReconstruct" && (
+        <ConfirmDialog
+          title="Build a BLK360 reference map?"
+          label="Reconstruct"
+          busyLabel="Starting…"
+          onClose={() => setDialog(null)}
+          onConfirm={async () => {
+            const { job_id } = await startReconstruct(dialog.capture.id, null);
+            setOpen(dialog.capture.id, true);
+            void followJob(job_id);
+          }}
+        >
+          {dialog.capture.name}: colour each setup's scan from its photos, level it, register the setups to each other
+          (top-down occupancy search, then ICP), merge them, and render the crops images are localized against. Runs on
+          this machine, about 15–30 minutes for three setups.
+        </ConfirmDialog>
+      )}
+      {dialog?.kind === "compare" && (
+        <CompareDialog
+          runs={dialog.runs}
+          labelOf={runLabel}
+          onClose={() => setDialog(null)}
+          onDone={(c) => {
+            setDialog(null);
+            endSelecting();
+            setResultsOpen((open) => new Set(open).add(c.id));
+            notify("success", `Compared: ${statsLine(c.summary)}.`);
+            void refreshFast().catch((err: unknown) => notify("error", errorText(err)));
+          }}
+        />
+      )}
       {dialog?.kind === "poseless" && (
         <PoselessReconstructDialog
           set={dialog.set}
@@ -1187,7 +1365,10 @@ export function CapturesPage() {
           onImported={(result, path) => {
             setDialog(null);
             const name = path.split("/").pop();
-            if (result.kind === "image_folder") {
+            if (result.kind === "blk_job" && result.capture) {
+              setOpen(result.capture.id, true);
+              notify("success", `Added BLK360 scan ${result.capture.name}. Build its map with Reconstruct… on its row.`);
+            } else if (result.kind === "image_folder") {
               notify("success", `Added image folder ${name}. Reconstruct it from its row.`);
             } else if (result.kind === "capture_tar" && result.capture) {
               setOpen(result.capture.id, true);

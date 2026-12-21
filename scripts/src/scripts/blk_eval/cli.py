@@ -287,3 +287,37 @@ def demo(
         f"scale {fitted[0]:.4f} (true {truth[0]:.4f}), rotation off by {rotation_angle_deg(fitted[1].T @ truth[1]):.3f} deg, "
         f"translation by {np.linalg.norm(fitted[2] - truth[2]) * 1000:.1f} mm"
     )
+
+
+@app.command(name="build-map")
+def build_map_command(
+    job: Annotated[Path, typer.Argument(help="A Cyclone FIELD 360 job folder copied off the phone (BLK360 G1)")],
+    out: Annotated[Path, typer.Option("--out", help="Directory for the map")],
+) -> None:
+    """Colour, level, register and merge a G1 job's setups; write stations, crops and a viewer cloud."""
+    from . import blk_map
+
+    manifest = blk_map.build(job, out)
+    typer.echo(json.dumps({k: v for k, v in manifest.items() if k not in ("setups", "registration")}))
+
+
+@app.command(name="localize-images")
+def localize_images_command(
+    map_dir: Annotated[Path, typer.Argument(help="build-map's output")],
+    image_dir: Annotated[
+        Path, typer.Argument(help="Images to localize; a queries.json there groups 360 views into rigs")
+    ],
+    run_dir: Annotated[Path, typer.Option("--run-dir", help="Where results.json and progress.json go")],
+    run_id: Annotated[str, typer.Option("--run-id")],
+    reconstruction_id: Annotated[str, typer.Option("--reconstruction-id", help="Recorded in results.json")],
+    fov_deg: Annotated[
+        float | None, typer.Option(help="Horizontal field of view, if no queries.json gives the focal length")
+    ] = None,
+    focal_px: Annotated[float | None, typer.Option(help="Focal length in pixels, overriding the rest")] = None,
+) -> None:
+    """Localize a folder of images against a BLK map, writing a dashboard localization run."""
+    from . import rig_localize
+
+    result = rig_localize.localize_dir(map_dir, image_dir, run_dir, run_id, reconstruction_id, fov_deg, focal_px)
+    ok = sum(1 for e in result["images"] if e["status"] == "ok")
+    typer.echo(json.dumps({"run_id": run_id, "image_count": len(result["images"]), "valid_count": ok}))

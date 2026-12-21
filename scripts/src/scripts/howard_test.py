@@ -4560,5 +4560,64 @@ def _fail(exception: ApiException) -> NoReturn:
     raise typer.Exit(1)
 
 
+COMPARISONS_DIR = DATA_DIR / "comparisons"
+ALIGNMENTS_DIR = DATA_DIR / "alignments"
+
+
+@app.command(name="compare-localizations")
+def compare_localizations(
+    reference_run_id: Annotated[str, typer.Argument(help="The run taken as truth")],
+    run_id: Annotated[str, typer.Argument(help="The run being measured; same images, possibly another map")],
+    fit: Annotated[
+        bool, typer.Option("--fit", help="Fit a Sim(3) to the paired camera centres even when the maps are linked")
+    ] = False,
+    json_output: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Per-image position and rotation errors of one localization run against another.
+
+    The run's poses are carried into the reference map's frame by the same reconstruction
+    (identity), a stored alignment between the two maps, or failing those a Sim(3) fitted to the
+    paired camera centres. Written to data/comparisons/<id>.json.
+    """
+    from scripts import localization_compare
+
+    def load(identifier: str) -> dict[str, Any]:
+        path = LOCALIZATIONS_DIR / identifier / "results.json"
+        if not path.is_file():
+            raise typer.BadParameter(f"No finished localization run {identifier}")
+        return loads(path.read_text())
+
+    reference, run = load(reference_run_id), load(run_id)
+    try:
+        result = localization_compare.compare(
+            reference, run, localization_compare.read_alignments(ALIGNMENTS_DIR), force_fit=fit
+        )
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from error
+    comparison_id = str(uuid4())
+    record = {
+        "id": comparison_id,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "reference_run_id": reference_run_id,
+        "run_id": run_id,
+        "reference_reconstruction_id": reference.get("reconstruction_id"),
+        "reconstruction_id": run.get("reconstruction_id"),
+        "reference_image_dir": reference.get("image_dir"),
+        "image_dir": run.get("image_dir"),
+        **result,
+    }
+    COMPARISONS_DIR.mkdir(parents=True, exist_ok=True)
+    (COMPARISONS_DIR / f"{comparison_id}.json").write_text(dumps(record))
+    if json_output:
+        typer.echo(dumps({k: v for k, v in record.items() if k != "rows"}))
+        return
+    summary = result["summary"]
+    typer.echo(
+        f"{summary.get('count', 0)} images posed by both ({result['alignment']['kind']} alignment): position median "
+        f"{summary.get('t_median_m', float('nan')):.3f} m, rotation median {summary.get('r_median_deg', float('nan')):.2f} deg"
+    )
+
+
 if __name__ == "__main__":
     app()

@@ -33,6 +33,8 @@ from litestar.config.cors import CORSConfig
 from litestar.exceptions import NotFoundException, ValidationException
 from litestar.response import File, Response
 
+from blk_store import BlkStore
+
 PLACEFRAME_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PLACEFRAME_ROOT / "data"
 RECONSTRUCTIONS_DIR = DATA_DIR / "reconstructions"
@@ -53,6 +55,10 @@ CAPTURE_SOURCES = DATA_DIR / "capture_sources.json"
 POSELESS_SETS_INDEX = POSELESS_SETS_DIR / "index.json"
 POSELESS_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".insv"}
+# Localization runs compared against each other (howard-test compare-localizations writes these).
+COMPARISONS_DIR = DATA_DIR / "comparisons"
+# BLK360 scans: local captures and maps, built and localized against on this machine (see blk_store.py).
+BLK = BlkStore(DATA_DIR)
 
 # This backend runs from its own `uv`-managed venv (dashboard/backend/.venv); without stripping
 # VIRTUAL_ENV, the `uv run howard-test` subprocess below inherits it and prints a spurious "doesn't
@@ -65,7 +71,7 @@ _HOWARD_TEST_ENV = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
 RECONSTRUCT_POLL_TIMEOUT_S = 1800.0
 RECONSTRUCT_POLL_INTERVAL_S = 3.0
 
-JobKind = Literal["reconstruct", "visualize", "localize", "import", "icp", "merge", "imu_scale", "fusion"]
+JobKind = Literal["reconstruct", "visualize", "localize", "import", "icp", "merge", "imu_scale", "fusion", "blk_build"]
 # Jobs that make a reconstruction from other reconstructions: the captures page lists these and shows
 # each as a row until the reconstruction it makes is in the tree. The align page's (ICP matches and
 # merges) start in a tab the operator may close at once, so nothing else would show them.
@@ -138,8 +144,13 @@ def _run_howard_test_json_streaming(*args: str, on_progress: Callable[[dict[str,
     Extraction and upload take minutes with nothing to report at the end of them,
     so the caller is told where they have got to rather than left to guess.
     """
+    return _run_json_streaming(["uv", "run", "howard-test", *args, "--json"], on_progress=on_progress)
+
+
+def _run_json_streaming(command: list[str], on_progress: Callable[[dict[str, Any]], None]) -> Any:
+    """Run a command that reports @progress lines on stderr and ends with a JSON line on stdout."""
     process = subprocess.Popen(  # noqa: S603
-        ["uv", "run", "howard-test", *args, "--json"],
+        command,
         cwd=PLACEFRAME_ROOT,
         env=_HOWARD_TEST_ENV,
         stdout=subprocess.PIPE,
@@ -167,13 +178,16 @@ def _run_howard_test_json_streaming(*args: str, on_progress: Callable[[dict[str,
     returncode = process.wait()
     reader.join(timeout=5)
 
-    # Same contract as _run_howard_test_json: a parseable payload wins over the return code.
-    if stdout.strip():
+    # Same contract as _run_howard_test_json: a parseable payload wins over the return code. The
+    # payload is the last line; libraries the command uses (Open3D) may have printed before it.
+    lines = [line for line in stdout.splitlines() if line.strip()]
+    if lines:
         try:
-            return json.loads(stdout)
+            return json.loads(lines[-1])
         except json.JSONDecodeError:
             pass
-    raise RuntimeError("".join(messages).strip() or f"howard-test {' '.join(args)} exited {returncode}")
+    tail = "".join(messages[-20:]).strip()
+    raise RuntimeError(tail or f"{' '.join(command[:6])} exited {returncode}")
 
 
 def _run_howard_test_bytes(*args: str) -> bytes:
@@ -244,7 +258,8 @@ async def browse_directories(path: str | None = None, files: str | None = None) 
 async def list_captures() -> list[dict[str, Any]]:
     captures: list[dict[str, Any]] = await _run_howard_test_json_async("captures")
     sources = await asyncio.to_thread(_read_capture_sources)
-    return [{**c, "source_video": sources.get(c["id"])} for c in captures]
+    blk = await asyncio.to_thread(BLK.list_captures)
+    return [{**c, "source_video": sources.get(c["id"])} for c in captures] + blk
 
 
 def _read_capture_sources() -> dict[str, str]:
@@ -274,7 +289,16 @@ async def list_reconstructions(stats: bool = True) -> list[dict[str, Any]]:
     for row in rows:
         if row["id"] in names:
             row["label"] = names[row["id"]]
-    return rows
+    return rows + await asyncio.to_thread(BLK.list_maps, _blk_builds())
+
+
+def _blk_builds() -> dict[str, dict[str, Any]]:
+    """Each running BLK map build's latest progress, by map id."""
+    return {
+        job.reconstruction_id: job.progress or {}
+        for job in JOBS.values()
+        if job.kind == "blk_build" and job.status == "running" and job.reconstruction_id
+    }
 
 
 # Names given to reconstructions in the dashboard, by reconstruction id. The API has no way to
@@ -307,6 +331,9 @@ async def rename_reconstruction(reconstruction_id: str, data: RenameReconstructi
     name = data.name.strip()
     if not name:
         raise ValueError("A reconstruction's name can't be empty")
+    if BLK.is_map(reconstruction_id):
+        await asyncio.to_thread(BLK.rename_map, reconstruction_id, name)
+        return {"id": reconstruction_id, "label": name}
     await asyncio.to_thread(_save_reconstruction_name, reconstruction_id, name)
     return {"id": reconstruction_id, "label": name}
 
@@ -315,6 +342,11 @@ async def rename_reconstruction(reconstruction_id: str, data: RenameReconstructi
 # map (the API refuses while one exists), the local cached tar/PNG, and the local localization runs.
 @delete("/api/reconstructions/{reconstruction_id:str}")
 async def delete_reconstruction(reconstruction_id: str, cascade: bool = False) -> None:
+    if BLK.is_map(reconstruction_id):
+        if reconstruction_id in _blk_builds():
+            raise ValueError("This BLK map is still being built")
+        await asyncio.to_thread(BLK.delete_map, reconstruction_id)
+        return
     # 204 No Content on success; a failure (including the API's "has an associated localization
     # map" refusal — see docker/api/src/routers/reconstructions.py) raises RuntimeError from
     # _run_howard_test_json, which the RuntimeError exception handler turns into a 500 with detail.
@@ -363,6 +395,8 @@ class RenameCaptureRequest:
 # name in step so the row doesn't show two different names for the same thing.
 @patch("/api/captures/{capture_id:str}")
 async def rename_capture(capture_id: str, data: RenameCaptureRequest) -> dict[str, Any]:
+    if BLK.capture(capture_id) is not None:
+        return await asyncio.to_thread(BLK.rename_capture, capture_id, data.name)
     session = await _run_howard_test_json_async("rename-capture", capture_id, data.name)
     await asyncio.to_thread(_rename_linked_poseless_set, capture_id, data.name)
     return session
@@ -384,6 +418,9 @@ def _rename_linked_poseless_set(capture_id: str, name: str) -> None:
 # so the folder reappears as unlinked rather than pointing at a deleted capture.
 @delete("/api/captures/{capture_id:str}")
 async def delete_capture(capture_id: str, cascade: bool = False) -> None:
+    if BLK.capture(capture_id) is not None:
+        await asyncio.to_thread(BLK.delete_capture, capture_id, cascade)
+        return
     await _run_howard_test_json_async("delete-capture", capture_id, *(["--cascade"] if cascade else []))
     await asyncio.to_thread(_unlink_poseless_capture, capture_id)
 
@@ -773,6 +810,8 @@ def _classify_import(path_str: str) -> tuple[str, Path]:
     reconstruction tar, or a spherical video. A video that declares no spherical
     projection is an ordinary video, which nothing here can reconstruct yet."""
     path = Path(path_str).expanduser()
+    if path.is_dir() and BLK.is_job(path):
+        return "blk_job", path.resolve()
     if path.is_dir():
         return "image_folder", path
     if not path.is_file():
@@ -803,6 +842,8 @@ async def import_path(data: ImportRequest) -> dict[str, Any]:
     kind, path = await asyncio.to_thread(_classify_import, data.path)
     if kind == "image_folder":
         return {"kind": kind, "image_set": await asyncio.to_thread(_register_poseless_set, str(path))}
+    if kind == "blk_job":
+        return {"kind": kind, "capture": await asyncio.to_thread(BLK.register, path)}
     if kind == "reconstruction_tar":
         arguments = ["import-reconstruction", str(path), *(["--new-id"] if data.new_id else [])]
         return {"kind": kind, "reconstruction": await _run_howard_test_json_async(*arguments)}
@@ -1145,6 +1186,8 @@ class ExportPosesRequest:
 
 @post("/api/reconstruct")
 async def start_reconstruct(data: ReconstructRequest) -> dict[str, str]:
+    if BLK.capture(data.capture_id) is not None:
+        return await _start_blk_build(data.capture_id)
     job = Job(id=str(uuid.uuid4()), kind="reconstruct")
     JOBS[job.id] = job
     _spawn(_run_reconstruct_job(job, data.capture_id, data.options_json))
@@ -1199,6 +1242,9 @@ async def start_localize(data: LocalizeRequest) -> dict[str, str]:
     # Recorded before the CLI starts so the run is listed under its reconstruction straight away,
     # with its progress, rather than appearing only once results.json lands.
     await asyncio.to_thread(_write_localize_request, run_id, data)
+    if BLK.is_map(data.reconstruction_id):
+        _spawn(_run_blk_localize_job(job, data, run_id))
+        return {"job_id": job.id, "run_id": run_id}
     _spawn(_run_localize_job(job, data, run_id))
     return {"job_id": job.id, "run_id": run_id}
 
@@ -1407,6 +1453,11 @@ async def get_png(reconstruction_id: str) -> File:
 
 @get("/api/reconstructions/{reconstruction_id:str}/points")
 async def get_points(reconstruction_id: str) -> Response[bytes]:
+    if BLK.is_map(reconstruction_id):
+        payload = BLK.map_dir(reconstruction_id) / "viewer.bin"
+        if not await asyncio.to_thread(payload.is_file):
+            raise NotFoundException(f"BLK map {reconstruction_id} has no point cloud yet")
+        return Response(content=await asyncio.to_thread(payload.read_bytes), media_type="application/octet-stream")
     # Raw passthrough of `howard-test points`'s binary stdout (count, then flat float32 xyz, then
     # flat uint8 rgb) — see that command's docstring in howard_test.py. The interactive viewer
     # parses this directly with DataView/typed-array views; no JSON round trip either side.
@@ -1682,6 +1733,130 @@ async def save_screenshot(data: ScreenshotRequest) -> dict[str, str]:
     return {"path": str(path)}
 
 
+# ── BLK360 maps ──────────────────────────────────────────────────────────
+# blk-eval runs in the placeframe workspace venv, which holds PyTorch for the ALIKED matcher. Open3D
+# (registration only) is not a workspace dependency, so the build layers it on for that one run.
+_BLK_EVAL = ["uv", "run", "--no-sync", "python", "-m", "scripts.blk_eval"]
+_BLK_EVAL_WITH_OPEN3D = ["uv", "run", "--no-sync", "--with", "open3d", "python", "-m", "scripts.blk_eval"]
+# One BLK localization at a time: each holds ~2.5 GB of GPU memory for its matcher, and beside the
+# localizer container two of them overflow an 8 GB card. A second run waits here (listed as running at 0).
+_BLK_GPU = asyncio.Semaphore(1)
+
+
+async def _start_blk_build(capture_id: str) -> dict[str, str]:
+    record = await asyncio.to_thread(BLK.create_map, capture_id)
+    job = Job(
+        id=str(uuid.uuid4()),
+        kind="blk_build",
+        reconstruction_id=record["id"],
+        capture_session_id=capture_id,
+        label="BLK360 map",
+    )
+    JOBS[job.id] = job
+    _spawn(_run_blk_build_job(job, record, capture_id))
+    return {"job_id": job.id, "reconstruction_id": record["id"]}
+
+
+async def _run_blk_build_job(job: Job, record: dict[str, Any], capture_id: str) -> None:
+    def on_progress(progress: dict[str, Any]) -> None:
+        job.progress = progress
+
+    capture = BLK.capture(capture_id) or {}
+    record["status"] = "running"
+    await asyncio.to_thread(BLK.write_record, record)
+    try:
+        job.result = await asyncio.to_thread(
+            partial(
+                _run_json_streaming,
+                [*_BLK_EVAL_WITH_OPEN3D, "build-map", capture["path"], "--out", str(BLK.map_dir(record["id"]))],
+                on_progress=on_progress,
+            )
+        )
+        record["status"], job.status = "succeeded", "succeeded"
+    except Exception as exc:
+        record["status"], record["error"] = "failed", str(exc)
+        job.status, job.error = "failed", str(exc)
+    finally:
+        job.progress = None
+        await asyncio.to_thread(BLK.write_record, record)
+
+
+async def _run_blk_localize_job(job: Job, data: LocalizeRequest, run_id: str) -> None:
+    args = [
+        *_BLK_EVAL,
+        "localize-images",
+        str(BLK.map_dir(data.reconstruction_id)),
+        data.image_dir,
+        "--run-dir",
+        str(LOCALIZATIONS_DIR / run_id),
+        "--run-id",
+        run_id,
+        "--reconstruction-id",
+        data.reconstruction_id,
+    ]
+    if data.fov_deg is not None:
+        args += ["--fov-deg", str(data.fov_deg)]
+    try:
+        async with _BLK_GPU:
+            job.result = await asyncio.to_thread(partial(_run_json_streaming, args, on_progress=lambda _p: None))
+        job.status = "succeeded"
+    except Exception as exc:
+        job.status = "failed"
+        job.error = str(exc)
+
+
+# ── Comparisons ──────────────────────────────────────────────────────────
+@dataclass
+class ComparisonRequest:
+    reference_run_id: str
+    run_id: str
+    # Fit a Sim(3) to the paired poses even when a stored alignment links the two maps.
+    fit: bool = False
+
+
+@post("/api/comparisons")
+async def create_comparison(data: ComparisonRequest) -> dict[str, Any]:
+    if data.reference_run_id == data.run_id:
+        raise ValidationException("Pick two different runs")
+    args = ["compare-localizations", data.reference_run_id, data.run_id, *(["--fit"] if data.fit else [])]
+    return await _run_howard_test_json_async(*args)
+
+
+def _list_comparisons() -> list[dict[str, Any]]:
+    if not COMPARISONS_DIR.is_dir():
+        return []
+    rows = []
+    for path in COMPARISONS_DIR.glob("*.json"):
+        record = _read_json(path)
+        if record:
+            rows.append({k: v for k, v in record.items() if k != "rows"})
+    return sorted(rows, key=lambda r: r.get("created_at") or "", reverse=True)
+
+
+@get("/api/comparisons")
+async def list_comparisons() -> list[dict[str, Any]]:
+    return await asyncio.to_thread(_list_comparisons)
+
+
+def _comparison_path(comparison_id: str) -> Path:
+    path = (COMPARISONS_DIR / f"{comparison_id}.json").resolve()
+    if path.parent != COMPARISONS_DIR.resolve() or not path.is_file():
+        raise NotFoundException(f"No comparison {comparison_id}")
+    return path
+
+
+@get("/api/comparisons/{comparison_id:str}")
+async def get_comparison(comparison_id: str) -> dict[str, Any]:
+    path = await asyncio.to_thread(_comparison_path, comparison_id)
+    return json.loads(await asyncio.to_thread(path.read_text))
+
+
+@delete("/api/comparisons/{comparison_id:str}")
+async def delete_comparison(comparison_id: str) -> None:
+    path = await asyncio.to_thread(_comparison_path, comparison_id)
+    await asyncio.to_thread(path.unlink)
+
+
 def _exception_handler(_: Request[Any, Any, Any], exc: Exception) -> Response[dict[str, str]]:
     return Response({"detail": str(exc)}, status_code=500)
 
@@ -1743,6 +1918,10 @@ app = Litestar(
         export_capture_views,
         get_capture_info,
         save_screenshot,
+        create_comparison,
+        list_comparisons,
+        get_comparison,
+        delete_comparison,
     ],
     cors_config=cors_config,
     exception_handlers={RuntimeError: _exception_handler, ValueError: _exception_handler},

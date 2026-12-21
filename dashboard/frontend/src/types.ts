@@ -9,6 +9,10 @@ export interface CaptureSession {
   recorded_at: string;
   // The video a spherical capture was imported from on this machine, when the importer recorded it.
   source_video?: string | null;
+  // "blk": a BLK360 job folder registered on this machine (not an API capture); path and setup_count come with it.
+  kind?: "blk";
+  path?: string;
+  setup_count?: number;
 }
 
 export interface Reconstruction {
@@ -41,6 +45,75 @@ export interface Reconstruction {
     m_per_unit: number | null;
     sigma_m_per_unit: number | null;
   } | null;
+  // "blk": a BLK360 reference map built on this machine from a BLK capture (stations + crops, no API map).
+  kind?: "blk";
+  blk?: {
+    loops: { setups: string[]; rotation_deg: number; translation_mm: number }[];
+    setups: { name: string; fitness_5cm: number; levelling_deg: number; coloured_fraction: number }[];
+  } | null;
+}
+
+/** A BLK360 reference map, built and localized against on this machine. */
+export function isBlk(r: Reconstruction): boolean {
+  return r.kind === "blk";
+}
+
+// Two localization runs of the same images compared, one taken as the reference
+// (POST /api/comparisons; howard-test compare-localizations).
+export interface ComparisonStats {
+  count: number;
+  t_median_m?: number;
+  t_p90_m?: number;
+  t_max_m?: number;
+  r_median_deg?: number;
+  r_p90_deg?: number;
+  r_max_deg?: number;
+  within_5cm_1deg?: number;
+  within_30cm_5deg?: number;
+}
+
+export interface ComparisonSummary {
+  id: string;
+  created_at: string;
+  reference_run_id: string;
+  run_id: string;
+  reference_reconstruction_id: string | null;
+  reconstruction_id: string | null;
+  reference_image_dir: string | null;
+  image_dir: string | null;
+  alignment: {
+    kind: "same map" | "stored" | "fitted";
+    alignment_id?: string | null;
+    name?: string | null;
+    scale: number;
+    fit_inliers?: number;
+    fit_pairs?: number;
+    fit_rms_m?: number;
+  };
+  summary: ComparisonStats & {
+    shared_images: number;
+    reference_only_images: number;
+    run_only_images: number;
+    reference_posed: number;
+    run_posed: number;
+    run_posed_where_reference_posed: number;
+    mean_offset_m: [number, number, number] | null;
+  };
+}
+
+export interface ComparisonRow {
+  filename: string;
+  reference_index: number | null;
+  run_index: number | null;
+  reference_ok: boolean;
+  run_ok: boolean;
+  err_t_m?: number;
+  err_xyz_m?: [number, number, number];
+  err_r_deg?: number;
+}
+
+export interface Comparison extends ComparisonSummary {
+  rows: ComparisonRow[];
 }
 
 /** Imported from a native .insv, so its maps follow the camera body and the IMU can scale them. An

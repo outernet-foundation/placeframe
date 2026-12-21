@@ -20,7 +20,7 @@ import { DirectoryBrowserDialog } from "./DirectoryBrowserDialog";
 
 // ── Shared pieces ───────────────────────────────────────────────────────────
 
-function Modal({ title, busy, onClose, children, width }: {
+export function Modal({ title, busy, onClose, children, width }: {
   title: string;
   busy?: boolean;
   onClose: () => void;
@@ -37,7 +37,7 @@ function Modal({ title, busy, onClose, children, width }: {
   );
 }
 
-function Actions({ busy, disabled, label, busyLabel, onCancel, onSubmit }: {
+export function Actions({ busy, disabled, label, busyLabel, onCancel, onSubmit }: {
   busy: boolean;
   disabled?: boolean;
   label: string;
@@ -109,7 +109,7 @@ function useRemembered(key: string, fallback = ""): [string, (value: string) => 
 }
 
 // Submits `action`; on success calls `onDone` with its result, on failure shows the error in place.
-function useSubmit<T>(action: () => Promise<T>, onDone: (result: T) => void) {
+export function useSubmit<T>(action: () => Promise<T>, onDone: (result: T) => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function submit(): Promise<void> {
