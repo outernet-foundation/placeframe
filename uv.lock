@@ -2010,6 +2010,7 @@ dependencies = [
     { name = "grpcio" },
     { name = "kubernetes" },
     { name = "nebius" },
+    { name = "pydantic" },
     { name = "pydantic-settings" },
 ]
 
@@ -2019,6 +2020,7 @@ requires-dist = [
     { name = "grpcio", specifier = ">=1.81.0" },
     { name = "kubernetes", specifier = ">=34.1.0" },
     { name = "nebius", specifier = ">=0.6.35" },
+    { name = "pydantic", specifier = ">=2.12.5" },
     { name = "pydantic-settings", specifier = ">=2.10.1" },
 ]
 
