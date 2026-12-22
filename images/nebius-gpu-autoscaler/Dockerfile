@@ -2,7 +2,7 @@ ARG UV_BASE_IMAGE
 
 FROM ${UV_BASE_IMAGE} AS dev
 
-WORKDIR /app/workloads/nebius-gpu-autoscaler
+WORKDIR /app/images/nebius-gpu-autoscaler
 
 ENV \
     # Don't buffer stdout/stderr (so logs appear immediately)
@@ -23,19 +23,19 @@ ENV \
 RUN uv venv $UV_PROJECT_ENVIRONMENT
 
 # Install dependencies
-COPY workloads/nebius-gpu-autoscaler/pylock.toml ./pylock.toml
+COPY images/nebius-gpu-autoscaler/pylock.toml ./pylock.toml
 RUN --mount=type=cache,id=uvcache,sharing=locked,target=/root/.cache/uv \
     uv pip install -r pylock.toml
 
 # Install project
-COPY workloads/nebius-gpu-autoscaler /app/workloads/nebius-gpu-autoscaler
+COPY images/nebius-gpu-autoscaler /app/images/nebius-gpu-autoscaler
 RUN uv pip install --no-deps --no-sources \
-    /app/workloads/nebius-gpu-autoscaler
+    /app/images/nebius-gpu-autoscaler
 
 # Verify that all declared dependencies were installed
 RUN uv pip check
 
 # Copy the entrypoint and make it executable
-COPY --chmod=0755 workloads/nebius-gpu-autoscaler/entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY --chmod=0755 images/nebius-gpu-autoscaler/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
