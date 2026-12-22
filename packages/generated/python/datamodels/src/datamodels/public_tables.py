@@ -37,31 +37,23 @@ class DeviceType(enum.Enum):
     ZED = "Zed"
 
 
-class LinkType(enum.Enum):
-    NONE = "none"
-    ADDRESS = "address"
-    ANNOTATION = "annotation"
-    IMAGE_LIST = "image_list"
-
-
-class LabelType(enum.Enum):
-    AUTOMATIC = "automatic"
-    TEXT = "text"
-    IMAGE = "image"
-
-
 class ReconstructionStatus(enum.Enum):
     QUEUED = "queued"
-    EXTRACTING_FEATURES = "extracting_features"
-    MATCHING_FEATURES = "matching_features"
-    TRAINING_OPQ_MATRIX = "training_opq_matrix"
-    TRAINING_PRODUCT_QUANTIZER = "training_product_quantizer"
-    VERIFYING_GEOMETRY = "verifying_geometry"
-    VERIFYING_RIG_GEOMETRY = "verifying_rig_geometry"
-    RECONSTRUCTING = "reconstructing"
+    WORKING = "working"
     SUCCEEDED = "succeeded"
     FAILED = "failed"
-    CANCELLED = "cancelled"
+    PAUSED = "paused"
+
+
+class ReconstructionPhase(enum.Enum):
+    CANONICALIZING_IMAGES = "canonicalizing_images"
+    EXTRACTING_FEATURES = "extracting_features"
+    TRAINING_OPQ_MATRIX = "training_opq_matrix"
+    TRAINING_PRODUCT_QUANTIZER = "training_product_quantizer"
+    MATCHING_FEATURES = "matching_features"
+    VERIFYING_GEOMETRY = "verifying_geometry"
+    RECONSTRUCTING = "reconstructing"
+    RESUMING = "resuming"
 
 
 class Base(DeclarativeBase):
@@ -72,16 +64,13 @@ class Tenant(Base):
     __tablename__ = "tenants"
     __table_args__ = (PrimaryKeyConstraint("id", name="tenants_pkey"), {"schema": "auth"})
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
 
     capture_sessions: Mapped[list["CaptureSession"]] = relationship("CaptureSession", back_populates="tenant")
-    groups: Mapped[list["Group"]] = relationship("Group", back_populates="tenant")
-    layers: Mapped[list["Layer"]] = relationship("Layer", back_populates="tenant")
     localization_sessions: Mapped[list["LocalizationSession"]] = relationship(
         "LocalizationSession", back_populates="tenant"
     )
-    nodes: Mapped[list["Node"]] = relationship("Node", back_populates="tenant")
     reconstructions: Mapped[list["Reconstruction"]] = relationship("Reconstruction", back_populates="tenant")
     localization_evaluations: Mapped[list["LocalizationEvaluation"]] = relationship(
         "LocalizationEvaluation", back_populates="tenant"
@@ -146,58 +135,18 @@ class CaptureSession(Base):
     )
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, server_default=text("current_tenant()"))
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("uuid_generate_v4()"))
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
     updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
     recorded_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
-    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
+    name: Mapped[str] = mapped_column(Text, nullable=False)
     device_type: Mapped[DeviceType] = mapped_column(
         Enum(DeviceType, name="device_type", values_callable=enum_values), nullable=False
     )
-    name: Mapped[str] = mapped_column(Text, nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("uuid_generate_v4()"))
 
     tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="capture_sessions")
     reconstructions: Mapped[list["Reconstruction"]] = relationship("Reconstruction", back_populates="capture_session")
-
-
-class Group(Base):
-    __tablename__ = "groups"
-    __table_args__ = (
-        ForeignKeyConstraint(["parent_id"], ["public.groups.id"], ondelete="RESTRICT", name="groups_parent_id_fkey"),
-        ForeignKeyConstraint(["tenant_id"], ["auth.tenants.id"], ondelete="RESTRICT", name="groups_tenant_id_fkey"),
-        PrimaryKeyConstraint("id", name="groups_pkey"),
-        {"schema": "public"},
-    )
-
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, server_default=text("current_tenant()"))
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
-    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
-    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
-    name: Mapped[str] = mapped_column(Text, nullable=False)
-    parent_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid)
-
-    parent: Mapped[Optional["Group"]] = relationship("Group", remote_side=[id], back_populates="parent_reverse")
-    parent_reverse: Mapped[list["Group"]] = relationship("Group", remote_side=[parent_id], back_populates="parent")
-    tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="groups")
-    nodes: Mapped[list["Node"]] = relationship("Node", back_populates="parent")
-
-
-class Layer(Base):
-    __tablename__ = "layers"
-    __table_args__ = (
-        ForeignKeyConstraint(["tenant_id"], ["auth.tenants.id"], ondelete="RESTRICT", name="layers_tenant_id_fkey"),
-        PrimaryKeyConstraint("id", name="layers_pkey"),
-        {"schema": "public"},
-    )
-
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, server_default=text("current_tenant()"))
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
-    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
-    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
-    name: Mapped[str] = mapped_column(Text, nullable=False)
-
-    tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="layers")
-    nodes: Mapped[list["Node"]] = relationship("Node", back_populates="layer")
 
 
 class LocalizationSession(Base):
@@ -211,55 +160,12 @@ class LocalizationSession(Base):
     )
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, server_default=text("current_tenant()"))
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
     container_id: Mapped[str] = mapped_column(Text, nullable=False)
     container_url: Mapped[str] = mapped_column(Text, nullable=False)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
 
     tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="localization_sessions")
-
-
-class Node(Base):
-    __tablename__ = "nodes"
-    __table_args__ = (
-        ForeignKeyConstraint(["layer_id"], ["public.layers.id"], ondelete="RESTRICT", name="nodes_layer_id_fkey"),
-        ForeignKeyConstraint(["parent_id"], ["public.groups.id"], ondelete="RESTRICT", name="nodes_parent_id_fkey"),
-        ForeignKeyConstraint(["tenant_id"], ["auth.tenants.id"], ondelete="RESTRICT", name="nodes_tenant_id_fkey"),
-        PrimaryKeyConstraint("id", name="nodes_pkey"),
-        Index("idx_nodes_position_gist"),
-        {"schema": "public"},
-    )
-
-    tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, server_default=text("current_tenant()"))
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
-    rotation_z: Mapped[float] = mapped_column(Double(53), nullable=False)
-    position_y: Mapped[float] = mapped_column(Double(53), nullable=False)
-    position_z: Mapped[float] = mapped_column(Double(53), nullable=False)
-    rotation_x: Mapped[float] = mapped_column(Double(53), nullable=False)
-    rotation_y: Mapped[float] = mapped_column(Double(53), nullable=False)
-    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
-    rotation_w: Mapped[float] = mapped_column(Double(53), nullable=False)
-    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
-    position_x: Mapped[float] = mapped_column(Double(53), nullable=False)
-    link_type: Mapped[LinkType] = mapped_column(
-        Enum(LinkType, name="link_type", values_callable=enum_values), nullable=False
-    )
-    label_type: Mapped[LabelType] = mapped_column(
-        Enum(LabelType, name="label_type", values_callable=enum_values), nullable=False
-    )
-    active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
-    layer_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid)
-    parent_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid)
-    label_width: Mapped[Optional[float]] = mapped_column(Double(53))
-    label_height: Mapped[Optional[float]] = mapped_column(Double(53))
-    label_scale: Mapped[Optional[float]] = mapped_column(Double(53))
-    link: Mapped[Optional[str]] = mapped_column(Text)
-    label: Mapped[Optional[str]] = mapped_column(Text)
-    name: Mapped[Optional[str]] = mapped_column(Text)
-
-    layer: Mapped[Optional["Layer"]] = relationship("Layer", back_populates="nodes")
-    parent: Mapped[Optional["Group"]] = relationship("Group", back_populates="nodes")
-    tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="nodes")
 
 
 class Reconstruction(Base):
@@ -279,26 +185,29 @@ class Reconstruction(Base):
     )
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, server_default=text("current_tenant()"))
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("uuid_generate_v4()"))
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
     updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
-    requeue_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    capture_session_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
     status: Mapped[ReconstructionStatus] = mapped_column(
         Enum(ReconstructionStatus, name="reconstruction_status", values_callable=enum_values),
         nullable=False,
         server_default=text("'queued'::reconstruction_status"),
     )
-    manifest_version: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    error_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    lease_attempt: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     manifest: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
-    capture_session_id: Mapped[Optional[uuid.UUID]] = mapped_column(Uuid)
+    manifest_version: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("uuid_generate_v4()"))
+    phase: Mapped[Optional[ReconstructionPhase]] = mapped_column(
+        Enum(ReconstructionPhase, name="reconstruction_phase", values_callable=enum_values)
+    )
+    error: Mapped[Optional[str]] = mapped_column(Text)
     progress_current: Mapped[Optional[int]] = mapped_column(Integer)
     progress_total: Mapped[Optional[int]] = mapped_column(Integer)
     progress_attempt: Mapped[Optional[int]] = mapped_column(Integer)
-    error: Mapped[Optional[str]] = mapped_column(Text)
+    lease_heartbeat_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
 
-    capture_session: Mapped[Optional["CaptureSession"]] = relationship(
-        "CaptureSession", back_populates="reconstructions"
-    )
+    capture_session: Mapped["CaptureSession"] = relationship("CaptureSession", back_populates="reconstructions")
     tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="reconstructions")
     localization_evaluations: Mapped[list["LocalizationEvaluation"]] = relationship(
         "LocalizationEvaluation", back_populates="reconstruction"
@@ -341,27 +250,27 @@ class LocalizationEvaluation(Base):
         {"schema": "public"},
     )
 
-    reconstruction_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("uuid_generate_v4()"))
     tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, server_default=text("current_tenant()"))
-    ransac_threshold: Mapped[float] = mapped_column(Double(53), nullable=False)
-    frame_timestamp: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
-    inlier_coverage: Mapped[float] = mapped_column(Double(53), nullable=False)
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
-    query_image_diagonal_px: Mapped[float] = mapped_column(Double(53), nullable=False)
-    reproj_error_median: Mapped[float] = mapped_column(Double(53), nullable=False)
-    inlier_ratio: Mapped[float] = mapped_column(Double(53), nullable=False)
+    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
+    reconstruction_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    frame_timestamp: Mapped[int] = mapped_column(BigInteger, nullable=False)
     retrieval_top_k: Mapped[int] = mapped_column(Integer, nullable=False)
-    num_inliers: Mapped[int] = mapped_column(Integer, nullable=False)
-    num_matches: Mapped[int] = mapped_column(Integer, nullable=False)
-    num_correspondences: Mapped[int] = mapped_column(Integer, nullable=False)
-    succeeded: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    ransac_threshold: Mapped[float] = mapped_column(Double(53), nullable=False)
     pipeline_version: Mapped[str] = mapped_column(Text, nullable=False)
-    err_r_deg: Mapped[Optional[float]] = mapped_column(Double(53))
-    err_t_m: Mapped[Optional[float]] = mapped_column(Double(53))
+    succeeded: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    num_correspondences: Mapped[int] = mapped_column(Integer, nullable=False)
+    num_matches: Mapped[int] = mapped_column(Integer, nullable=False)
+    num_inliers: Mapped[int] = mapped_column(Integer, nullable=False)
+    inlier_ratio: Mapped[float] = mapped_column(Double(53), nullable=False)
+    inlier_coverage: Mapped[float] = mapped_column(Double(53), nullable=False)
+    reproj_error_median: Mapped[float] = mapped_column(Double(53), nullable=False)
+    query_image_diagonal_px: Mapped[float] = mapped_column(Double(53), nullable=False)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("uuid_generate_v4()"))
     pnp_covariance: Mapped[Optional[list[float]]] = mapped_column(ARRAY[float](Double(53)))
     se3_residual: Mapped[Optional[list[float]]] = mapped_column(ARRAY[float](Double(53)))
+    err_t_m: Mapped[Optional[float]] = mapped_column(Double(53))
+    err_r_deg: Mapped[Optional[float]] = mapped_column(Double(53))
 
     reconstruction: Mapped["Reconstruction"] = relationship("Reconstruction", back_populates="localization_evaluations")
     tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="localization_evaluations")
@@ -385,22 +294,22 @@ class LocalizationMap(Base):
         {"schema": "public"},
     )
 
-    reconstruction_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
     tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, server_default=text("current_tenant()"))
-    rotation_y: Mapped[float] = mapped_column(Double(53), nullable=False)
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
+    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
+    reconstruction_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
     position_x: Mapped[float] = mapped_column(Double(53), nullable=False)
     position_y: Mapped[float] = mapped_column(Double(53), nullable=False)
     position_z: Mapped[float] = mapped_column(Double(53), nullable=False)
     rotation_x: Mapped[float] = mapped_column(Double(53), nullable=False)
-    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
+    rotation_y: Mapped[float] = mapped_column(Double(53), nullable=False)
     rotation_z: Mapped[float] = mapped_column(Double(53), nullable=False)
     rotation_w: Mapped[float] = mapped_column(Double(53), nullable=False)
-    color: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text("now()"))
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
-    lighting: Mapped[Optional[int]] = mapped_column(Integer)
+    color: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
     name: Mapped[Optional[str]] = mapped_column(Text)
+    lighting: Mapped[Optional[int]] = mapped_column(Integer)
 
     reconstruction: Mapped["Reconstruction"] = relationship("Reconstruction", back_populates="localization_map")
     tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="localization_maps")
@@ -432,10 +341,10 @@ class LocalizationMapCameraPosition(Base):
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False, server_default=text("current_tenant()"))
     localization_map_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
     position_x: Mapped[float] = mapped_column(Double(53), nullable=False)
     position_y: Mapped[float] = mapped_column(Double(53), nullable=False)
     position_z: Mapped[float] = mapped_column(Double(53), nullable=False)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
 
     localization_map: Mapped["LocalizationMap"] = relationship(
         "LocalizationMap", back_populates="localization_map_camera_positions"

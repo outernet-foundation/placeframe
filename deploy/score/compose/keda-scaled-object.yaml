@@ -1,0 +1,4 @@
+# Compose twin of k8s/keda-scaled-object.yaml, a deliberate no-op
+- uri: template://placeframe/keda-scaled-object
+  type: keda-scaled-object
+  description: Autoscaling marker only; the compose rendering runs its workloads always-on.

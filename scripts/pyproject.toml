@@ -3,18 +3,37 @@ name = "scripts"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
-    "bashrun>=0.1.0",
-    "docker-devkit>=0.1.19",
+    "bashrun>=0.8.2.dev91",
+    "boatyard>=0.10.0",
+    "openapi-client-codegen>=0.3.5",
+    "python-devkit>=0.3.2.dev73",
     "placeframe-core",
     "placeframe-api-client",
     "pydantic>=2",
+    "pyyaml>=6",
     "httpx>=0.28.1",
     "typer>=0.15",
     "numpy>=2.1",
     "scipy>=1.14",
     "scikit-learn>=1.5",
     "pytransform3d>=3.5",
+    "sqlacodegen==3.2.0",
+    "sqlalchemy>=2.0.45",
+    "datamodel-code-generator>=0.33.0",
+    "psycopg[binary]>=3.2.10",
+    "pyhumps>=3.8.0",
 ]
+
+[dependency-groups]
+dev = [
+    "mkdocs==1.6.1",
+    "mkdocs-material==9.8.2",
+    "markdown-callouts==0.4.0",
+]
+
+[tool.deptry.per_rule_ignores]
+# mkdocs, mkdocs-material, markdown-callouts: docs-site toolchain driven as the mkdocs CLI, never imported from src
+DEP002 = ["datamodel-code-generator", "psycopg", "openapi-client-codegen", "python-devkit", "boatyard", "mkdocs", "mkdocs-material", "markdown-callouts"]
 
 [build-system]
 requires = ["hatchling"]
@@ -33,5 +52,9 @@ displacement-check = "scripts.displacement_check:app"
 audit-capture-reconstruction = "scripts.audit_capture_reconstruction:app"
 sweep-postprocess = "scripts.sweep_postprocess:app"
 two-view-diagnostic = "scripts.two_view_diagnostic:app"
-reconstruction = "scripts.reconstruction:app"
 pf-secrets = "scripts.secrets_exec:app"
+migrate = "scripts.migrate:app"
+gpu-policy = "scripts.gpu_policy:app"
+generate-clients = "openapi_client_codegen.cli:app"
+generate-datamodels = "scripts.generate_datamodels:main"
+generate-docs = "scripts.generate_docs:app"

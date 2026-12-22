@@ -1,0 +1,8 @@
+# Outputs-only, no k8s twin because tunnels are compose-only
+- uri: template://placeframe/tunnel-config
+  type: tunnel-config
+  description: Runtime relay credentials resolved from .env at run time.
+  state: {}
+  outputs:
+    ngrok_authtoken: ${NGROK_AUTHTOKEN:-}
+    ngrok_domain: ${NGROK_DOMAIN:-}

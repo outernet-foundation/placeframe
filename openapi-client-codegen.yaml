@@ -1,17 +1,19 @@
-requires: ">=0.1"
+requires: ">=0.3.5"
 root_name: placeframe
 generated_root: packages/generated
 spec_command: uv run --project . python -m src.dump_openapi
 spec_env:
   CODEGEN: "1"
 npm_scope: org.outernet.placeframe
+typescript_npm_scope: placeframe
 license_spdx: Apache-2.0
 repository_url: https://github.com/outernet-foundation/placeframe.git
 projects:
-  workloads/localizer:
+  images/localizer:
     - python
-  workloads/api:
+  images/api:
     - python
     - csharp
-  workloads/lease-server:
+    - typescript-fetch
+  images/lease-server:
     - python

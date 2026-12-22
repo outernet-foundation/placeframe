@@ -57,6 +57,32 @@ namespace PlaceframeApiClient.Model
         {
             return _flagStatus;
         }
+
+        /// <summary>
+        /// Gets or Sets Phase
+        /// </summary>
+
+        [DataMember(Name = "phase", EmitDefaultValue = false)]
+        public ReconstructionPhase? Phase
+        {
+            get{ return _Phase;}
+            set
+            {
+                _Phase = value;
+                _flagPhase = true;
+            }
+        }
+        private ReconstructionPhase? _Phase;
+        private bool _flagPhase;
+
+        /// <summary>
+        /// Returns false as Phase should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializePhase()
+        {
+            return _flagPhase;
+        }
         /// <summary>
         /// Initializes a new instance of the <see cref="ReconstructionReadWithQueue" /> class.
         /// </summary>
@@ -65,60 +91,42 @@ namespace PlaceframeApiClient.Model
         /// <summary>
         /// Initializes a new instance of the <see cref="ReconstructionReadWithQueue" /> class.
         /// </summary>
-        /// <param name="id">id (required).</param>
         /// <param name="createdAt">datetime with the constraint that the value must have timezone info (required).</param>
         /// <param name="updatedAt">datetime with the constraint that the value must have timezone info (required).</param>
-        /// <param name="requeueCount">requeueCount (required).</param>
+        /// <param name="captureSessionId">captureSessionId (required).</param>
         /// <param name="status">status (required).</param>
-        /// <param name="manifestVersion">manifestVersion (required).</param>
+        /// <param name="errorCount">errorCount (required).</param>
+        /// <param name="leaseAttempt">leaseAttempt (required).</param>
         /// <param name="manifest">manifest (required).</param>
-        /// <param name="captureSessionId">captureSessionId.</param>
+        /// <param name="manifestVersion">manifestVersion (required).</param>
+        /// <param name="id">id (required).</param>
+        /// <param name="phase">phase.</param>
+        /// <param name="error">error.</param>
         /// <param name="progressCurrent">progressCurrent.</param>
         /// <param name="progressTotal">progressTotal.</param>
         /// <param name="progressAttempt">progressAttempt.</param>
-        /// <param name="error">error.</param>
+        /// <param name="leaseHeartbeatAt">datetime with the constraint that the value must have timezone info.</param>
         /// <param name="queuePosition">queuePosition.</param>
         /// <param name="queueDepth">queueDepth.</param>
-        public ReconstructionReadWithQueue(Guid id, DateTime createdAt, DateTime updatedAt, int requeueCount, ReconstructionStatus status, int manifestVersion, Dictionary<string, Object> manifest)
+        /// <param name="schedulerBlocked">schedulerBlocked.</param>
+        public ReconstructionReadWithQueue(DateTime createdAt, DateTime updatedAt, Guid captureSessionId, ReconstructionStatus status, int errorCount, int leaseAttempt, Dictionary<string, Object> manifest, int manifestVersion, Guid id)
         {
-            this.Id = id;
             this.CreatedAt = createdAt;
             this.UpdatedAt = updatedAt;
-            this.RequeueCount = requeueCount;
+            this.CaptureSessionId = captureSessionId;
             this.Status = status;
-            this.ManifestVersion = manifestVersion;
+            this.ErrorCount = errorCount;
+            this.LeaseAttempt = leaseAttempt;
             // to ensure "manifest" is required (not null)
             if (manifest == null)
             {
                 throw new ArgumentNullException("manifest is a required property for ReconstructionReadWithQueue and cannot be null");
             }
             this.Manifest = manifest;
+            this.ManifestVersion = manifestVersion;
+            this.Id = id;
         }
 
-        /// <summary>
-        /// Gets or Sets Id
-        /// </summary>
-        [DataMember(Name = "id", IsRequired = true, EmitDefaultValue = true)]
-        public Guid Id
-        {
-            get{ return _Id;}
-            set
-            {
-                _Id = value;
-                _flagId = true;
-            }
-        }
-        private Guid _Id;
-        private bool _flagId;
-
-        /// <summary>
-        /// Returns false as Id should not be serialized given that it's read-only.
-        /// </summary>
-        /// <returns>false (boolean)</returns>
-        public bool ShouldSerializeId()
-        {
-            return _flagId;
-        }
         /// <summary>
         /// datetime with the constraint that the value must have timezone info
         /// </summary>
@@ -170,52 +178,76 @@ namespace PlaceframeApiClient.Model
             return _flagUpdatedAt;
         }
         /// <summary>
-        /// Gets or Sets RequeueCount
+        /// Gets or Sets CaptureSessionId
         /// </summary>
-        [DataMember(Name = "requeue_count", IsRequired = true, EmitDefaultValue = true)]
-        public int RequeueCount
+        [DataMember(Name = "capture_session_id", IsRequired = true, EmitDefaultValue = true)]
+        public Guid CaptureSessionId
         {
-            get{ return _RequeueCount;}
+            get{ return _CaptureSessionId;}
             set
             {
-                _RequeueCount = value;
-                _flagRequeueCount = true;
+                _CaptureSessionId = value;
+                _flagCaptureSessionId = true;
             }
         }
-        private int _RequeueCount;
-        private bool _flagRequeueCount;
+        private Guid _CaptureSessionId;
+        private bool _flagCaptureSessionId;
 
         /// <summary>
-        /// Returns false as RequeueCount should not be serialized given that it's read-only.
+        /// Returns false as CaptureSessionId should not be serialized given that it's read-only.
         /// </summary>
         /// <returns>false (boolean)</returns>
-        public bool ShouldSerializeRequeueCount()
+        public bool ShouldSerializeCaptureSessionId()
         {
-            return _flagRequeueCount;
+            return _flagCaptureSessionId;
         }
         /// <summary>
-        /// Gets or Sets ManifestVersion
+        /// Gets or Sets ErrorCount
         /// </summary>
-        [DataMember(Name = "manifest_version", IsRequired = true, EmitDefaultValue = true)]
-        public int ManifestVersion
+        [DataMember(Name = "error_count", IsRequired = true, EmitDefaultValue = true)]
+        public int ErrorCount
         {
-            get{ return _ManifestVersion;}
+            get{ return _ErrorCount;}
             set
             {
-                _ManifestVersion = value;
-                _flagManifestVersion = true;
+                _ErrorCount = value;
+                _flagErrorCount = true;
             }
         }
-        private int _ManifestVersion;
-        private bool _flagManifestVersion;
+        private int _ErrorCount;
+        private bool _flagErrorCount;
 
         /// <summary>
-        /// Returns false as ManifestVersion should not be serialized given that it's read-only.
+        /// Returns false as ErrorCount should not be serialized given that it's read-only.
         /// </summary>
         /// <returns>false (boolean)</returns>
-        public bool ShouldSerializeManifestVersion()
+        public bool ShouldSerializeErrorCount()
         {
-            return _flagManifestVersion;
+            return _flagErrorCount;
+        }
+        /// <summary>
+        /// Gets or Sets LeaseAttempt
+        /// </summary>
+        [DataMember(Name = "lease_attempt", IsRequired = true, EmitDefaultValue = true)]
+        public int LeaseAttempt
+        {
+            get{ return _LeaseAttempt;}
+            set
+            {
+                _LeaseAttempt = value;
+                _flagLeaseAttempt = true;
+            }
+        }
+        private int _LeaseAttempt;
+        private bool _flagLeaseAttempt;
+
+        /// <summary>
+        /// Returns false as LeaseAttempt should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeLeaseAttempt()
+        {
+            return _flagLeaseAttempt;
         }
         /// <summary>
         /// Gets or Sets Manifest
@@ -242,28 +274,76 @@ namespace PlaceframeApiClient.Model
             return _flagManifest;
         }
         /// <summary>
-        /// Gets or Sets CaptureSessionId
+        /// Gets or Sets ManifestVersion
         /// </summary>
-        [DataMember(Name = "capture_session_id", EmitDefaultValue = true)]
-        public Guid? CaptureSessionId
+        [DataMember(Name = "manifest_version", IsRequired = true, EmitDefaultValue = true)]
+        public int ManifestVersion
         {
-            get{ return _CaptureSessionId;}
+            get{ return _ManifestVersion;}
             set
             {
-                _CaptureSessionId = value;
-                _flagCaptureSessionId = true;
+                _ManifestVersion = value;
+                _flagManifestVersion = true;
             }
         }
-        private Guid? _CaptureSessionId;
-        private bool _flagCaptureSessionId;
+        private int _ManifestVersion;
+        private bool _flagManifestVersion;
 
         /// <summary>
-        /// Returns false as CaptureSessionId should not be serialized given that it's read-only.
+        /// Returns false as ManifestVersion should not be serialized given that it's read-only.
         /// </summary>
         /// <returns>false (boolean)</returns>
-        public bool ShouldSerializeCaptureSessionId()
+        public bool ShouldSerializeManifestVersion()
         {
-            return _flagCaptureSessionId;
+            return _flagManifestVersion;
+        }
+        /// <summary>
+        /// Gets or Sets Id
+        /// </summary>
+        [DataMember(Name = "id", IsRequired = true, EmitDefaultValue = true)]
+        public Guid Id
+        {
+            get{ return _Id;}
+            set
+            {
+                _Id = value;
+                _flagId = true;
+            }
+        }
+        private Guid _Id;
+        private bool _flagId;
+
+        /// <summary>
+        /// Returns false as Id should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeId()
+        {
+            return _flagId;
+        }
+        /// <summary>
+        /// Gets or Sets Error
+        /// </summary>
+        [DataMember(Name = "error", EmitDefaultValue = true)]
+        public string Error
+        {
+            get{ return _Error;}
+            set
+            {
+                _Error = value;
+                _flagError = true;
+            }
+        }
+        private string _Error;
+        private bool _flagError;
+
+        /// <summary>
+        /// Returns false as Error should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeError()
+        {
+            return _flagError;
         }
         /// <summary>
         /// Gets or Sets ProgressCurrent
@@ -338,28 +418,29 @@ namespace PlaceframeApiClient.Model
             return _flagProgressAttempt;
         }
         /// <summary>
-        /// Gets or Sets Error
+        /// datetime with the constraint that the value must have timezone info
         /// </summary>
-        [DataMember(Name = "error", EmitDefaultValue = true)]
-        public string Error
+        /// <value>datetime with the constraint that the value must have timezone info</value>
+        [DataMember(Name = "lease_heartbeat_at", EmitDefaultValue = true)]
+        public DateTime? LeaseHeartbeatAt
         {
-            get{ return _Error;}
+            get{ return _LeaseHeartbeatAt;}
             set
             {
-                _Error = value;
-                _flagError = true;
+                _LeaseHeartbeatAt = value;
+                _flagLeaseHeartbeatAt = true;
             }
         }
-        private string _Error;
-        private bool _flagError;
+        private DateTime? _LeaseHeartbeatAt;
+        private bool _flagLeaseHeartbeatAt;
 
         /// <summary>
-        /// Returns false as Error should not be serialized given that it's read-only.
+        /// Returns false as LeaseHeartbeatAt should not be serialized given that it's read-only.
         /// </summary>
         /// <returns>false (boolean)</returns>
-        public bool ShouldSerializeError()
+        public bool ShouldSerializeLeaseHeartbeatAt()
         {
-            return _flagError;
+            return _flagLeaseHeartbeatAt;
         }
         /// <summary>
         /// Gets or Sets QueuePosition
@@ -410,6 +491,30 @@ namespace PlaceframeApiClient.Model
             return _flagQueueDepth;
         }
         /// <summary>
+        /// Gets or Sets SchedulerBlocked
+        /// </summary>
+        [DataMember(Name = "scheduler_blocked", EmitDefaultValue = true)]
+        public bool? SchedulerBlocked
+        {
+            get{ return _SchedulerBlocked;}
+            set
+            {
+                _SchedulerBlocked = value;
+                _flagSchedulerBlocked = true;
+            }
+        }
+        private bool? _SchedulerBlocked;
+        private bool _flagSchedulerBlocked;
+
+        /// <summary>
+        /// Returns false as SchedulerBlocked should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeSchedulerBlocked()
+        {
+            return _flagSchedulerBlocked;
+        }
+        /// <summary>
         /// Returns the string presentation of the object
         /// </summary>
         /// <returns>String presentation of the object</returns>
@@ -417,20 +522,24 @@ namespace PlaceframeApiClient.Model
         {
             StringBuilder sb = new StringBuilder();
             sb.Append("class ReconstructionReadWithQueue {\n");
-            sb.Append("  Id: ").Append(Id).Append("\n");
             sb.Append("  CreatedAt: ").Append(CreatedAt).Append("\n");
             sb.Append("  UpdatedAt: ").Append(UpdatedAt).Append("\n");
-            sb.Append("  RequeueCount: ").Append(RequeueCount).Append("\n");
-            sb.Append("  Status: ").Append(Status).Append("\n");
-            sb.Append("  ManifestVersion: ").Append(ManifestVersion).Append("\n");
-            sb.Append("  Manifest: ").Append(Manifest).Append("\n");
             sb.Append("  CaptureSessionId: ").Append(CaptureSessionId).Append("\n");
+            sb.Append("  Status: ").Append(Status).Append("\n");
+            sb.Append("  ErrorCount: ").Append(ErrorCount).Append("\n");
+            sb.Append("  LeaseAttempt: ").Append(LeaseAttempt).Append("\n");
+            sb.Append("  Manifest: ").Append(Manifest).Append("\n");
+            sb.Append("  ManifestVersion: ").Append(ManifestVersion).Append("\n");
+            sb.Append("  Id: ").Append(Id).Append("\n");
+            sb.Append("  Phase: ").Append(Phase).Append("\n");
+            sb.Append("  Error: ").Append(Error).Append("\n");
             sb.Append("  ProgressCurrent: ").Append(ProgressCurrent).Append("\n");
             sb.Append("  ProgressTotal: ").Append(ProgressTotal).Append("\n");
             sb.Append("  ProgressAttempt: ").Append(ProgressAttempt).Append("\n");
-            sb.Append("  Error: ").Append(Error).Append("\n");
+            sb.Append("  LeaseHeartbeatAt: ").Append(LeaseHeartbeatAt).Append("\n");
             sb.Append("  QueuePosition: ").Append(QueuePosition).Append("\n");
             sb.Append("  QueueDepth: ").Append(QueueDepth).Append("\n");
+            sb.Append("  SchedulerBlocked: ").Append(SchedulerBlocked).Append("\n");
             sb.Append("}\n");
             return sb.ToString();
         }

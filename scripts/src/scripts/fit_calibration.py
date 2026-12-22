@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 from asyncio import run, sleep
-from csv import DictReader
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from io import StringIO
 from pathlib import Path
 from typing import Annotated, Any, cast
 from uuid import UUID
@@ -18,8 +16,9 @@ from placeframe_core.calibration import (
     ToleranceModel,
 )
 from placeframe_core.capture_session_manifest import CaptureSessionManifest
+from placeframe_core.frames_csv import parse_frames_csv
 from placeframe_core.localization_metrics import RANSAC_THRESHOLD_DEFAULT, RETRIEVAL_TOP_K_DEFAULT
-from numpy import asarray, degrees, eye, float64, inf, unique
+from numpy import asarray, degrees, diag, float64, inf, unique
 from numpy.linalg import LinAlgError, norm
 from numpy.typing import NDArray  # noqa: TID251 — Phase T piece 3 follow-up migration
 from pydantic import BaseModel, ValidationError
@@ -64,15 +63,10 @@ LOOSE_T_M = 0.30
 LOOSE_R_DEG = 5.0
 
 # scipy.optimize bounds and seed for the (alpha, beta) Σ_meas fit.
-_SIGMA_MEAS_INITIAL = (1.0, 1.0e-4)
-_SIGMA_MEAS_BOUNDS = ((1.0e-6, 1.0e6), (0.0, 1.0e3))
-_IDENTITY_6 = eye(6, dtype=float64)
+# alpha, then the rotation (rad²) and translation (m²) floors.
+_SIGMA_MEAS_INITIAL = (1.0, 1.0e-4, 1.0e-4)
+_SIGMA_MEAS_BOUNDS = ((1.0e-6, 1.0e6), (0.0, 1.0e3), (0.0, 1.0e3))
 
-# Hand-set gate thresholds written into the artifact. The starter's tight model is degenerate
-# (no positive class to fit on), so tight_min=0.0 no-ops the tight gate; loose_min=0.25 sits
-# in the empirical gap between the starter fit's loose=0 and loose=0.5 clusters. The corpus
-# run is expected to derive both from the success-cluster distribution; that wiring is a
-# deferred Phase 3 follow-up.
 STARTER_LOOSE_MIN = 0.25
 STARTER_TIGHT_MIN = 0.0
 
@@ -171,7 +165,7 @@ async def _run(
             resolved: list[UUID] = []
             for capture_id in capture_ids:
                 frames_csv_bytes = await api.get_capture_session_frames_csv(id=capture_id)
-                held_out_timestamps = selector(frames_csv_bytes.decode("utf-8"), selector_options)
+                held_out_timestamps = selector(frames_csv_bytes, selector_options)
                 requested = ReconstructionOptions(held_out_frame_timestamps=held_out_timestamps)
                 reconstruction_id = await match_or_create_reconstruction(api, capture_id, requested)
                 resolved.append(reconstruction_id)
@@ -209,24 +203,15 @@ async def _run(
     echo(f"\nPipeline version:   {artifact.pipeline_version}")
     echo(f"Sample count:       {artifact.sample_count}")
     echo(f"sigma_meas alpha:   {artifact.sigma_meas_alpha:.6g}")
-    echo(f"sigma_meas beta:    {artifact.sigma_meas_beta:.6g}")
+    echo(
+        f"sigma_meas beta:    {artifact.sigma_meas_beta_rotation:.6g} rad², {artifact.sigma_meas_beta_translation:.6g} m²"
+    )
     echo(f"\nArtifact written to {output}")
 
 
 async def match_or_create_reconstruction(
     api: DefaultApi, capture_id: UUID, requested_options: ReconstructionOptions
 ) -> UUID:
-    # Match on the FULL ReconstructionOptions blob so calibrations are fit against one
-    # pipeline configuration only — mixing reconstructions built with different options
-    # into one corpus contaminates the fit. Pydantic equality compares every field
-    # including held_out_frame_timestamps, so a row built with a different held-out set
-    # is correctly treated as a different reconstruction.
-    #
-    # Ideas for later:
-    #   - Options-hash column on reconstructions to avoid the per-candidate manifest fetch.
-    #   - Opt-in --match-options-on=held_out_only flag for development workflows where
-    #     the operator knows other options are immaterial (e.g. iterating on selector
-    #     logic against a fixed parameter set).
     candidate_ids = await api.get_capture_session_reconstructions(id=capture_id)
     for candidate_id in candidate_ids:
         reconstruction = await api.get_reconstruction(id=candidate_id)
@@ -248,7 +233,7 @@ async def match_or_create_reconstruction(
         current = await api.get_reconstruction(id=created.id)
         if current.status == ReconstructionStatus.SUCCEEDED:
             break
-        if current.status in (ReconstructionStatus.FAILED, ReconstructionStatus.CANCELLED):
+        if current.status == ReconstructionStatus.FAILED:
             raise RuntimeError(f"Reconstruction {created.id} ended in {current.status.value}")
         if elapsed >= RECONSTRUCTION_TIMEOUT_S:
             raise RuntimeError(f"Reconstruction {created.id} did not succeed within {RECONSTRUCTION_TIMEOUT_S}s")
@@ -287,19 +272,15 @@ async def _populate_evaluations(api: DefaultApi, reconstruction_id: UUID, pipeli
     axis_convention = AxisConvention(capture_manifest.axis_convention.value)
 
     frames_csv_bytes = await api.get_capture_session_frames_csv(id=capture_id)
-    truth_by_timestamp: dict[int, _TruthPose] = {}
-    for row in DictReader(StringIO(frames_csv_bytes.decode("utf-8"))):
-        truth_by_timestamp[int(row["timestamp_ms"])] = _TruthPose(
-            translation=asarray([float(row["tx"]), float(row["ty"]), float(row["tz"])], dtype=float64),
-            rotation_quat_xyzw=asarray(
-                [float(row["qx"]), float(row["qy"]), float(row["qz"]), float(row["qw"])], dtype=float64
-            ),
-        )
+    truth_by_timestamp: dict[int, _TruthPose] = {
+        frame.timestamp_ms: _TruthPose(translation=frame.translation, rotation_quat_xyzw=frame.rotation_quat_xyzw)
+        for frame in parse_frames_csv(frames_csv_bytes)
+    }
 
     try:
         map_id = await api.get_reconstruction_localization_map(id=reconstruction_id)
     except ApiException as e:
-        if cast(int | None, e.status) != 404:
+        if e.status != 404:
             raise
         created = await api.create_localization_map(
             LocalizationMapCreate(
@@ -358,7 +339,7 @@ async def _localize_and_persist(
             ransac_threshold=RANSAC_THRESHOLD_DEFAULT,
         )
     except ApiException as e:
-        echo(f"    timestamp={frame_timestamp}: localization failed ({cast(int | None, e.status)})")
+        echo(f"    timestamp={frame_timestamp}: localization failed ({e.status})")
         localization_response = []
 
     if localization_response:
@@ -477,10 +458,9 @@ def fit_calibration_from_corpus(corpus: list[CorpusRow], *, pipeline_version: st
             bounds=_SIGMA_MEAS_BOUNDS,
             method="L-BFGS-B",
         )
-        sigma_meas_alpha = float(sigma_meas_result.x[0])
-        sigma_meas_beta = float(sigma_meas_result.x[1])
+        sigma_meas_alpha, beta_rotation, beta_translation = (float(x) for x in sigma_meas_result.x)
     else:
-        sigma_meas_alpha, sigma_meas_beta = 1.0, 0.0
+        sigma_meas_alpha, beta_rotation, beta_translation = 1.0, 0.0, 0.0
 
     return CalibrationArtifact(
         schema_version=SCHEMA_VERSION,
@@ -491,7 +471,8 @@ def fit_calibration_from_corpus(corpus: list[CorpusRow], *, pipeline_version: st
         tight=fit_logistic_with_isotonic(features_matrix, tight_labels),
         loose=fit_logistic_with_isotonic(features_matrix, loose_labels),
         sigma_meas_alpha=sigma_meas_alpha,
-        sigma_meas_beta=sigma_meas_beta,
+        sigma_meas_beta_rotation=beta_rotation,
+        sigma_meas_beta_translation=beta_translation,
         loose_min=STARTER_LOOSE_MIN,
         tight_min=STARTER_TIGHT_MIN,
     )
@@ -536,10 +517,11 @@ def _success_label(err_t_m: float, err_r_deg: float, max_t_m: float, max_r_deg: 
 def _negative_log_likelihood(
     parameters: NDArray[float64], pnp_covariances: NDArray[float64], se3_residuals: NDArray[float64]
 ) -> float:
-    alpha, beta = float(parameters[0]), float(parameters[1])
+    alpha, beta_rotation, beta_translation = (float(x) for x in parameters)
+    floor = diag([beta_rotation] * 3 + [beta_translation] * 3)
     try:
         return -sum(
-            float(multivariate_normal.logpdf(residual, cov=alpha * covariance + beta * _IDENTITY_6))
+            float(multivariate_normal.logpdf(residual, cov=alpha * covariance + floor))
             for residual, covariance in zip(se3_residuals, pnp_covariances)
         )
     except (ValueError, LinAlgError):

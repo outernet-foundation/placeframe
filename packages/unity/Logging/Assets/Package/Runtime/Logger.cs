@@ -42,7 +42,7 @@ namespace Outernet.Logging
             global::Serilog.Debugging.SelfLog.Enable(
                 error =>
                 {
-                    // Guard against the SelfLog → defaultUnityLogHandler → Application.logMessageReceived
+                    // Guard against the SelfLog → defaultUnityLogHandler → Application.logMessageReceivedThreaded
                     // → UnityLogMessageReceived → Serilog → LokiSink.Emit feedback loop. Without this,
                     // a sustained sink fault (LokiSink emits via SelfLog on every drain failure) keeps
                     // re-queuing its own error message and the queue grows unboundedly.
@@ -64,11 +64,14 @@ namespace Outernet.Logging
             Application.SetStackTraceLogType(LogType.Assert, StackTraceLogType.None);
 
             subscriptions = Disposable.Combine(
+                // logMessageReceivedThreaded: Unity fires logMessageReceived only for
+                // main-thread messages, so worker-thread engine logs (shader compiler
+                // errors) would never reach the Serilog pipeline.
                 Observable
                     .FromEvent<Application.LogCallback, (string condition, string stackTrace, LogType type)>(
                         handler => (condition, stackTrace, type) => handler((condition, stackTrace, type)),
-                        handler => Application.logMessageReceived += handler,
-                        handler => Application.logMessageReceived -= handler)
+                        handler => Application.logMessageReceivedThreaded += handler,
+                        handler => Application.logMessageReceivedThreaded -= handler)
                     .Subscribe(tuple => UnityLogMessageReceived(tuple.condition, tuple.stackTrace, tuple.type)),
 
                 Observable

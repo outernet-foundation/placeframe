@@ -183,6 +183,18 @@ paths:
       responses:
         "204":
           description: "Request fulfilled, nothing follows"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/delete_capture_session_409_response"
+          description: Request conflict
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/delete_capture_session_404_response"
+          description: Nothing matches the given URI
         "400":
           content:
             application/json:
@@ -561,6 +573,18 @@ paths:
       responses:
         "204":
           description: "Request fulfilled, nothing follows"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/delete_reconstruction_409_response"
+          description: Request conflict
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/delete_capture_session_404_response"
+          description: Nothing matches the given URI
         "400":
           content:
             application/json:
@@ -630,10 +654,10 @@ paths:
       summary: GetReconstructionLocalizationMap
       tags:
       - Default
-  /reconstructions/{id}/retry:
-    put:
+  /reconstructions/{id}/pause:
+    post:
       deprecated: false
-      operationId: retry_reconstruction
+      operationId: pause_reconstruction
       parameters:
       - deprecated: false
         explode: false
@@ -645,19 +669,49 @@ paths:
           type: string
         style: simple
       responses:
-        "200":
+        "201":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReconstructionReadWithQueue"
-          description: "Request fulfilled, document follows"
+          description: "Document created, URL follows"
         "400":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/get_capture_sessions_400_response"
           description: Bad request syntax or unsupported method
-      summary: RetryReconstruction
+      summary: PauseReconstruction
+      tags:
+      - Default
+  /reconstructions/{id}/resume:
+    post:
+      deprecated: false
+      operationId: resume_reconstruction
+      parameters:
+      - deprecated: false
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          format: uuid
+          type: string
+        style: simple
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReconstructionReadWithQueue"
+          description: "Document created, URL follows"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/get_capture_sessions_400_response"
+          description: Bad request syntax or unsupported method
+      summary: ResumeReconstruction
       tags:
       - Default
   /reconstructions/{id}/points:
@@ -809,6 +863,22 @@ paths:
     post:
       deprecated: false
       operationId: import_reconstruction_tar
+      parameters:
+      - allowEmptyValue: false
+        allowReserved: false
+        deprecated: false
+        description: Import the tar as a standalone map when the capture session it
+          names is not on this backend
+        explode: true
+        in: query
+        name: allow_missing_capture_session
+        required: false
+        schema:
+          default: false
+          description: Import the tar as a standalone map when the capture session
+            it names is not on this backend
+          type: boolean
+        style: form
       requestBody:
         content:
           multipart/form-data:
@@ -1254,561 +1324,6 @@ paths:
       summary: GetLocalizerVersion
       tags:
       - Default
-  /groups:
-    delete:
-      deprecated: false
-      operationId: delete_groups
-      parameters:
-      - allowEmptyValue: false
-        allowReserved: false
-        deprecated: false
-        description: List of Ids to delete
-        explode: true
-        in: query
-        name: ids
-        required: true
-        schema:
-          description: List of Ids to delete
-          items:
-            format: uuid
-            type: string
-          type: array
-        style: form
-      - allowEmptyValue: false
-        allowReserved: false
-        deprecated: false
-        description: "If true, recursively delete children."
-        explode: true
-        in: query
-        name: cascade
-        required: false
-        schema:
-          default: false
-          description: "If true, recursively delete children."
-          type: boolean
-        style: form
-      responses:
-        "204":
-          description: "Request fulfilled, nothing follows"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/get_capture_sessions_400_response"
-          description: Bad request syntax or unsupported method
-      summary: DeleteGroups
-      tags:
-      - Default
-    get:
-      deprecated: false
-      operationId: get_groups
-      parameters:
-      - allowEmptyValue: false
-        allowReserved: false
-        deprecated: false
-        description: Optional list of Ids to filter by
-        explode: true
-        in: query
-        name: ids
-        required: false
-        schema:
-          description: Optional list of Ids to filter by
-          items:
-            format: uuid
-            type: string
-          nullable: true
-          type: array
-        style: form
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                items:
-                  $ref: "#/components/schemas/GroupRead"
-                type: array
-          description: "Request fulfilled, document follows"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/get_capture_sessions_400_response"
-          description: Bad request syntax or unsupported method
-      summary: GetGroups
-      tags:
-      - Default
-    patch:
-      deprecated: false
-      operationId: update_groups
-      parameters:
-      - allowEmptyValue: false
-        allowReserved: false
-        deprecated: false
-        explode: true
-        in: query
-        name: allow_missing
-        required: false
-        schema:
-          default: false
-          type: boolean
-        style: form
-      requestBody:
-        content:
-          application/json:
-            schema:
-              items:
-                $ref: "#/components/schemas/GroupBatchUpdate"
-              type: array
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                items:
-                  $ref: "#/components/schemas/GroupRead"
-                type: array
-          description: "Request fulfilled, document follows"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/get_capture_sessions_400_response"
-          description: Bad request syntax or unsupported method
-      summary: UpdateGroups
-      tags:
-      - Default
-    post:
-      deprecated: false
-      operationId: create_group
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/GroupCreate"
-        required: true
-      responses:
-        "201":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/GroupRead"
-          description: "Document created, URL follows"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/get_capture_sessions_400_response"
-          description: Bad request syntax or unsupported method
-      summary: CreateGroup
-      tags:
-      - Default
-  /groups/batch:
-    post:
-      deprecated: false
-      operationId: create_groups_batch
-      requestBody:
-        content:
-          application/json:
-            schema:
-              items:
-                $ref: "#/components/schemas/GroupCreate"
-              type: array
-        required: true
-      responses:
-        "201":
-          content:
-            application/json:
-              schema:
-                items:
-                  $ref: "#/components/schemas/GroupRead"
-                type: array
-          description: "Document created, URL follows"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/get_capture_sessions_400_response"
-          description: Bad request syntax or unsupported method
-      summary: CreateGroupsBatch
-      tags:
-      - Default
-  /layers:
-    delete:
-      deprecated: false
-      operationId: delete_layers
-      parameters:
-      - allowEmptyValue: false
-        allowReserved: false
-        deprecated: false
-        description: List of Ids to delete
-        explode: true
-        in: query
-        name: ids
-        required: true
-        schema:
-          description: List of Ids to delete
-          items:
-            format: uuid
-            type: string
-          type: array
-        style: form
-      responses:
-        "204":
-          description: "Request fulfilled, nothing follows"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/get_capture_sessions_400_response"
-          description: Bad request syntax or unsupported method
-      summary: DeleteLayers
-      tags:
-      - Default
-    get:
-      deprecated: false
-      operationId: get_layers
-      parameters:
-      - allowEmptyValue: false
-        allowReserved: false
-        deprecated: false
-        description: Optional list of Ids to filter by
-        explode: true
-        in: query
-        name: ids
-        required: false
-        schema:
-          description: Optional list of Ids to filter by
-          items:
-            format: uuid
-            type: string
-          nullable: true
-          type: array
-        style: form
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                items:
-                  $ref: "#/components/schemas/LayerRead"
-                type: array
-          description: "Request fulfilled, document follows"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/get_capture_sessions_400_response"
-          description: Bad request syntax or unsupported method
-      summary: GetLayers
-      tags:
-      - Default
-    patch:
-      deprecated: false
-      operationId: update_layers
-      parameters:
-      - allowEmptyValue: false
-        allowReserved: false
-        deprecated: false
-        explode: true
-        in: query
-        name: allow_missing
-        required: false
-        schema:
-          default: false
-          type: boolean
-        style: form
-      requestBody:
-        content:
-          application/json:
-            schema:
-              items:
-                $ref: "#/components/schemas/LayerBatchUpdate"
-              type: array
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                items:
-                  $ref: "#/components/schemas/LayerRead"
-                type: array
-          description: "Request fulfilled, document follows"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/get_capture_sessions_400_response"
-          description: Bad request syntax or unsupported method
-      summary: UpdateLayers
-      tags:
-      - Default
-    post:
-      deprecated: false
-      operationId: create_layer
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/LayerCreate"
-        required: true
-      responses:
-        "201":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/LayerRead"
-          description: "Document created, URL follows"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/get_capture_sessions_400_response"
-          description: Bad request syntax or unsupported method
-      summary: CreateLayer
-      tags:
-      - Default
-  /nodes:
-    delete:
-      deprecated: false
-      operationId: delete_nodes
-      parameters:
-      - allowEmptyValue: false
-        allowReserved: false
-        deprecated: false
-        description: List of Ids to delete
-        explode: true
-        in: query
-        name: ids
-        required: true
-        schema:
-          description: List of Ids to delete
-          items:
-            format: uuid
-            type: string
-          type: array
-        style: form
-      responses:
-        "204":
-          description: "Request fulfilled, nothing follows"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/get_capture_sessions_400_response"
-          description: Bad request syntax or unsupported method
-      summary: DeleteNodes
-      tags:
-      - Default
-    get:
-      deprecated: false
-      operationId: get_nodes
-      parameters:
-      - allowEmptyValue: false
-        allowReserved: false
-        deprecated: false
-        description: Optional list of Ids to filter by
-        explode: true
-        in: query
-        name: ids
-        required: false
-        schema:
-          description: Optional list of Ids to filter by
-          items:
-            format: uuid
-            type: string
-          nullable: true
-          type: array
-        style: form
-      - allowEmptyValue: false
-        allowReserved: false
-        deprecated: false
-        explode: true
-        in: query
-        name: position_x
-        required: false
-        schema:
-          format: double
-          nullable: true
-          type: number
-        style: form
-      - allowEmptyValue: false
-        allowReserved: false
-        deprecated: false
-        explode: true
-        in: query
-        name: position_y
-        required: false
-        schema:
-          format: double
-          nullable: true
-          type: number
-        style: form
-      - allowEmptyValue: false
-        allowReserved: false
-        deprecated: false
-        explode: true
-        in: query
-        name: position_z
-        required: false
-        schema:
-          format: double
-          nullable: true
-          type: number
-        style: form
-      - allowEmptyValue: false
-        allowReserved: false
-        deprecated: false
-        explode: true
-        in: query
-        name: radius
-        required: false
-        schema:
-          format: double
-          nullable: true
-          type: number
-        style: form
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                items:
-                  $ref: "#/components/schemas/NodeRead"
-                type: array
-          description: "Request fulfilled, document follows"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/get_capture_sessions_400_response"
-          description: Bad request syntax or unsupported method
-      summary: GetNodes
-      tags:
-      - Default
-    patch:
-      deprecated: false
-      operationId: update_nodes
-      parameters:
-      - allowEmptyValue: false
-        allowReserved: false
-        deprecated: false
-        explode: true
-        in: query
-        name: allow_missing
-        required: false
-        schema:
-          default: false
-          type: boolean
-        style: form
-      requestBody:
-        content:
-          application/json:
-            schema:
-              items:
-                $ref: "#/components/schemas/NodeBatchUpdate"
-              type: array
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                items:
-                  $ref: "#/components/schemas/NodeRead"
-                type: array
-          description: "Request fulfilled, document follows"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/get_capture_sessions_400_response"
-          description: Bad request syntax or unsupported method
-      summary: UpdateNodes
-      tags:
-      - Default
-    post:
-      deprecated: false
-      operationId: create_node
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/NodeCreate"
-        required: true
-      responses:
-        "201":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/NodeRead"
-          description: "Document created, URL follows"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/get_capture_sessions_400_response"
-          description: Bad request syntax or unsupported method
-      summary: CreateNode
-      tags:
-      - Default
-  /nodes/batch:
-    post:
-      deprecated: false
-      operationId: create_nodes_batch
-      requestBody:
-        content:
-          application/json:
-            schema:
-              items:
-                $ref: "#/components/schemas/NodeCreate"
-              type: array
-        required: true
-      responses:
-        "201":
-          content:
-            application/json:
-              schema:
-                items:
-                  $ref: "#/components/schemas/NodeRead"
-                type: array
-          description: "Document created, URL follows"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/get_capture_sessions_400_response"
-          description: Bad request syntax or unsupported method
-      summary: CreateNodesBatch
-      tags:
-      - Default
-  /graph:
-    post:
-      deprecated: false
-      operationId: create_graph
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateGraphRequest"
-        required: true
-      responses:
-        "201":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CreateGraphResponse"
-          description: "Document created, URL follows"
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/get_capture_sessions_400_response"
-          description: Bad request syntax or unsupported method
-      summary: CreateGraph
-      tags:
-      - Default
   /server-info:
     get:
       deprecated: false
@@ -1840,10 +1355,6 @@ components:
         device_type: ARFoundation
         id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
       properties:
-        id:
-          format: uuid
-          title: Id
-          type: string
         recorded_at:
           description: datetime with the constraint that the value must have timezone
             info
@@ -1851,15 +1362,19 @@ components:
           nullable: true
           title: Recorded At
           type: string
+        name:
+          nullable: true
+          title: Name
+          type: string
+        device_type:
+          $ref: "#/components/schemas/DeviceType"
         size_bytes:
           nullable: true
           title: Size Bytes
           type: integer
-        device_type:
-          $ref: "#/components/schemas/DeviceType"
-        name:
-          nullable: true
-          title: Name
+        id:
+          format: uuid
+          title: Id
           type: string
       required:
       - id
@@ -1873,11 +1388,6 @@ components:
         device_type: ARFoundation
         id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
       properties:
-        id:
-          format: uuid
-          nullable: true
-          title: Id
-          type: string
         recorded_at:
           description: datetime with the constraint that the value must have timezone
             info
@@ -1885,14 +1395,19 @@ components:
           nullable: true
           title: Recorded At
           type: string
+        name:
+          title: Name
+          type: string
+        device_type:
+          $ref: "#/components/schemas/DeviceType"
         size_bytes:
           nullable: true
           title: Size Bytes
           type: integer
-        device_type:
-          $ref: "#/components/schemas/DeviceType"
-        name:
-          title: Name
+        id:
+          format: uuid
+          nullable: true
+          title: Id
           type: string
       required:
       - device_type
@@ -2010,10 +1525,6 @@ components:
         device_type: ARFoundation
         id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
       properties:
-        id:
-          format: uuid
-          title: Id
-          type: string
         created_at:
           description: datetime with the constraint that the value must have timezone
             info
@@ -2032,13 +1543,17 @@ components:
           format: date-time
           title: Created At
           type: string
+        name:
+          title: Name
+          type: string
+        device_type:
+          $ref: "#/components/schemas/DeviceType"
         size_bytes:
           title: Size Bytes
           type: integer
-        device_type:
-          $ref: "#/components/schemas/DeviceType"
-        name:
-          title: Name
+        id:
+          format: uuid
+          title: Id
           type: string
       required:
       - created_at
@@ -2064,16 +1579,16 @@ components:
           nullable: true
           title: Recorded At
           type: string
-        size_bytes:
-          nullable: true
-          title: Size Bytes
-          type: integer
-        device_type:
-          $ref: "#/components/schemas/DeviceType"
         name:
           nullable: true
           title: Name
           type: string
+        device_type:
+          $ref: "#/components/schemas/DeviceType"
+        size_bytes:
+          nullable: true
+          title: Size Bytes
+          type: integer
       title: CaptureSessionUpdate
       type: object
     CaptureSessionUploadRequest:
@@ -2108,36 +1623,44 @@ components:
         - reconstructions:
           - reconstruction:
               capture_session_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-              queue_position: 2
+              phase: canonicalizing_images
+              queue_position: 7
               manifest:
                 key: ""
               created_at: 2000-01-23T04:56:07.000+00:00
+              error_count: 0
               error: error
-              progress_attempt: 5
-              progress_current: 1
+              progress_attempt: 2
+              lease_heartbeat_at: 2000-01-23T04:56:07.000+00:00
+              progress_current: 5
               updated_at: 2000-01-23T04:56:07.000+00:00
               progress_total: 5
-              manifest_version: 6
-              queue_depth: 7
+              manifest_version: 1
+              scheduler_blocked: true
+              lease_attempt: 6
+              queue_depth: 9
               id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-              requeue_count: 0
               status: queued
             localization_map_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           - reconstruction:
               capture_session_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-              queue_position: 2
+              phase: canonicalizing_images
+              queue_position: 7
               manifest:
                 key: ""
               created_at: 2000-01-23T04:56:07.000+00:00
+              error_count: 0
               error: error
-              progress_attempt: 5
-              progress_current: 1
+              progress_attempt: 2
+              lease_heartbeat_at: 2000-01-23T04:56:07.000+00:00
+              progress_current: 5
               updated_at: 2000-01-23T04:56:07.000+00:00
               progress_total: 5
-              manifest_version: 6
-              queue_depth: 7
+              manifest_version: 1
+              scheduler_blocked: true
+              lease_attempt: 6
+              queue_depth: 9
               id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-              requeue_count: 0
               status: queued
             localization_map_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           capture_session:
@@ -2151,36 +1674,44 @@ components:
         - reconstructions:
           - reconstruction:
               capture_session_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-              queue_position: 2
+              phase: canonicalizing_images
+              queue_position: 7
               manifest:
                 key: ""
               created_at: 2000-01-23T04:56:07.000+00:00
+              error_count: 0
               error: error
-              progress_attempt: 5
-              progress_current: 1
+              progress_attempt: 2
+              lease_heartbeat_at: 2000-01-23T04:56:07.000+00:00
+              progress_current: 5
               updated_at: 2000-01-23T04:56:07.000+00:00
               progress_total: 5
-              manifest_version: 6
-              queue_depth: 7
+              manifest_version: 1
+              scheduler_blocked: true
+              lease_attempt: 6
+              queue_depth: 9
               id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-              requeue_count: 0
               status: queued
             localization_map_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           - reconstruction:
               capture_session_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-              queue_position: 2
+              phase: canonicalizing_images
+              queue_position: 7
               manifest:
                 key: ""
               created_at: 2000-01-23T04:56:07.000+00:00
+              error_count: 0
               error: error
-              progress_attempt: 5
-              progress_current: 1
+              progress_attempt: 2
+              lease_heartbeat_at: 2000-01-23T04:56:07.000+00:00
+              progress_current: 5
               updated_at: 2000-01-23T04:56:07.000+00:00
               progress_total: 5
-              manifest_version: 6
-              queue_depth: 7
+              manifest_version: 1
+              scheduler_blocked: true
+              lease_attempt: 6
+              queue_depth: 9
               id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-              requeue_count: 0
               status: queued
             localization_map_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           capture_session:
@@ -2200,135 +1731,6 @@ components:
       - capture_sessions
       title: CaptureSessionsExpanded
       type: object
-    CreateGraphRequest:
-      example:
-        nodes:
-        - rotation_x: 5.962133916683182
-          rotation_w: 2.3021358869347655
-          label_scale: 2.027123023002322
-          link: link
-          active: true
-          rotation_z: 0.8008281904610115
-          label_type: automatic
-          rotation_y: 5.637376656633329
-          label: label
-          label_height: 3.616076749251911
-          label_width: 9.301444243932576
-          link_type: none
-          position_x: 7.061401241503109
-          position_y: 6.027456183070403
-          layer_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          position_z: 1.4658129805029452
-          parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          name: name
-          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        - rotation_x: 5.962133916683182
-          rotation_w: 2.3021358869347655
-          label_scale: 2.027123023002322
-          link: link
-          active: true
-          rotation_z: 0.8008281904610115
-          label_type: automatic
-          rotation_y: 5.637376656633329
-          label: label
-          label_height: 3.616076749251911
-          label_width: 9.301444243932576
-          link_type: none
-          position_x: 7.061401241503109
-          position_y: 6.027456183070403
-          layer_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          position_z: 1.4658129805029452
-          parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          name: name
-          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        groups:
-        - parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          name: name
-          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        - parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          name: name
-          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-      properties:
-        groups:
-          items:
-            $ref: "#/components/schemas/GroupBatchCreate"
-          type: array
-        nodes:
-          items:
-            $ref: "#/components/schemas/NodeBatchCreate"
-          type: array
-      title: CreateGraphRequest
-      type: object
-    CreateGraphResponse:
-      example:
-        nodes:
-        - rotation_x: 5.962133916683182
-          rotation_w: 2.3021358869347655
-          label_scale: 2.027123023002322
-          link: link
-          created_at: 2000-01-23T04:56:07.000+00:00
-          active: true
-          rotation_z: 0.8008281904610115
-          label_type: automatic
-          rotation_y: 5.637376656633329
-          label: label
-          label_height: 3.616076749251911
-          label_width: 9.301444243932576
-          link_type: none
-          position_x: 7.061401241503109
-          position_y: 6.027456183070403
-          layer_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          position_z: 1.4658129805029452
-          updated_at: 2000-01-23T04:56:07.000+00:00
-          parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          name: name
-          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        - rotation_x: 5.962133916683182
-          rotation_w: 2.3021358869347655
-          label_scale: 2.027123023002322
-          link: link
-          created_at: 2000-01-23T04:56:07.000+00:00
-          active: true
-          rotation_z: 0.8008281904610115
-          label_type: automatic
-          rotation_y: 5.637376656633329
-          label: label
-          label_height: 3.616076749251911
-          label_width: 9.301444243932576
-          link_type: none
-          position_x: 7.061401241503109
-          position_y: 6.027456183070403
-          layer_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          position_z: 1.4658129805029452
-          updated_at: 2000-01-23T04:56:07.000+00:00
-          parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          name: name
-          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        groups:
-        - updated_at: 2000-01-23T04:56:07.000+00:00
-          parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          name: name
-          created_at: 2000-01-23T04:56:07.000+00:00
-          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        - updated_at: 2000-01-23T04:56:07.000+00:00
-          parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          name: name
-          created_at: 2000-01-23T04:56:07.000+00:00
-          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-      properties:
-        groups:
-          items:
-            $ref: "#/components/schemas/GroupRead"
-          type: array
-        nodes:
-          items:
-            $ref: "#/components/schemas/NodeRead"
-          type: array
-      required:
-      - groups
-      - nodes
-      title: CreateGraphResponse
-      type: object
     DeviceType:
       enum:
       - ARFoundation
@@ -2340,36 +1742,44 @@ components:
         reconstructions:
         - reconstruction:
             capture_session_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-            queue_position: 2
+            phase: canonicalizing_images
+            queue_position: 7
             manifest:
               key: ""
             created_at: 2000-01-23T04:56:07.000+00:00
+            error_count: 0
             error: error
-            progress_attempt: 5
-            progress_current: 1
+            progress_attempt: 2
+            lease_heartbeat_at: 2000-01-23T04:56:07.000+00:00
+            progress_current: 5
             updated_at: 2000-01-23T04:56:07.000+00:00
             progress_total: 5
-            manifest_version: 6
-            queue_depth: 7
+            manifest_version: 1
+            scheduler_blocked: true
+            lease_attempt: 6
+            queue_depth: 9
             id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-            requeue_count: 0
             status: queued
           localization_map_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         - reconstruction:
             capture_session_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-            queue_position: 2
+            phase: canonicalizing_images
+            queue_position: 7
             manifest:
               key: ""
             created_at: 2000-01-23T04:56:07.000+00:00
+            error_count: 0
             error: error
-            progress_attempt: 5
-            progress_current: 1
+            progress_attempt: 2
+            lease_heartbeat_at: 2000-01-23T04:56:07.000+00:00
+            progress_current: 5
             updated_at: 2000-01-23T04:56:07.000+00:00
             progress_total: 5
-            manifest_version: 6
-            queue_depth: 7
+            manifest_version: 1
+            scheduler_blocked: true
+            lease_attempt: 6
+            queue_depth: 9
             id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-            requeue_count: 0
             status: queued
           localization_map_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         capture_session:
@@ -2396,19 +1806,23 @@ components:
       example:
         reconstruction:
           capture_session_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          queue_position: 2
+          phase: canonicalizing_images
+          queue_position: 7
           manifest:
             key: ""
           created_at: 2000-01-23T04:56:07.000+00:00
+          error_count: 0
           error: error
-          progress_attempt: 5
-          progress_current: 1
+          progress_attempt: 2
+          lease_heartbeat_at: 2000-01-23T04:56:07.000+00:00
+          progress_current: 5
           updated_at: 2000-01-23T04:56:07.000+00:00
           progress_total: 5
-          manifest_version: 6
-          queue_depth: 7
+          manifest_version: 1
+          scheduler_blocked: true
+          lease_attempt: 6
+          queue_depth: 9
           id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          requeue_count: 0
           status: queued
         localization_map_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
       properties:
@@ -2469,281 +1883,81 @@ components:
       - z
       title: Float4
       type: object
-    GroupBatchCreate:
-      example:
-        parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        name: name
-        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-      properties:
-        id:
-          format: uuid
-          title: Id
-          type: string
-        name:
-          title: Name
-          type: string
-        parent_id:
-          format: uuid
-          nullable: true
-          title: Parent Id
-          type: string
-      required:
-      - id
-      - name
-      title: GroupBatchCreate
-      type: object
-    GroupBatchUpdate:
-      example:
-        parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        name: name
-        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-      properties:
-        id:
-          format: uuid
-          title: Id
-          type: string
-        name:
-          nullable: true
-          title: Name
-          type: string
-        parent_id:
-          format: uuid
-          nullable: true
-          title: Parent Id
-          type: string
-      required:
-      - id
-      title: GroupBatchUpdate
-      type: object
-    GroupCreate:
-      example:
-        parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        name: name
-        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-      properties:
-        id:
-          format: uuid
-          nullable: true
-          title: Id
-          type: string
-        name:
-          title: Name
-          type: string
-        parent_id:
-          format: uuid
-          nullable: true
-          title: Parent Id
-          type: string
-      required:
-      - name
-      title: GroupCreate
-      type: object
-    GroupRead:
-      example:
-        updated_at: 2000-01-23T04:56:07.000+00:00
-        parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        name: name
-        created_at: 2000-01-23T04:56:07.000+00:00
-        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-      properties:
-        id:
-          format: uuid
-          title: Id
-          type: string
-        created_at:
-          description: datetime with the constraint that the value must have timezone
-            info
-          format: date-time
-          title: Created At
-          type: string
-        updated_at:
-          description: datetime with the constraint that the value must have timezone
-            info
-          format: date-time
-          title: Created At
-          type: string
-        name:
-          title: Name
-          type: string
-        parent_id:
-          format: uuid
-          nullable: true
-          title: Parent Id
-          type: string
-      required:
-      - created_at
-      - id
-      - name
-      - updated_at
-      title: GroupRead
-      type: object
-    LabelType:
-      enum:
-      - automatic
-      - text
-      - image
-      title: LabelType
-      type: string
-    LayerBatchUpdate:
-      example:
-        name: name
-        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-      properties:
-        id:
-          format: uuid
-          title: Id
-          type: string
-        name:
-          nullable: true
-          title: Name
-          type: string
-      required:
-      - id
-      title: LayerBatchUpdate
-      type: object
-    LayerCreate:
-      example:
-        name: name
-        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-      properties:
-        id:
-          format: uuid
-          nullable: true
-          title: Id
-          type: string
-        name:
-          title: Name
-          type: string
-      required:
-      - name
-      title: LayerCreate
-      type: object
-    LayerRead:
-      example:
-        updated_at: 2000-01-23T04:56:07.000+00:00
-        name: name
-        created_at: 2000-01-23T04:56:07.000+00:00
-        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-      properties:
-        id:
-          format: uuid
-          title: Id
-          type: string
-        created_at:
-          description: datetime with the constraint that the value must have timezone
-            info
-          format: date-time
-          title: Created At
-          type: string
-        updated_at:
-          description: datetime with the constraint that the value must have timezone
-            info
-          format: date-time
-          title: Created At
-          type: string
-        name:
-          title: Name
-          type: string
-      required:
-      - created_at
-      - id
-      - name
-      - updated_at
-      title: LayerRead
-      type: object
-    LinkType:
-      enum:
-      - none
-      - address
-      - annotation
-      - image_list
-      title: LinkType
-      type: string
     LocalizationEvaluationCreate:
       example:
         pipeline_version: pipeline_version
-        err_r_deg: 4.145608029883936
-        num_inliers: 9
-        ransac_threshold: 0.8008281904610115
-        inlier_ratio: 2.3021358869347655
+        err_r_deg: 7.386281948385884
+        num_inliers: 2
+        ransac_threshold: 1.4658129805029452
+        inlier_ratio: 7.061401241503109
         pnp_covariance:
         - ""
         - ""
-        num_correspondences: 2
-        inlier_coverage: 1.4658129805029452
+        num_correspondences: 5
+        inlier_coverage: 9.301444243932576
         reconstruction_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        frame_timestamp: 6
-        err_t_m: 7.386281948385884
+        frame_timestamp: 0
+        err_t_m: 4.145608029883936
         id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        query_image_diagonal_px: 5.962133916683182
-        num_matches: 3
+        num_matches: 5
+        query_image_diagonal_px: 2.027123023002322
         se3_residual:
         - ""
         - ""
-        reproj_error_median: 5.637376656633329
-        retrieval_top_k: 7
+        retrieval_top_k: 6
+        reproj_error_median: 3.616076749251911
         succeeded: true
       properties:
         reconstruction_id:
           format: uuid
           title: Reconstruction Id
           type: string
-        id:
-          format: uuid
-          nullable: true
-          title: Id
-          type: string
+        frame_timestamp:
+          title: Frame Timestamp
+          type: integer
+        retrieval_top_k:
+          title: Retrieval Top K
+          type: integer
         ransac_threshold:
           format: double
           title: Ransac Threshold
           type: number
-        frame_timestamp:
-          title: Frame Timestamp
+        pipeline_version:
+          title: Pipeline Version
+          type: string
+        succeeded:
+          title: Succeeded
+          type: boolean
+        num_correspondences:
+          title: Num Correspondences
           type: integer
+        num_matches:
+          title: Num Matches
+          type: integer
+        num_inliers:
+          title: Num Inliers
+          type: integer
+        inlier_ratio:
+          format: double
+          title: Inlier Ratio
+          type: number
         inlier_coverage:
           format: double
           title: Inlier Coverage
-          type: number
-        query_image_diagonal_px:
-          format: double
-          title: Query Image Diagonal Px
           type: number
         reproj_error_median:
           format: double
           title: Reproj Error Median
           type: number
-        inlier_ratio:
+        query_image_diagonal_px:
           format: double
-          title: Inlier Ratio
+          title: Query Image Diagonal Px
           type: number
-        retrieval_top_k:
-          title: Retrieval Top K
-          type: integer
-        num_inliers:
-          title: Num Inliers
-          type: integer
-        num_matches:
-          title: Num Matches
-          type: integer
-        num_correspondences:
-          title: Num Correspondences
-          type: integer
-        succeeded:
-          title: Succeeded
-          type: boolean
-        pipeline_version:
-          title: Pipeline Version
+        id:
+          format: uuid
+          nullable: true
+          title: Id
           type: string
-        err_r_deg:
-          format: double
-          nullable: true
-          title: Err R Deg
-          type: number
-        err_t_m:
-          format: double
-          nullable: true
-          title: Err T M
-          type: number
         pnp_covariance:
           items: {}
           nullable: true
@@ -2754,6 +1968,16 @@ components:
           nullable: true
           title: Se3 Residual
           type: array
+        err_t_m:
+          format: double
+          nullable: true
+          title: Err T M
+          type: number
+        err_r_deg:
+          format: double
+          nullable: true
+          title: Err R Deg
+          type: number
       required:
       - frame_timestamp
       - inlier_coverage
@@ -2773,101 +1997,91 @@ components:
     LocalizationEvaluationRead:
       example:
         pipeline_version: pipeline_version
-        err_r_deg: 4.145608029883936
-        num_inliers: 9
-        ransac_threshold: 0.8008281904610115
-        inlier_ratio: 2.3021358869347655
+        err_r_deg: 7.386281948385884
+        num_inliers: 2
+        ransac_threshold: 1.4658129805029452
+        inlier_ratio: 7.061401241503109
         created_at: 2000-01-23T04:56:07.000+00:00
         pnp_covariance:
         - ""
         - ""
-        num_correspondences: 2
-        inlier_coverage: 1.4658129805029452
+        num_correspondences: 5
+        inlier_coverage: 9.301444243932576
         updated_at: 2000-01-23T04:56:07.000+00:00
         reconstruction_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        frame_timestamp: 6
-        err_t_m: 7.386281948385884
+        frame_timestamp: 0
+        err_t_m: 4.145608029883936
         id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        query_image_diagonal_px: 5.962133916683182
-        num_matches: 3
+        num_matches: 5
+        query_image_diagonal_px: 2.027123023002322
         se3_residual:
         - ""
         - ""
-        reproj_error_median: 5.637376656633329
-        retrieval_top_k: 7
+        retrieval_top_k: 6
+        reproj_error_median: 3.616076749251911
         succeeded: true
       properties:
-        reconstruction_id:
-          format: uuid
-          title: Reconstruction Id
-          type: string
-        id:
-          format: uuid
-          title: Id
-          type: string
-        ransac_threshold:
-          format: double
-          title: Ransac Threshold
-          type: number
-        frame_timestamp:
-          title: Frame Timestamp
-          type: integer
-        updated_at:
-          description: datetime with the constraint that the value must have timezone
-            info
-          format: date-time
-          title: Created At
-          type: string
-        inlier_coverage:
-          format: double
-          title: Inlier Coverage
-          type: number
         created_at:
           description: datetime with the constraint that the value must have timezone
             info
           format: date-time
           title: Created At
           type: string
-        query_image_diagonal_px:
+        updated_at:
+          description: datetime with the constraint that the value must have timezone
+            info
+          format: date-time
+          title: Created At
+          type: string
+        reconstruction_id:
+          format: uuid
+          title: Reconstruction Id
+          type: string
+        frame_timestamp:
+          title: Frame Timestamp
+          type: integer
+        retrieval_top_k:
+          title: Retrieval Top K
+          type: integer
+        ransac_threshold:
           format: double
-          title: Query Image Diagonal Px
+          title: Ransac Threshold
+          type: number
+        pipeline_version:
+          title: Pipeline Version
+          type: string
+        succeeded:
+          title: Succeeded
+          type: boolean
+        num_correspondences:
+          title: Num Correspondences
+          type: integer
+        num_matches:
+          title: Num Matches
+          type: integer
+        num_inliers:
+          title: Num Inliers
+          type: integer
+        inlier_ratio:
+          format: double
+          title: Inlier Ratio
+          type: number
+        inlier_coverage:
+          format: double
+          title: Inlier Coverage
           type: number
         reproj_error_median:
           format: double
           title: Reproj Error Median
           type: number
-        inlier_ratio:
+        query_image_diagonal_px:
           format: double
-          title: Inlier Ratio
+          title: Query Image Diagonal Px
           type: number
-        retrieval_top_k:
-          title: Retrieval Top K
-          type: integer
-        num_inliers:
-          title: Num Inliers
-          type: integer
-        num_matches:
-          title: Num Matches
-          type: integer
-        num_correspondences:
-          title: Num Correspondences
-          type: integer
-        succeeded:
-          title: Succeeded
-          type: boolean
-        pipeline_version:
-          title: Pipeline Version
+        id:
+          format: uuid
+          title: Id
           type: string
-        err_r_deg:
-          format: double
-          nullable: true
-          title: Err R Deg
-          type: number
-        err_t_m:
-          format: double
-          nullable: true
-          title: Err T M
-          type: number
         pnp_covariance:
           items: {}
           nullable: true
@@ -2878,6 +2092,16 @@ components:
           nullable: true
           title: Se3 Residual
           type: array
+        err_t_m:
+          format: double
+          nullable: true
+          title: Err T M
+          type: number
+        err_r_deg:
+          format: double
+          nullable: true
+          title: Err R Deg
+          type: number
       required:
       - created_at
       - frame_timestamp
@@ -2899,16 +2123,16 @@ components:
       type: object
     LocalizationMapBatchUpdate:
       example:
-        rotation_x: 5.637376656633329
+        rotation_x: 5.962133916683182
         color: 9
         rotation_w: 7.061401241503109
         active: true
         rotation_z: 2.3021358869347655
-        rotation_y: 0.8008281904610115
+        rotation_y: 5.637376656633329
         lighting: 3
-        position_x: 6.027456183070403
-        position_y: 1.4658129805029452
-        position_z: 5.962133916683182
+        position_x: 0.8008281904610115
+        position_y: 6.027456183070403
+        position_z: 1.4658129805029452
         name: name
         reconstruction_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -2918,15 +2142,6 @@ components:
           nullable: true
           title: Reconstruction Id
           type: string
-        id:
-          format: uuid
-          title: Id
-          type: string
-        rotation_y:
-          format: double
-          nullable: true
-          title: Rotation Y
-          type: number
         position_x:
           format: double
           nullable: true
@@ -2947,6 +2162,11 @@ components:
           nullable: true
           title: Rotation X
           type: number
+        rotation_y:
+          format: double
+          nullable: true
+          title: Rotation Y
+          type: number
         rotation_z:
           format: double
           nullable: true
@@ -2957,38 +2177,42 @@ components:
           nullable: true
           title: Rotation W
           type: number
-        color:
-          nullable: true
-          title: Color
-          type: integer
         active:
           nullable: true
           title: Active
           type: boolean
-        lighting:
+        color:
           nullable: true
-          title: Lighting
+          title: Color
           type: integer
+        id:
+          format: uuid
+          title: Id
+          type: string
         name:
           nullable: true
           title: Name
           type: string
+        lighting:
+          nullable: true
+          title: Lighting
+          type: integer
       required:
       - id
       title: LocalizationMapBatchUpdate
       type: object
     LocalizationMapCreate:
       example:
-        rotation_x: 5.637376656633329
+        rotation_x: 5.962133916683182
         color: 9
         rotation_w: 7.061401241503109
         active: true
         rotation_z: 2.3021358869347655
-        rotation_y: 0.8008281904610115
+        rotation_y: 5.637376656633329
         lighting: 3
-        position_x: 6.027456183070403
-        position_y: 1.4658129805029452
-        position_z: 5.962133916683182
+        position_x: 0.8008281904610115
+        position_y: 6.027456183070403
+        position_z: 1.4658129805029452
         name: name
         reconstruction_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -2997,15 +2221,6 @@ components:
           format: uuid
           title: Reconstruction Id
           type: string
-        id:
-          format: uuid
-          nullable: true
-          title: Id
-          type: string
-        rotation_y:
-          format: double
-          title: Rotation Y
-          type: number
         position_x:
           format: double
           title: Position X
@@ -3022,6 +2237,10 @@ components:
           format: double
           title: Rotation X
           type: number
+        rotation_y:
+          format: double
+          title: Rotation Y
+          type: number
         rotation_z:
           format: double
           title: Rotation Z
@@ -3030,21 +2249,26 @@ components:
           format: double
           title: Rotation W
           type: number
-        color:
-          title: Color
-          type: integer
         active:
           nullable: true
           title: Active
           type: boolean
-        lighting:
-          nullable: true
-          title: Lighting
+        color:
+          title: Color
           type: integer
+        id:
+          format: uuid
+          nullable: true
+          title: Id
+          type: string
         name:
           nullable: true
           title: Name
           type: string
+        lighting:
+          nullable: true
+          title: Lighting
+          type: integer
       required:
       - color
       - position_x
@@ -3059,34 +2283,38 @@ components:
       type: object
     LocalizationMapRead:
       example:
-        rotation_x: 5.637376656633329
+        rotation_x: 5.962133916683182
         color: 9
         rotation_w: 7.061401241503109
         created_at: 2000-01-23T04:56:07.000+00:00
         active: true
         rotation_z: 2.3021358869347655
-        rotation_y: 0.8008281904610115
+        rotation_y: 5.637376656633329
         lighting: 3
-        position_x: 6.027456183070403
-        position_y: 1.4658129805029452
-        position_z: 5.962133916683182
+        position_x: 0.8008281904610115
+        position_y: 6.027456183070403
         updated_at: 2000-01-23T04:56:07.000+00:00
+        position_z: 1.4658129805029452
         name: name
         reconstruction_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
       properties:
+        created_at:
+          description: datetime with the constraint that the value must have timezone
+            info
+          format: date-time
+          title: Created At
+          type: string
+        updated_at:
+          description: datetime with the constraint that the value must have timezone
+            info
+          format: date-time
+          title: Created At
+          type: string
         reconstruction_id:
           format: uuid
           title: Reconstruction Id
           type: string
-        id:
-          format: uuid
-          title: Id
-          type: string
-        rotation_y:
-          format: double
-          title: Rotation Y
-          type: number
         position_x:
           format: double
           title: Position X
@@ -3103,12 +2331,10 @@ components:
           format: double
           title: Rotation X
           type: number
-        updated_at:
-          description: datetime with the constraint that the value must have timezone
-            info
-          format: date-time
-          title: Created At
-          type: string
+        rotation_y:
+          format: double
+          title: Rotation Y
+          type: number
         rotation_z:
           format: double
           title: Rotation Z
@@ -3117,26 +2343,24 @@ components:
           format: double
           title: Rotation W
           type: number
-        color:
-          title: Color
-          type: integer
-        created_at:
-          description: datetime with the constraint that the value must have timezone
-            info
-          format: date-time
-          title: Created At
-          type: string
         active:
           title: Active
           type: boolean
-        lighting:
-          nullable: true
-          title: Lighting
+        color:
+          title: Color
           type: integer
+        id:
+          format: uuid
+          title: Id
+          type: string
         name:
           nullable: true
           title: Name
           type: string
+        lighting:
+          nullable: true
+          title: Lighting
+          type: integer
       required:
       - active
       - color
@@ -3155,17 +2379,17 @@ components:
       type: object
     LocalizationMapUpdate:
       example:
-        position_x: 6.027456183070403
-        position_y: 1.4658129805029452
-        position_z: 5.962133916683182
-        rotation_x: 5.637376656633329
+        position_x: 0.8008281904610115
+        position_y: 6.027456183070403
+        position_z: 1.4658129805029452
+        rotation_x: 5.962133916683182
         color: 9
         rotation_w: 7.061401241503109
         name: name
         reconstruction_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
         active: true
         rotation_z: 2.3021358869347655
-        rotation_y: 0.8008281904610115
+        rotation_y: 5.637376656633329
         lighting: 3
       properties:
         reconstruction_id:
@@ -3173,11 +2397,6 @@ components:
           nullable: true
           title: Reconstruction Id
           type: string
-        rotation_y:
-          format: double
-          nullable: true
-          title: Rotation Y
-          type: number
         position_x:
           format: double
           nullable: true
@@ -3198,6 +2417,11 @@ components:
           nullable: true
           title: Rotation X
           type: number
+        rotation_y:
+          format: double
+          nullable: true
+          title: Rotation Y
+          type: number
         rotation_z:
           format: double
           nullable: true
@@ -3208,22 +2432,22 @@ components:
           nullable: true
           title: Rotation W
           type: number
-        color:
-          nullable: true
-          title: Color
-          type: integer
         active:
           nullable: true
           title: Active
           type: boolean
-        lighting:
+        color:
           nullable: true
-          title: Lighting
+          title: Color
           type: integer
         name:
           nullable: true
           title: Name
           type: string
+        lighting:
+          nullable: true
+          title: Lighting
+          type: integer
       title: LocalizationMapUpdate
       type: object
     LocalizationMetrics:
@@ -3392,468 +2616,6 @@ components:
       - metrics
       title: MapLocalization
       type: object
-    NodeBatchCreate:
-      example:
-        rotation_x: 5.962133916683182
-        rotation_w: 2.3021358869347655
-        label_scale: 2.027123023002322
-        link: link
-        active: true
-        rotation_z: 0.8008281904610115
-        label_type: automatic
-        rotation_y: 5.637376656633329
-        label: label
-        label_height: 3.616076749251911
-        label_width: 9.301444243932576
-        link_type: none
-        position_x: 7.061401241503109
-        position_y: 6.027456183070403
-        layer_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        position_z: 1.4658129805029452
-        parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        name: name
-        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-      properties:
-        id:
-          format: uuid
-          title: Id
-          type: string
-        rotation_z:
-          format: double
-          title: Rotation Z
-          type: number
-        position_y:
-          format: double
-          title: Position Y
-          type: number
-        position_z:
-          format: double
-          title: Position Z
-          type: number
-        rotation_x:
-          format: double
-          title: Rotation X
-          type: number
-        rotation_y:
-          format: double
-          title: Rotation Y
-          type: number
-        rotation_w:
-          format: double
-          title: Rotation W
-          type: number
-        position_x:
-          format: double
-          title: Position X
-          type: number
-        link_type:
-          $ref: "#/components/schemas/LinkType"
-        label_type:
-          $ref: "#/components/schemas/LabelType"
-        active:
-          nullable: true
-          title: Active
-          type: boolean
-        layer_id:
-          format: uuid
-          nullable: true
-          title: Layer Id
-          type: string
-        parent_id:
-          format: uuid
-          nullable: true
-          title: Parent Id
-          type: string
-        label_width:
-          format: double
-          nullable: true
-          title: Label Width
-          type: number
-        label_height:
-          format: double
-          nullable: true
-          title: Label Height
-          type: number
-        label_scale:
-          format: double
-          nullable: true
-          title: Label Scale
-          type: number
-        link:
-          nullable: true
-          title: Link
-          type: string
-        label:
-          nullable: true
-          title: Label
-          type: string
-        name:
-          nullable: true
-          title: Name
-          type: string
-      required:
-      - id
-      - label_type
-      - link_type
-      - position_x
-      - position_y
-      - position_z
-      - rotation_w
-      - rotation_x
-      - rotation_y
-      - rotation_z
-      title: NodeBatchCreate
-      type: object
-    NodeBatchUpdate:
-      example:
-        rotation_x: 5.962133916683182
-        rotation_w: 2.3021358869347655
-        label_scale: 2.027123023002322
-        link: link
-        active: true
-        rotation_z: 0.8008281904610115
-        label_type: automatic
-        rotation_y: 5.637376656633329
-        label: label
-        label_height: 3.616076749251911
-        label_width: 9.301444243932576
-        link_type: none
-        position_x: 7.061401241503109
-        position_y: 6.027456183070403
-        layer_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        position_z: 1.4658129805029452
-        parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        name: name
-        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-      properties:
-        id:
-          format: uuid
-          title: Id
-          type: string
-        rotation_z:
-          format: double
-          nullable: true
-          title: Rotation Z
-          type: number
-        position_y:
-          format: double
-          nullable: true
-          title: Position Y
-          type: number
-        position_z:
-          format: double
-          nullable: true
-          title: Position Z
-          type: number
-        rotation_x:
-          format: double
-          nullable: true
-          title: Rotation X
-          type: number
-        rotation_y:
-          format: double
-          nullable: true
-          title: Rotation Y
-          type: number
-        rotation_w:
-          format: double
-          nullable: true
-          title: Rotation W
-          type: number
-        position_x:
-          format: double
-          nullable: true
-          title: Position X
-          type: number
-        link_type:
-          $ref: "#/components/schemas/LinkType"
-        label_type:
-          $ref: "#/components/schemas/LabelType"
-        active:
-          nullable: true
-          title: Active
-          type: boolean
-        layer_id:
-          format: uuid
-          nullable: true
-          title: Layer Id
-          type: string
-        parent_id:
-          format: uuid
-          nullable: true
-          title: Parent Id
-          type: string
-        label_width:
-          format: double
-          nullable: true
-          title: Label Width
-          type: number
-        label_height:
-          format: double
-          nullable: true
-          title: Label Height
-          type: number
-        label_scale:
-          format: double
-          nullable: true
-          title: Label Scale
-          type: number
-        link:
-          nullable: true
-          title: Link
-          type: string
-        label:
-          nullable: true
-          title: Label
-          type: string
-        name:
-          nullable: true
-          title: Name
-          type: string
-      required:
-      - id
-      title: NodeBatchUpdate
-      type: object
-    NodeCreate:
-      example:
-        rotation_x: 5.962133916683182
-        rotation_w: 2.3021358869347655
-        label_scale: 2.027123023002322
-        link: link
-        active: true
-        rotation_z: 0.8008281904610115
-        label_type: automatic
-        rotation_y: 5.637376656633329
-        label: label
-        label_height: 3.616076749251911
-        label_width: 9.301444243932576
-        link_type: none
-        position_x: 7.061401241503109
-        position_y: 6.027456183070403
-        layer_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        position_z: 1.4658129805029452
-        parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        name: name
-        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-      properties:
-        id:
-          format: uuid
-          nullable: true
-          title: Id
-          type: string
-        rotation_z:
-          format: double
-          title: Rotation Z
-          type: number
-        position_y:
-          format: double
-          title: Position Y
-          type: number
-        position_z:
-          format: double
-          title: Position Z
-          type: number
-        rotation_x:
-          format: double
-          title: Rotation X
-          type: number
-        rotation_y:
-          format: double
-          title: Rotation Y
-          type: number
-        rotation_w:
-          format: double
-          title: Rotation W
-          type: number
-        position_x:
-          format: double
-          title: Position X
-          type: number
-        link_type:
-          $ref: "#/components/schemas/LinkType"
-        label_type:
-          $ref: "#/components/schemas/LabelType"
-        active:
-          nullable: true
-          title: Active
-          type: boolean
-        layer_id:
-          format: uuid
-          nullable: true
-          title: Layer Id
-          type: string
-        parent_id:
-          format: uuid
-          nullable: true
-          title: Parent Id
-          type: string
-        label_width:
-          format: double
-          nullable: true
-          title: Label Width
-          type: number
-        label_height:
-          format: double
-          nullable: true
-          title: Label Height
-          type: number
-        label_scale:
-          format: double
-          nullable: true
-          title: Label Scale
-          type: number
-        link:
-          nullable: true
-          title: Link
-          type: string
-        label:
-          nullable: true
-          title: Label
-          type: string
-        name:
-          nullable: true
-          title: Name
-          type: string
-      required:
-      - label_type
-      - link_type
-      - position_x
-      - position_y
-      - position_z
-      - rotation_w
-      - rotation_x
-      - rotation_y
-      - rotation_z
-      title: NodeCreate
-      type: object
-    NodeRead:
-      example:
-        rotation_x: 5.962133916683182
-        rotation_w: 2.3021358869347655
-        label_scale: 2.027123023002322
-        link: link
-        created_at: 2000-01-23T04:56:07.000+00:00
-        active: true
-        rotation_z: 0.8008281904610115
-        label_type: automatic
-        rotation_y: 5.637376656633329
-        label: label
-        label_height: 3.616076749251911
-        label_width: 9.301444243932576
-        link_type: none
-        position_x: 7.061401241503109
-        position_y: 6.027456183070403
-        layer_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        position_z: 1.4658129805029452
-        updated_at: 2000-01-23T04:56:07.000+00:00
-        parent_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        name: name
-        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-      properties:
-        id:
-          format: uuid
-          title: Id
-          type: string
-        rotation_z:
-          format: double
-          title: Rotation Z
-          type: number
-        position_y:
-          format: double
-          title: Position Y
-          type: number
-        position_z:
-          format: double
-          title: Position Z
-          type: number
-        rotation_x:
-          format: double
-          title: Rotation X
-          type: number
-        rotation_y:
-          format: double
-          title: Rotation Y
-          type: number
-        created_at:
-          description: datetime with the constraint that the value must have timezone
-            info
-          format: date-time
-          title: Created At
-          type: string
-        rotation_w:
-          format: double
-          title: Rotation W
-          type: number
-        updated_at:
-          description: datetime with the constraint that the value must have timezone
-            info
-          format: date-time
-          title: Created At
-          type: string
-        position_x:
-          format: double
-          title: Position X
-          type: number
-        link_type:
-          $ref: "#/components/schemas/LinkType"
-        label_type:
-          $ref: "#/components/schemas/LabelType"
-        active:
-          title: Active
-          type: boolean
-        layer_id:
-          format: uuid
-          nullable: true
-          title: Layer Id
-          type: string
-        parent_id:
-          format: uuid
-          nullable: true
-          title: Parent Id
-          type: string
-        label_width:
-          format: double
-          nullable: true
-          title: Label Width
-          type: number
-        label_height:
-          format: double
-          nullable: true
-          title: Label Height
-          type: number
-        label_scale:
-          format: double
-          nullable: true
-          title: Label Scale
-          type: number
-        link:
-          nullable: true
-          title: Link
-          type: string
-        label:
-          nullable: true
-          title: Label
-          type: string
-        name:
-          nullable: true
-          title: Name
-          type: string
-      required:
-      - active
-      - created_at
-      - id
-      - label_type
-      - link_type
-      - position_x
-      - position_y
-      - position_z
-      - rotation_w
-      - rotation_x
-      - rotation_y
-      - rotation_z
-      - updated_at
-      title: NodeRead
-      type: object
     PhaseTiming:
       example:
         phase: phase
@@ -3921,52 +2683,68 @@ components:
     ReconstructionCreate:
       example:
         capture_session_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        lease_heartbeat_at: 2000-01-23T04:56:07.000+00:00
+        lease_attempt: 6
         id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        requeue_count: 0
+        error_count: 0
       properties:
+        capture_session_id:
+          format: uuid
+          title: Capture Session Id
+          type: string
+        error_count:
+          nullable: true
+          title: Error Count
+          type: integer
+        lease_attempt:
+          nullable: true
+          title: Lease Attempt
+          type: integer
         id:
           format: uuid
           nullable: true
           title: Id
           type: string
-        requeue_count:
+        lease_heartbeat_at:
+          description: datetime with the constraint that the value must have timezone
+            info
+          format: date-time
           nullable: true
-          title: Requeue Count
-          type: integer
-        capture_session_id:
-          format: uuid
-          nullable: true
-          title: Capture Session Id
+          title: Lease Heartbeat At
           type: string
+      required:
+      - capture_session_id
       title: ReconstructionCreate
       type: object
     ReconstructionCreateWithOptions:
       example:
         options:
-          ransac_max_error: 7.061401241503109
-          pair_vio_em_max_rotation_disagreement_deg: 1.4894159098541704
-          ransac_min_inlier_ratio: 9.301444243932576
+          ransac_max_error: 9.301444243932576
+          pair_vio_em_max_rotation_disagreement_deg: 6.84685269835264
+          ransac_min_inlier_ratio: 3.616076749251911
           held_out_frame_timestamps:
-          - 4
-          - 4
-          bundle_adjustment_global_function_tolerance: 1.2315135367772556
-          pair_vio_em_max_translation_direction_deg: 6.84685269835264
-          retrieval_min_score: 2.3021358869347655
-          pose_prior_position_sigma_m: 1.0246457001441578
-          deterministic_seed: 6
-          retrieval_neighbors: 5
-          pair_vio_em_min_baseline_m: 7.457744773683766
-          max_keypoints_per_image: 1
-          mapper_filter_max_reprojection_error: 4.145608029883936
-          keyframe_min_distance_m: 1.4658129805029452
-          triangulation_minimum_angle: 2.027123023002322
-          bundle_adjustment_global_frames_ratio: 7.386281948385884
-          two_view_min_num_inliers: 3
-          sequential_window_m: 5.962133916683182
+          - 5
+          - 5
+          bundle_adjustment_global_function_tolerance: 1.0246457001441578
+          pair_vio_em_max_translation_direction_deg: 7.457744773683766
+          retrieval_min_score: 7.061401241503109
+          pose_prior_position_sigma_m: 1.4894159098541704
+          deterministic_seed: 1
+          retrieval_neighbors: 2
+          pair_vio_em_min_baseline_m: 1.1730742509559433
+          max_keypoints_per_image: 4
+          mapper_filter_max_reprojection_error: 7.386281948385884
+          keyframe_min_distance_m: 5.962133916683182
+          triangulation_minimum_angle: 4.145608029883936
+          bundle_adjustment_global_frames_ratio: 1.2315135367772556
+          two_view_min_num_inliers: 2
+          sequential_window_m: 5.637376656633329
         create:
           capture_session_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          lease_heartbeat_at: 2000-01-23T04:56:07.000+00:00
+          lease_attempt: 6
           id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-          requeue_count: 0
+          error_count: 0
       properties:
         create:
           $ref: "#/components/schemas/ReconstructionCreate"
@@ -4003,7 +2781,12 @@ components:
         map_viewpoint_diversity: 1.4894159098541704
         stereo_verified_match_inliers_mean: 2.027123023002322
         map_avg_track_length: 1.0246457001441578
+        successful: false
       properties:
+        successful:
+          default: false
+          description: "True if the reconstruction produced a model, false otherwise."
+          type: boolean
         reprojection_pixel_error_50th_percentile:
           description: Median reprojection error in pixels across all valid 2D observations
             in registered images.
@@ -4117,26 +2900,26 @@ components:
       type: object
     ReconstructionOptions:
       example:
-        ransac_max_error: 7.061401241503109
-        pair_vio_em_max_rotation_disagreement_deg: 1.4894159098541704
-        ransac_min_inlier_ratio: 9.301444243932576
+        ransac_max_error: 9.301444243932576
+        pair_vio_em_max_rotation_disagreement_deg: 6.84685269835264
+        ransac_min_inlier_ratio: 3.616076749251911
         held_out_frame_timestamps:
-        - 4
-        - 4
-        bundle_adjustment_global_function_tolerance: 1.2315135367772556
-        pair_vio_em_max_translation_direction_deg: 6.84685269835264
-        retrieval_min_score: 2.3021358869347655
-        pose_prior_position_sigma_m: 1.0246457001441578
-        deterministic_seed: 6
-        retrieval_neighbors: 5
-        pair_vio_em_min_baseline_m: 7.457744773683766
-        max_keypoints_per_image: 1
-        mapper_filter_max_reprojection_error: 4.145608029883936
-        keyframe_min_distance_m: 1.4658129805029452
-        triangulation_minimum_angle: 2.027123023002322
-        bundle_adjustment_global_frames_ratio: 7.386281948385884
-        two_view_min_num_inliers: 3
-        sequential_window_m: 5.962133916683182
+        - 5
+        - 5
+        bundle_adjustment_global_function_tolerance: 1.0246457001441578
+        pair_vio_em_max_translation_direction_deg: 7.457744773683766
+        retrieval_min_score: 7.061401241503109
+        pose_prior_position_sigma_m: 1.4894159098541704
+        deterministic_seed: 1
+        retrieval_neighbors: 2
+        pair_vio_em_min_baseline_m: 1.1730742509559433
+        max_keypoints_per_image: 4
+        mapper_filter_max_reprojection_error: 7.386281948385884
+        keyframe_min_distance_m: 5.962133916683182
+        triangulation_minimum_angle: 4.145608029883936
+        bundle_adjustment_global_frames_ratio: 1.2315135367772556
+        two_view_min_num_inliers: 2
+        sequential_window_m: 5.637376656633329
       properties:
         deterministic_seed:
           description: PRNG seed and single-threaded gate for reproducible reconstructions;
@@ -4144,7 +2927,7 @@ components:
           nullable: true
           type: integer
         keyframe_min_distance_m:
-          default: 1.0
+          default: 0.1
           description: Minimum VIO-translation distance (meters) between successive
             kept keyframes; frames closer to the last kept frame than this are dropped
             before feature extraction.
@@ -4266,28 +3049,40 @@ components:
           type: array
       title: ReconstructionOptions
       type: object
+    ReconstructionPhase:
+      enum:
+      - canonicalizing_images
+      - extracting_features
+      - training_opq_matrix
+      - training_product_quantizer
+      - matching_features
+      - verifying_geometry
+      - reconstructing
+      - resuming
+      title: ReconstructionPhase
+      type: string
     ReconstructionReadWithQueue:
       example:
         capture_session_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        queue_position: 2
+        phase: canonicalizing_images
+        queue_position: 7
         manifest:
           key: ""
         created_at: 2000-01-23T04:56:07.000+00:00
+        error_count: 0
         error: error
-        progress_attempt: 5
-        progress_current: 1
+        progress_attempt: 2
+        lease_heartbeat_at: 2000-01-23T04:56:07.000+00:00
+        progress_current: 5
         updated_at: 2000-01-23T04:56:07.000+00:00
         progress_total: 5
-        manifest_version: 6
-        queue_depth: 7
+        manifest_version: 1
+        scheduler_blocked: true
+        lease_attempt: 6
+        queue_depth: 9
         id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
-        requeue_count: 0
         status: queued
       properties:
-        id:
-          format: uuid
-          title: Id
-          type: string
         created_at:
           description: datetime with the constraint that the value must have timezone
             info
@@ -4300,22 +3095,34 @@ components:
           format: date-time
           title: Created At
           type: string
-        requeue_count:
-          title: Requeue Count
-          type: integer
+        capture_session_id:
+          format: uuid
+          title: Capture Session Id
+          type: string
         status:
           $ref: "#/components/schemas/ReconstructionStatus"
-        manifest_version:
-          title: Manifest Version
+        error_count:
+          title: Error Count
+          type: integer
+        lease_attempt:
+          title: Lease Attempt
           type: integer
         manifest:
           additionalProperties: {}
           title: Manifest
           type: object
-        capture_session_id:
+        manifest_version:
+          title: Manifest Version
+          type: integer
+        id:
           format: uuid
+          title: Id
+          type: string
+        phase:
+          $ref: "#/components/schemas/ReconstructionPhase"
+        error:
           nullable: true
-          title: Capture Session Id
+          title: Error
           type: string
         progress_current:
           nullable: true
@@ -4329,9 +3136,12 @@ components:
           nullable: true
           title: Progress Attempt
           type: integer
-        error:
+        lease_heartbeat_at:
+          description: datetime with the constraint that the value must have timezone
+            info
+          format: date-time
           nullable: true
-          title: Error
+          title: Lease Heartbeat At
           type: string
         queue_position:
           nullable: true
@@ -4339,12 +3149,17 @@ components:
         queue_depth:
           nullable: true
           type: integer
+        scheduler_blocked:
+          nullable: true
+          type: boolean
       required:
+      - capture_session_id
       - created_at
+      - error_count
       - id
+      - lease_attempt
       - manifest
       - manifest_version
-      - requeue_count
       - status
       - updated_at
       title: ReconstructionReadWithQueue
@@ -4352,16 +3167,10 @@ components:
     ReconstructionStatus:
       enum:
       - queued
-      - extracting_features
-      - matching_features
-      - training_opq_matrix
-      - training_product_quantizer
-      - verifying_geometry
-      - verifying_rig_geometry
-      - reconstructing
+      - working
       - succeeded
       - failed
-      - cancelled
+      - paused
       title: ReconstructionStatus
       type: string
     ReconstructionTarUploadRequest:
@@ -4529,6 +3338,57 @@ components:
       example:
         status_code: 400
         detail: Bad Request
+        extra: {}
+      properties:
+        status_code:
+          type: integer
+        detail:
+          type: string
+        extra:
+          $ref: "#/components/schemas/get_capture_sessions_400_response_extra"
+      required:
+      - detail
+      - status_code
+      type: object
+    delete_capture_session_409_response:
+      description: Capture Delete Refused Exception
+      example:
+        status_code: 409
+        detail: Conflict
+        extra: {}
+      properties:
+        status_code:
+          type: integer
+        detail:
+          type: string
+        extra:
+          $ref: "#/components/schemas/get_capture_sessions_400_response_extra"
+      required:
+      - detail
+      - status_code
+      type: object
+    delete_capture_session_404_response:
+      description: Not Found Exception
+      example:
+        status_code: 404
+        detail: Not Found
+        extra: {}
+      properties:
+        status_code:
+          type: integer
+        detail:
+          type: string
+        extra:
+          $ref: "#/components/schemas/get_capture_sessions_400_response_extra"
+      required:
+      - detail
+      - status_code
+      type: object
+    delete_reconstruction_409_response:
+      description: Reconstruction Delete Refused Exception
+      example:
+        status_code: 409
+        detail: Conflict
         extra: {}
       properties:
         status_code:

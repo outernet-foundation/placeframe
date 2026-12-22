@@ -3,6 +3,7 @@
   "rootNamespace": "",
   "references": [
     "Placeframe.Core",
+    "Placeframe.Core.ARFoundation",
     "Unity.Mathematics",
     "PlaceframeApiClient",
     "UnityEngine.TestRunner",

@@ -1,0 +1,68 @@
+requires: ">=0.10.0"
+repository: ghcr.io/outernet-foundation/placeframe
+project_name: placeframe
+gateway_port: 8443
+platforms:
+  - linux/amd64
+
+base_images:
+  ALPINE_IMAGE: "docker.io/library/alpine:3.20"
+  UV_BASE_IMAGE: "ghcr.io/astral-sh/uv:{uv}-python3.13-trixie-slim"
+  GOLANG_IMAGE: "docker.io/library/golang:1.25-alpine"
+  LOKI_IMAGE: "docker.io/grafana/loki:3.5.0"
+  ALLOY_IMAGE: "docker.io/grafana/alloy:v1.9.0"
+  GRAFANA_IMAGE: "docker.io/grafana/grafana:11.6.0"
+  POSTGIS_IMAGE: "docker.io/postgis/postgis:16-3.4-alpine"
+  SEAWEEDFS_IMAGE: "docker.io/chrislusf/seaweedfs:4.47"
+  KEYCLOAK_IMAGE: "quay.io/keycloak/keycloak:26.8.1"
+  NGROK_IMAGE: "docker.io/ngrok/ngrok:3.39.13-alpine"
+  SEAWEEDFS_AUDIT_IMAGE: "docker.io/fluent/fluent-bit:5.1.2"
+  INITIALIZE_S3_IMAGE: "docker.io/amazon/aws-cli:2.36.9"
+  NEURAL_NETWORKS_BASE:
+    dockerfile: images/neural-networks-base/Dockerfile
+    axis:
+      TORCH_DEVICE: [cuda, rocm]
+
+services:
+  auth:
+    options:
+      keycloak:
+        workloads:
+          - keycloak.yaml
+  core:
+    workloads:
+      - api.yaml
+      - lease-server.yaml
+      - reconstructor.yaml
+      - localizer.yaml
+      - gpu-orchestrator.yaml
+    ports:
+      - {service: api, host_ip: 127.0.0.1, published: 5679, target: 5678}
+      - {service: lease-server, host_ip: 127.0.0.1, published: 5683, target: 5678}
+      - {service: gpu-orchestrator, host_ip: 127.0.0.1, published: 5687, target: {listener: http}}
+      - {service: seaweedfs-admin, published: 59001, target: 59001}
+  tunnel:
+    options:
+      ngrok:
+        workloads:
+          - ngrok.yaml
+        ports:
+          - service: ngrok
+            published: 4040
+            target: 4040
+
+k8s:
+  workloads:
+    - api.yaml
+    - lease-server.yaml
+    - keycloak.yaml
+    - reconstructor.yaml
+    - localizer.yaml
+  vars:
+    TORCH_DEVICE: cuda
+    RELOAD: "false"
+    DEBUG_API: "false"
+    DEBUG_WAIT_API: "false"
+  charts:
+    loki: "oci://ghcr.io/grafana/helm-charts/loki:7.3.0"
+    grafana: "oci://ghcr.io/grafana/helm-charts/grafana:10.5.15"

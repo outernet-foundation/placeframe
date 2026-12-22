@@ -1,0 +1,52 @@
+name: Integrate
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [dev]
+
+concurrency:
+  group: integrate-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mirror-images:
+    permissions:
+      contents: read
+      packages: write
+    uses: outernet-foundation/github-actions-toolkit/.github/workflows/mirror.yml@bae9203465c78890b1c7dfe9baf7c36ebc49bd5e
+
+  preflight:
+    needs: [mirror-images]
+    permissions:
+      contents: read
+      packages: read
+    uses: outernet-foundation/github-actions-toolkit/.github/workflows/preflight.yml@bae9203465c78890b1c7dfe9baf7c36ebc49bd5e
+
+  compile-check-unity:
+    needs: [preflight]
+    permissions:
+      contents: read
+      packages: write
+    uses: outernet-foundation/github-actions-toolkit/.github/workflows/compile-check-unity.yml@bae9203465c78890b1c7dfe9baf7c36ebc49bd5e
+    secrets:
+      unity-email: ${{ secrets.UNITY_EMAIL }}
+      unity-password: ${{ secrets.UNITY_PASSWORD }}
+      unity-serial: ${{ secrets.UNITY_SERIAL }}
+
+  build-docker:
+    needs: [preflight]
+    permissions:
+      contents: read
+      packages: write
+    uses: outernet-foundation/github-actions-toolkit/.github/workflows/build-docker.yml@bae9203465c78890b1c7dfe9baf7c36ebc49bd5e
+
+  release-pr-builds:
+    needs: [build-docker, compile-check-unity]
+    permissions:
+      contents: write
+      packages: read
+    uses: outernet-foundation/github-actions-toolkit/.github/workflows/release-pr-builds.yml@bae9203465c78890b1c7dfe9baf7c36ebc49bd5e

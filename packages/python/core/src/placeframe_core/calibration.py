@@ -1,20 +1,17 @@
 from __future__ import annotations
 
+import logging
 import math
-import sys
 from pathlib import Path
 
-from numpy import interp, log1p
+from numpy import diag, dtype, float64, interp, log1p, ndarray
 from pydantic import BaseModel
 
+logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 2
 
-# Sentinel `pipeline_version` value that bypasses the pipeline-version check in
-# `load_global_calibration`. Use only with placeholder calibrations whose values
-# don't depend on the inference pipeline (zeroed weights, fixed sigma_meas
-# constants). A real calibration fit against a real corpus must pin to the
-# localizer image's CONTEXT_SHA so any pipeline change forces a paired refit.
+SCHEMA_VERSION = 3
+
 PLACEHOLDER_PIPELINE_VERSION = "placeholder"
 
 
@@ -84,9 +81,17 @@ class CalibrationArtifact(BaseModel):
     tight: ToleranceModel
     loose: ToleranceModel
     sigma_meas_alpha: float
-    sigma_meas_beta: float
+    # Variance floors added to the measurement covariance's diagonal: rad² on the three rotation
+    # axes, m² on the three translation axes. Separate because one number can't be a sensible floor
+    # in both units.
+    sigma_meas_beta_rotation: float
+    sigma_meas_beta_translation: float
     loose_min: float
     tight_min: float
+
+    def measurement_covariance_floor(self) -> ndarray[tuple[int, int], dtype[float64]]:
+        """The 6x6 floor, ordered [rotation, translation] like the covariance it is added to."""
+        return diag([self.sigma_meas_beta_rotation] * 3 + [self.sigma_meas_beta_translation] * 3)
 
     def write(self, path: Path) -> None:
         path.write_text(self.model_dump_json(indent=2) + "\n", encoding="utf-8")
@@ -102,7 +107,7 @@ def load_global_calibration(path: Path, expected_pipeline_version: str) -> Calib
             f"Global calibration not found at {path}. "
             f"Expected pipeline version: {expected_pipeline_version}. "
             f"Run scripts/fit_calibration.py against this pipeline and commit "
-            f"the resulting workloads/localizer/calibration/global.json."
+            f"the resulting images/localizer/calibration/global.json."
         )
 
     calibration = CalibrationArtifact.read(path)
@@ -114,13 +119,12 @@ def load_global_calibration(path: Path, expected_pipeline_version: str) -> Calib
         )
 
     if calibration.pipeline_version == PLACEHOLDER_PIPELINE_VERSION:
-        print(
-            f"WARNING: loading placeholder calibration from {path}. "
-            f"Pipeline-version check bypassed (expected {expected_pipeline_version}). "
-            "Tight/loose confidence gates are no-ops; outputs are not trustworthy. "
+        logger.warning(
+            "loading placeholder calibration from %s. Pipeline-version check bypassed (expected %s). "
+            "Confidence values and gate thresholds come from hand-tuned weights, not a fit corpus. "
             "Refit via scripts/fit_calibration.py before relying on calibrated confidences.",
-            file=sys.stderr,
-            flush=True,
+            path,
+            expected_pipeline_version,
         )
         return calibration
 

@@ -1,143 +1,67 @@
 # Placeframe
 
-Placeframe is a tool for connecting physical places to shared XR reference frames, using any XR device that provides developer access to a color camera. It is free, open source, and designed to be easily self-hosted.
+Placeframe is a self-hosted visual positioning system: capture a place once, then localize any camera-equipped device against that map, on infrastructure you control.
 
-## Why This Tool Exists
+Shared reference frames are what multi-device AR runs on, and getting one usually means a hosted positioning service where your camera imagery and your maps live in a vendor's cloud, under terms that can change. Placeframe is for teams who need that capability on their own infrastructure: industrial sites, research labs, cultural venues, anyone who cannot hand camera feeds to a third party. Placeframe is a project of [The Outernet Foundation](https://outernetfoundation.org).
 
-**Placeframe** solves a problem known as "relocalization", or the determination of an XR device's position and rotation in space, relative to a previously established, canonical reference frame for that space. It is the same sort of problem that is solved by products like:
+[![Integrate](https://github.com/outernet-foundation/placeframe/actions/workflows/integrate.yml/badge.svg)](https://github.com/outernet-foundation/placeframe/actions/workflows/integrate.yml)
+[![Release](https://img.shields.io/github/v/release/outernet-foundation/placeframe?include_prereleases)](https://github.com/outernet-foundation/placeframe/releases)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/outernet-foundation/placeframe/blob/main/LICENSE)
 
-- Niantic Spatial's **Localize** Visual Positioning System (formerly **Lightship VPS**)
-- Microsoft's **Azure Spatial Anchors** (now defunct)
-- Apples's **Shared World Anchors** (visionOS) or **Collaborative Sessions** (iOS)
-- Google's ARCore **Cloud Anchors**
-- Snap's **Connected Lenses**
+**Status:** in active development. The current architecture ships as prereleases, ahead of the stable line that carries the earlier server stack. Moving between the two is covered by the [migration guide](https://outernet-foundation.github.io/placeframe/migration-2.0/). The tested envelope is room and building scale, and [known limitations](https://outernet-foundation.github.io/placeframe/Operations/faq-known-limitations/) lists the rest.
 
-However, all of these products restrict developer freedom.
+## Quick start
 
-Most of them are incompatible with each other (Apple's own two products aren't even compatible with each other, at time of writing). Most of them require that users stream their camera feeds to private servers, sometimes with the express intention of harvesting monetizable data from those camera feeds. Most of them make it expensive or impossible to maintain complete data sovereignty while using them. One of them (Azure Spatial Anchors) vendor-locked whole companies into their ecosystem and then sunsetted the entire product, leaving those companies stranded without recourse.
+From one GPU host to a verified deployment. The [getting started](https://outernet-foundation.github.io/placeframe/Deployment/getting-started/) guide walks every step, from prerequisites to teardown, and continues into per-user logins with the bundled [Keycloak](https://www.keycloak.org/), bundle selection, and troubleshooting for the first deployment.
 
-And none of them let you get your hands dirty. If you want to expand support to a novel device, or if you hit a weird edge case limitation that only matters to your application, all you can do is complain and cross your fingers.
+## Features
 
-The XR industry, and particularly the AR industry, is already a risky one. And most interesting AR applications fundamentally require the ability to establish shared reference frames between AR devices, a requirement that has historically had nothing but risky, restrictive solutions.
+- **Self-hosted, start to finish.** One Docker host or a Kubernetes cluster, resolved from a single values file, with no vendor cloud anywhere in the loop. ([deployment shapes](https://outernet-foundation.github.io/placeframe/Deployment/deployment-shapes/))
+- **Your data stays yours.** Camera frames are processed on your GPU, and maps and all other state live in your Postgres and your S3-compatible object store. ([security](https://outernet-foundation.github.io/placeframe/Operations/security/))
+- **Apache-2.0, whole stack.** The server, the reconstruction pipeline, and every client. Fork any part of it. ([license](https://github.com/outernet-foundation/placeframe/blob/main/LICENSE))
+- **Capture, map, localize.** Structure-from-motion reconstruction with compressed feature maps, run by GPU workers whose scheduling you control. ([reconstruction](https://outernet-foundation.github.io/placeframe/Concepts/reconstruction/))
+- **Typed clients from one schema.** Python, TypeScript, and C# clients generated from the same OpenAPI schema the server serves, plus a full Unity SDK. ([integration](https://outernet-foundation.github.io/placeframe/Integration/))
+- **Your logins or none.** OIDC against any compliant identity provider, with a Keycloak reference deployment, or anonymous mode for an air-gap LAN. ([client authentication](https://outernet-foundation.github.io/placeframe/Integration/client-auth/))
+- **Observable by default.** Loki and Grafana ship with the stack, with per-service log streams and device log drain. ([monitoring](https://outernet-foundation.github.io/placeframe/Operations/monitoring/))
 
-The lack of a permissive alternative has immeasurably hampered the growth of the AR industry. Placeframe fixes that.
+## How it compares
 
-# Acknowledgements
+The commercial visual positioning services solve the same problem and trade control away for convenience.
 
-Built in association with [The Outernet](https://outernet.nyc), and made possible by a generous donation from The Robert Halper Foundation.
+| Axis | Placeframe | Immersal (Hexagon) | MultiSet AI | Niantic Spatial | Google ARCore | Apple (ARKit / visionOS) |
+|---|---|---|---|---|---|---|
+| Deployment model | Self-hosted on operator hardware, Compose or Kubernetes from one source ([docs](https://outernet-foundation.github.io/placeframe/Deployment/deployment-shapes/)) | Cloud service, [on-device localization](https://developers.immersal.com/docs/immersal-sdk/howdoesitwork/), or on-premise "Private Server" ([Enterprise](https://immersal.com/pricing)) | SaaS, or private cloud, VPC, on-premise, or on-device, all [Enterprise tier](https://multiset.ai/pricing) | Cloud service. [On-premises is an Enterprise feature](https://www.nianticspatial.com/en/pricing), and "on device, edge container or cloud" is [product-page marketing](https://www.nianticspatial.com/products/localize) | Cloud service only, on the [ARCore API endpoint](https://developers.google.com/ar/develop/cloud-anchors) | On-device and peer-to-peer, with [no server component](https://developer.apple.com/documentation/arkit/arworldtrackingconfiguration/iscollaborationenabled) |
+| License | [Apache-2.0 across the whole stack](https://github.com/outernet-foundation/placeframe/blob/main/LICENSE) | Proprietary. The [EULA](https://immersal.com/terms-of-service) keeps map IP with Immersal | Proprietary service. Client SDKs are [source-available](https://github.com/MultiSet-AI), with the [Unity SDK proprietary](https://github.com/MultiSet-AI/multiset-unity-sdk) | Proprietary NSDK under a [revocable, non-sublicensable license](https://www.nianticspatial.com/terms-business) | Proprietary SDKs under [Google's ARCore terms](https://developers.google.com/ar/develop/geospatial) | Proprietary, bundled with [Apple's platform SDKs](https://developer.apple.com/documentation/arkit/arworldtrackingconfiguration/iscollaborationenabled) |
+| Camera data | Processed on your GPU. Nothing leaves your infrastructure ([security](https://outernet-foundation.github.io/placeframe/Operations/security/)) | Cloud queries go to the [Immersal Cloud Service](https://developers.immersal.com/docs/immersal-sdk/howdoesitwork/), or fully on-device with embedded maps | Localization images are [discarded after answering](https://multiset.ai/terms-of-use), unless image storage is turned on, and then kept up to 360 days to improve the service | Camera imagery goes to the cloud, and scans [must be uploaded and processed there](https://www.nianticspatial.com/en/pricing) | Queries are matched by [Google's VPS](https://developers.google.com/ar/develop/geospatial), and Cloud Anchor visual data is [uploaded to Google servers](https://codelabs.developers.google.com/codelabs/arcore-cloud-anchors) | All on-device. Collaboration data is exchanged [peer-to-peer](https://developer.apple.com/documentation/arkit/arworldtrackingconfiguration/iscollaborationenabled), with transport managed by the app |
+| Map ownership | You own captures and maps, stored in your own object storage ([data lifecycle](https://outernet-foundation.github.io/placeframe/Operations/backup-and-data-lifecycle/)) | EULA: IP in maps ("Results") [belongs to Immersal](https://immersal.com/terms-of-service), with an unlimited royalty-free right of use and distribution to the developer | Your content is yours and exportable, but the [localization maps](https://multiset.ai/terms-of-use) the service builds are MultiSet's confidential information | You own generated output, but grant Niantic a perpetual, sublicensable license [covering AI-model training](https://www.nianticspatial.com/terms-business) on uploads and output | Anchors and feature maps are hosted on [Google's endpoint](https://developers.google.com/ar/develop/cloud-anchors). Cloud Anchor TTL is 1 to 365 days, with no map export | No central map. [Shared world anchors](https://developer.apple.com/documentation/arkit/worldanchor/init%28originfromanchortransform:sharedwithnearbyparticipants:%29) do not persist after the session ends |
+| Pricing | No license or per-query fees, and you supply the compute and storage ([license](https://github.com/outernet-foundation/placeframe/blob/main/LICENSE)) | [Free](https://immersal.com/pricing) up to 100 images per map, Pro at $99/month up to 500, Enterprise custom | 30-day full-feature [trial](https://multiset.ai/pricing), then an enterprise quote priced to coverage and usage | [Credit model](https://www.nianticspatial.com/en/pricing): free tier of 20,000 credits per month, roughly 1,500 VPS queries, Plus $20/month, Pro $50/month | [No charge documented](https://developers.googleblog.com/make-the-world-your-canvas-with-the-arcore-geospatial-api/). Current docs list [rate quotas](https://developers.google.com/ar/develop/c/geospatial/api-usage-quota) only | No charge, included with the platform SDKs ([ARKit](https://developer.apple.com/documentation/arkit/arworldtrackingconfiguration/iscollaborationenabled)) |
 
-Powered by [epjecha](https://github.com/epjecha)'s awesome [Stateful](https://github.com/epjecha/StatefulUnity), [ObserveThing](https://github.com/outernet-foundation/ObserveThing), and [Nessle](https://github.com/outernet-foundation/Nessle) Unity packages, for reactive state management and declarative UI in Unity.
+Azure Spatial Anchors is not a column here because Microsoft [retired it on November 21, 2024](https://learn.microsoft.com/en-us/lifecycle/products/azure-spatial-anchors). A cloud-only anchor service switched off with about a year of notice is itself a data point on these axes.
+
+Placeframe trades turnkey breadth for a structural guarantee: query images, maps, and the localization pipeline all stay on hardware you control, under a license you can fork end to end. The commercial platforms above ship more features and larger prebuilt coverage, and none of them can promise that the service you build on exists under the same terms in five years.
+
+## The API console
+
+Every deployment serves an interactive console for its own API at the root of its public URL, described in [the full API surface](https://outernet-foundation.github.io/placeframe/Integration/#the-full-api-surface).
+
+## Clients
+
+Python, TypeScript, and C# clients, generated from the same OpenAPI schema the server serves. Clients and servers ship as matched sets: pin exact versions, and re-pin the whole set when you upgrade a server. Install commands and a tested first-call example for each language are on the [typed clients](https://outernet-foundation.github.io/placeframe/Integration/typed-clients/) page.
+
+## Unity packages
+
+Placeframe ships a Unity SDK through npm scoped registries, added to a project as the [Unity guide](https://outernet-foundation.github.io/placeframe/Integration/unity/) shows.
+
+## Capture tool
+
+The [Placeframe Capture Tool](https://github.com/outernet-foundation/placeframe-capture-tool) is a ready-made Android capture app built on the Unity SDK.
+
+## Acknowledgements
+
+Built by [The Outernet Foundation](https://outernetfoundation.org), and made possible by a generous donation from The Robert Halper Foundation.
 
 Inspired by (and heavily borrowing from) the extremely useful [Hierarchical-Localization](https://github.com/cvg/Hierarchical-Localization) repo.
 
-# Quick Start
+## License
 
-## Requirements
-
-- [uv](https://docs.astral.sh/uv/getting-started/installation/)
-- [Docker Engine](https://docs.docker.com/engine/install/)
-- [Docker Compose](https://docs.docker.com/compose/install/)
-- [NVIDIA CUDA](https://developer.nvidia.com/cuda-downloads) (experimental [ROCm](https://rocm.docs.amd.com/) support also available)
-- One of the two deployment shapes below
-
-## Deployment shapes
-
-Placeframe has two equally-supported ways to make the backend reachable from XR clients. Pick whichever fits your network — both are tested first-class paths.
-
-| | Tunneled via ngrok | Air-gapped on LAN |
-|---|---|---|
-| **Reach** | Public internet | Local network only |
-| **Internet at the host** | Required | Not required |
-| **Transport to clients** | HTTPS (ngrok terminates TLS) | Cleartext HTTP |
-| **Auth** | Keycloak OAuth (default) or disabled | `AUTH_MODE=disabled` (cleartext + OAuth is rejected at boot) |
-| **What clients enter** | `PUBLIC_URL=https://<sub>.ngrok-free.app` | `PUBLIC_URL=http://<host-LAN-IP>:<port>` |
-
-Consumers that layer additional services on top of placeframe (e.g. the Make-it-Sing multiplayer client, which adds a LiveKit server) may require additional ports and a different tunnel agent — see those consumers' own setup docs.
-
-### Tunneled via ngrok
-
-[ngrok](https://ngrok.com) is a tunneling service that forwards HTTP. Placeframe ships with the ngrok agent as a container alongside the stack; one HTTP tunnel covers the gateway, which is all placeframe-on-its-own needs.
-
-1. **Sign up** at [ngrok.com](https://ngrok.com) and grab your authtoken from the dashboard.
-2. **Reserve a domain** (ngrok's free tier gives one static subdomain on `*.ngrok-free.app`; paid tiers can use a custom domain).
-3. **Copy `.env.sample` to `.env`** and fill in:
-
-   | Variable | Value |
-   |---|---|
-   | `PUBLIC_URL` | `https://<your-ngrok-domain>` — the URL Unity clients will hit |
-   | `NGROK_DOMAIN` | `<your-ngrok-domain>` (just the host portion, no scheme) |
-   | `NGROK_AUTHTOKEN` | The token from step 1 |
-
-   The ngrok agent activates when `NGROK_DOMAIN` is set; leaving it empty disables the tunnel.
-
-4. **Bring it up:** `uv run up`. Visit `https://<your-ngrok-domain>` to confirm the gateway is reachable.
-
-### Air-gapped on LAN
-
-For a self-contained deployment with no internet — every XR client on the same LAN as the server — set:
-
-| Variable | Value |
-|---|---|
-| `PUBLIC_URL` | `http://<host-LAN-IP>:<GATEWAY_PORT>`, e.g. `http://192.168.1.100:58080` |
-| `AUTH_MODE` | `disabled` |
-
-Leave `NGROK_DOMAIN` empty — the ngrok container will start and exit cleanly. The gateway serves cleartext HTTP on the LAN; distributing an internal CA to every Unity client is the cert-handling overhead this mode exists to avoid. `AUTH_MODE=keycloak` is rejected against a cleartext `PUBLIC_URL` because OAuth credentials must not flow without TLS.
-
-## Backend
-
-Once `.env` is filled in for your chosen exposure mode, bring up the backend with:
-
-```
-uv run up
-```
-
-You can pass `--attached` to this command in order to stream interlaced server container logs, but this is very difficult to read. The VS Code extension [ms-azuretools.vscode-docker](https://marketplace.visualstudio.com/items?itemName=ms-azuretools.vscode-docker) is a better alternative for easily viewing individual container logs.
-
-To bring down the backend, run:
-
-```
-uv run down
-```
-
-While the server is running, you can visit `${PUBLIC_URL}` in a web browser to browse the OpenAPI schema and test requests.
-
-The backend provides a reference [Keycloak](https://www.keycloak.org/) implementation for authentication and authorization, so you will need to authorize yourself in order to test requests. By default, you can use the username "user", and the password "password". This is configured in the [Keycloak realm configuration file](workloads/auth-initializer/realm-export/placeframe.json).
-
-The backend also includes the following admin UIs, accessible from your public domain:
-
-- **Grafana** (`/grafana/`) — centralized log viewer, aggregating logs from all services via Loki
-- **CloudBeaver** (`/cloudbeaver/`) — web-based database UI for browsing the PostgreSQL database
-
-## Capture Tool
-
-The phone app for capturing and submitting map data, and for validating reconstructed maps by localizing against them, lives in the [placeframe-capture-tool](https://github.com/outernet-foundation/placeframe-capture-tool) repo; Android builds are available on its [releases page](https://github.com/outernet-foundation/placeframe-capture-tool/releases/latest).
-
-## Unity Packages
-
-Placeframe ships Unity packages for communicating with a Placeframe backend deployment: the core relocalization facade, per-stack camera providers (ARFoundation, Magic Leap 2), the generated API client, auth handlers, and structured logging. They are published to npm under the `org.outernet.*` scope and installed via the Unity Package Manager using a [scoped registry](https://docs.unity3d.com/Manual/upm-scoped.html):
-
-| Package | npm |
-|---|---|
-| `org.outernet.placeframe` | [Core](https://www.npmjs.com/package/org.outernet.placeframe) |
-| `org.outernet.placeframe.arfoundation` | [ARFoundation](https://www.npmjs.com/package/org.outernet.placeframe.arfoundation) |
-| `org.outernet.placeframe.magicleap` | [Magic Leap](https://www.npmjs.com/package/org.outernet.placeframe.magicleap) |
-| `org.outernet.placeframe.apiclient` | [API Client](https://www.npmjs.com/package/org.outernet.placeframe.apiclient) |
-| `org.outernet.placeframe.auth` | [Auth](https://www.npmjs.com/package/org.outernet.placeframe.auth) |
-| `org.outernet.logging` | [Logging](https://www.npmjs.com/package/org.outernet.logging) |
-
-Consumers need two scoped registries in `Packages/manifest.json` — npmjs for the `org.outernet` scope, and [UnityNuGet](https://github.com/xoofx/UnityNuGet) for the third-party `org.nuget.*` dependencies (Polly, JsonSubTypes, MathNet.Numerics, ...):
-
-```json
-  "scopedRegistries": [
-    {
-      "name": "npmjs",
-      "url": "https://registry.npmjs.org",
-      "scopes": [ "org.outernet" ]
-    },
-    {
-      "name": "UnityNuGet",
-      "url": "https://unitynuget-registry.openupm.com",
-      "scopes": [ "org.nuget" ]
-    }
-  ]
-```
+[Apache-2.0](https://github.com/outernet-foundation/placeframe/blob/main/LICENSE)

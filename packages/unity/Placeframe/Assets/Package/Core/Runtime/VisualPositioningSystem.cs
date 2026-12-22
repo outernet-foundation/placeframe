@@ -26,6 +26,8 @@ namespace Placeframe.Core
         public float SecondsSinceLastAccept;
         public MeasurementRejection LastRejectionReason;
         public double LastInnovationMahalanobisSquared;
+        public bool LocalizerUnavailable;
+        public int? RetryAfterSeconds;
 
         public static FilterHealth Snapshot() =>
             new FilterHealth
@@ -35,6 +37,8 @@ namespace Placeframe.Core
                 SecondsSinceLastAccept = VisualPositioningSystem.SecondsSinceLastAccept,
                 LastRejectionReason = VisualPositioningSystem.LastRejectionReason,
                 LastInnovationMahalanobisSquared = VisualPositioningSystem.LastInnovationMahalanobisSquared,
+                LocalizerUnavailable = VisualPositioningSystem.LocalizerUnavailable,
+                RetryAfterSeconds = VisualPositioningSystem.RetryAfterSeconds,
             };
     }
 
@@ -47,15 +51,22 @@ namespace Placeframe.Core
         private static IDisposable _localizationSubscription;
         private static IDisposable _slewSubscription;
         private static HashSet<Guid> _maps = new HashSet<Guid>();
-        private static bool _visualizationsVisible = true;
         private static ICameraProvider _cameraProvider;
 
         private static FilterState _state = RelocalizationFilter.InitialState();
 
+        private static double4x4 _anchorEcefFromMap = double4x4.identity;
+        private static double4x4 _anchorMapFromEcef = double4x4.identity;
+        private static Guid? _anchorMapId;
+
         private const int LockupRejectionThreshold = 5;
         private const float LockupSecondsThreshold = 5f;
+        private const int LocalizerUnavailableStatusCode = 503;
+        private const string RetryAfterHeaderName = "Retry-After";
 
         private static float _lastAcceptedTime = -1f;
+        private static bool _localizerUnavailable;
+        private static int? _retryAfterSeconds;
 
         // Diagnostic bypass switches surfaced as toggles in the metrics dialog. Flipped at
         // runtime to A/B individual pipeline stages against the same camera feed without a
@@ -64,14 +75,15 @@ namespace Placeframe.Core
         public static bool BypassInnovationGate;
         public static bool BypassKalman;
 
+        public static bool Initialized { get; private set; }
         public static LocalizationMetrics MostRecentMetrics => _state.MostRecentMetrics;
         public static LocalizationMetrics LastReceivedMetrics { get; private set; }
         public static DefaultApi Api => _api;
         public static bool Localizing => _localizationSubscription != null;
         public static int LocalizationMapCount => _maps.Count;
         public static IEnumerable<Guid> LocalizationMaps => _maps;
-        public static double4x4 EcefToUnityWorldTransform => _state.AlignmentCurrent;
-        public static double4x4 UnityWorldToEcefTransform => _state.AlignmentCurrentInverse;
+        public static double4x4 EcefToUnityWorldTransform => math.mul(_state.AlignmentCurrent, _anchorMapFromEcef);
+        public static double4x4 UnityWorldToEcefTransform => math.mul(_anchorEcefFromMap, _state.AlignmentCurrentInverse);
         public static event Action OnEcefToUnityWorldTransformUpdated;
         public static event Action OnMetricsReceived;
         public static AlignmentUncertainty CurrentUncertainty => RelocalizationFilter.SummariseCovariance(_state.AlignmentCovariance);
@@ -79,6 +91,8 @@ namespace Placeframe.Core
         public static int ConsecutiveRejections => _state.ConsecutiveRejections;
         public static MeasurementRejection LastRejectionReason { get; private set; }
         public static double LastInnovationMahalanobisSquared { get; private set; }
+        public static bool LocalizerUnavailable => _localizerUnavailable;
+        public static int? RetryAfterSeconds => _retryAfterSeconds;
         public static float SecondsSinceLastAccept => _lastAcceptedTime < 0f ? float.PositiveInfinity : Time.realtimeSinceStartup - _lastAcceptedTime;
         public static bool IsLocalizationLost =>
             Localizing && (ConsecutiveRejections > LockupRejectionThreshold || SecondsSinceLastAccept > LockupSecondsThreshold);
@@ -124,6 +138,8 @@ namespace Placeframe.Core
             _slewSubscription = Observable
                 .EveryUpdate(UnityFrameProvider.Update)
                 .Subscribe(_ => ApplyStepResult(RelocalizationFilter.TickSlew(_state, Time.deltaTime)));
+
+            Initialized = true;
         }
 
         public static async UniTask SetLocalizationMaps(double3 ecefPosition, double radius, CancellationToken cancellationToken = default)
@@ -172,31 +188,58 @@ namespace Placeframe.Core
         {
             if (_localizationSubscription != null)
                 throw new InvalidOperationException("VisualPositioningSystem is already localizing");
-            if (_maps.Count == 0)
-                throw new InvalidOperationException("VisualPositioningSystem has no maps loaded; call SetLocalizationMaps or AddLocalizationMap first");
-
+                
             // Re-bootstrap filter history so a Stop→Start cycle is a real recovery, not a no-op against a locked posterior.
             ApplyStepResult(RelocalizationFilter.Reset(_state, _state.AlignmentCurrent));
             _lastAcceptedTime = -1f;
             LastRejectionReason = MeasurementRejection.None;
             LastInnovationMahalanobisSquared = 0.0;
+            _localizerUnavailable = false;
+            _retryAfterSeconds = null;
 
             _localizationSubscription = _cameraProvider
                 // Get camera configuration asynchronously
                 .CameraConfig()
                 // Observe CameraFrames and emit a (PinholeCameraConfig, CameraFrame) tuple for each new CameraFrame
                 .SelectMany(cameraConfig => _cameraProvider.Frames(intervalSeconds).Select(frame => (cameraConfig, frame)))
+                // Skip frames when there are no maps to localize against
+                .SkipWhile(_ => _maps.Count == 0)
                 // Localize this client using each new CameraFrame
                 .SubscribeAwait(
                     async (data, cancellationToken) => await Localize(data.cameraConfig, data.frame, cancellationToken),
                     // Localize throws for empty server responses and for the in-flight race where the last map is
                     // removed mid-frame; per-measurement filter rejections (confidence floor, innovation gate) are
                     // silent log-and-skip inside ApplyMeasurement.
-                    onErrorResume: exception => LogDebug(exception.Message),
+                    onErrorResume: HandleLocalizeError,
                     onCompleted: _ => { },
                     // Skip frames if they pile up
                     awaitOperation: AwaitOperation.Drop
                 );
+        }
+
+        public static void HandleLocalizeError(Exception exception)
+        {
+            LogDebug(exception.Message);
+            if (exception is not ApiException apiException || apiException.ErrorCode != LocalizerUnavailableStatusCode)
+            {
+                _localizerUnavailable = false;
+                _retryAfterSeconds = null;
+                return;
+            }
+
+            _localizerUnavailable = true;
+            _retryAfterSeconds = null;
+            if (apiException.Headers == null)
+                return;
+
+            foreach (var header in apiException.Headers)
+            {
+                if (!string.Equals(header.Key, RetryAfterHeaderName, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (int.TryParse(header.Value.FirstOrDefault(), out var retryAfterSeconds))
+                    _retryAfterSeconds = retryAfterSeconds;
+                return;
+            }
         }
 
         public static void StopLocalizing()
@@ -239,6 +282,9 @@ namespace Placeframe.Core
                 cancellationToken: cancellationToken
             );
 
+            _localizerUnavailable = false;
+            _retryAfterSeconds = null;
+
             if (localizationResults.Count == 0)
                 throw new InvalidOperationException("Localization failed");
 
@@ -249,6 +295,15 @@ namespace Placeframe.Core
 
             LastReceivedMetrics = localizationResult.Metrics;
             OnMetricsReceived?.Invoke();
+
+            if (_anchorMapId != localizationResult.Id)
+            {
+                _anchorEcefFromMap = RelocalizationFilter.MapTransformUnityBasis(localizationResult);
+                _anchorMapFromEcef = math.inverse(_anchorEcefFromMap);
+                _anchorMapId = localizationResult.Id;
+                LogDebug($"step=alignment.anchor mapId={localizationResult.Id}");
+                OnEcefToUnityWorldTransformUpdated?.Invoke();
+            }
 
             var priorTranslation = _state.AlignmentMean.Position();
             var options = new ApplyMeasurementOptions { BypassInnovationGate = BypassInnovationGate, BypassKalman = BypassKalman };
@@ -321,7 +376,7 @@ namespace Placeframe.Core
 
         public static void SetEcefToUnityTransform(double4x4 ecefToUnityTransform)
         {
-            ApplyStepResult(RelocalizationFilter.Reset(_state, ecefToUnityTransform));
+            ApplyStepResult(RelocalizationFilter.Reset(_state, math.mul(ecefToUnityTransform, _anchorEcefFromMap)));
         }
 
         public static UniTask<List<LocalizationMapRead>> GetLocalizationMaps(

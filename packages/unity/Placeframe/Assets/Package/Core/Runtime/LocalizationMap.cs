@@ -143,7 +143,8 @@ namespace Placeframe.Core
                     $"LocalizationMap got map data mapId={mapID} reconstructionId={mapData.ReconstructionId}"
                 );
 
-                var local = VisualPositioningSystem.EcefToUnityWorld(
+                var geoPose = GetComponent<GeoPose>();
+                geoPose.SetEcefTransform(
                     new double3(mapData.PositionX, mapData.PositionY, mapData.PositionZ),
                     new quaternion(
                         (float)mapData.RotationX,
@@ -152,9 +153,6 @@ namespace Placeframe.Core
                         (float)mapData.RotationW
                     )
                 );
-
-                transform.position = local.position;
-                transform.rotation = local.rotation;
 
                 VisualPositioningSystem.LogDebug(
                     $"LocalizationMap fetching points mapId={mapID} reconstructionId={mapData.ReconstructionId}"
@@ -230,12 +228,13 @@ namespace Placeframe.Core
             {
                 var point = points[i];
                 var vertexBase = i * 4;
+                var linearColor = ((Color)point.color).linear;
 
                 for (var corner = 0; corner < 4; corner++)
                 {
                     vertices[vertexBase + corner] = point.position;
                     corners[vertexBase + corner] = QuadCorners[corner];
-                    colors[vertexBase + corner] = point.color;
+                    colors[vertexBase + corner] = linearColor;
                 }
 
                 var indexBase = i * 6;

@@ -6,20 +6,28 @@ dependencies = []
 
 
 [dependency-groups]
-dev = ["build-scripts", "scripts", "basedpyright>=1.39.10", "ruff>=0.14.11", "pytest>=8.0.0", "pytest-asyncio>=0.24.0", "unity-devkit>=0.1.18"]
+dev = [
+    "scripts",
+    "basedpyright>=1.39.10",
+    "ruff>=0.14.11",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
+    "aiosqlite>=0.20.0",
+    "unity-devkit>=0.3.6",
+    "pyyaml>=6.0",
+]
 
 [tool.uv.workspace]
 members = [
-    "workloads/database-manager",
-    "workloads/s3-initializer",
-    "workloads/nebius-gpu-autoscaler",
-    "workloads/api",
-    "workloads/auth-initializer",
-    "workloads/lease-server",
-    "workloads/localizer",
-    "workloads/orchestrator",
-    "workloads/rathole-client",
-    "workloads/reconstructor",
+    "images/database-manager",
+    "images/s3-initializer",
+    "images/nebius-gpu-autoscaler",
+    "images/api",
+    "images/auth-initializer",
+    "images/lease-server",
+    "images/localizer",
+    "images/gpu-orchestrator",
+    "images/reconstructor",
     "packages/python/core",
     "packages/python/common",
     "packages/python/neural-networks",
@@ -28,7 +36,6 @@ members = [
     "packages/generated/python/api-client",
     "packages/generated/python/lease-server-client",
     "packages/generated/python/localizer-client",
-    "build",
     "scripts",
 ]
 
@@ -44,7 +51,7 @@ config-settings-package.placeframe-localizer-client = { editable_mode = "compat"
 # across members) instead of the member directory. The neural-networks accelerator groups are
 # declared identically by the localizer and reconstructor but consumed only by the
 # neural-networks-base image, which is not a workspace member.
-group-export-dirs = { "neural-networks-*" = "workloads/neural-networks-base" }
+group-export-dirs = { "neural-networks-*" = "images/neural-networks-base" }
 
 [tool.python-devkit.preflight]
 # The battery's sync step needs every workspace member plus the cpu accelerator extra so
@@ -62,7 +69,6 @@ placeframe-lease-server-client = { workspace = true }
 placeframe-localizer-client = { workspace = true }
 placeframe_api_client = { workspace = true }
 dirtorch = { workspace = true }
-build-scripts = { workspace = true }
 scripts = { workspace = true }
 lightglue = { git = "https://github.com/cvg/LightGlue.git" }
 
@@ -71,20 +77,23 @@ venvPath = "."
 venv = ".venv"
 typeCheckingMode = "strict"
 include = [
-    "build/**/src/**/*.py",
-    "build/**/src/**/*.pyi",
-    "workloads/**/src/**/*.py",
-    "workloads/**/src/**/*.pyi",
+    "images/**/src/**/*.py",
+    "images/**/src/**/*.pyi",
     "packages/**/src/**/*.py",
     "packages/**/src/**/*.pyi",
     "scripts/**/src/**/*.py",
     "scripts/**/src/**/*.pyi",
 ]
-# cesium codegen and combine target the pre-0.1.21 unity-devkit license API
-ignore = [
-    "build/src/build_scripts/cesium/codegen.py",
-    "build/src/build_scripts/cesium/combine.py",
-]
 
 [tool.pytest.ini_options]
-testpaths = ["build/tests", "packages/python/common/tests", "scripts/tests", "workloads/nebius-gpu-autoscaler/tests", "workloads/s3-initializer/tests"]
+testpaths = [
+    "packages/python/common/tests",
+    "packages/python/core/tests",
+    "scripts/tests",
+    "images/s3-initializer/tests",
+    "images/api/tests",
+    "images/gpu-orchestrator/tests",
+    "images/lease-server/tests",
+    "images/nebius-gpu-autoscaler/tests",
+]
+pythonpath = ["images/api"]

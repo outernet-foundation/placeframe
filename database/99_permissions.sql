@@ -1,0 +1,4 @@
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO placeframe_api_user;
+GRANT SELECT, UPDATE ON ALL TABLES IN SCHEMA public TO placeframe_orchestration_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA auth TO placeframe_auth_user;
+GRANT SELECT ON ALL TABLES IN SCHEMA auth TO placeframe_api_user;
