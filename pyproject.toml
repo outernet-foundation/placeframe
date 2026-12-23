@@ -21,6 +21,7 @@ dev = [
 members = [
     "images/database-manager",
     "images/s3-initializer",
+    "images/nebius-gpu-autoscaler",
     "images/api",
     "images/auth-initializer",
     "images/lease-server",
@@ -93,5 +94,6 @@ testpaths = [
     "images/api/tests",
     "images/gpu-orchestrator/tests",
     "images/lease-server/tests",
+    "images/nebius-gpu-autoscaler/tests",
 ]
 pythonpath = ["images/api"]

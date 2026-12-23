@@ -172,6 +172,34 @@ Each service reads its environment and validates it at boot through a pydantic s
 | `S3_SECRET_KEY` | string | unset | optional | S3 secret key; required when S3_ENDPOINT_URL is set. |
 | `RECONSTRUCTIONS_BUCKET` | string | - | required | S3 bucket the localizer loads reconstruction maps from. |
 
+### nebius-gpu-autoscaler
+
+| Env var | Type | Default | Required | Description |
+|---|---|---|---|---|
+| `NEBIUS_PROJECT_ID` | string | - | required | Nebius project the autoscaler creates GPU VMs in. |
+| `NEBIUS_SUBNET_ID` | string | - | required | Nebius subnet each GPU VM's network interface joins. |
+| `NEBIUS_SECURITY_GROUP_ID` | string | - | required | Nebius security group attached to each GPU VM. |
+| `NEBIUS_SERVICE_ACCOUNT_ID` | string | - | required | Nebius service account the autoscaler authenticates as. |
+| `NEBIUS_PUBLIC_KEY_ID` | string | - | required | ID of the service account's registered public key. |
+| `NEBIUS_PRIVATE_KEY` | string | - | required | PEM-encoded RSA private key of the Nebius service account. |
+| `NEBIUS_PLATFORM` | string | - | required | Nebius compute platform for GPU VMs, e.g. gpu-l40s-d. |
+| `NEBIUS_PRESET` | string | - | required | Nebius resource preset for GPU VMs, e.g. 1gpu-16vcpu-96gb. |
+| `NEBIUS_IMAGE_FAMILY` | string | - | required | Nebius image family each GPU VM's boot disk is created from. |
+| `NEBIUS_DISK_TYPE` | string | - | required | Nebius boot disk type, e.g. NETWORK_SSD. |
+| `NEBIUS_BOOT_DISK_GB` | integer | - | required | Boot disk size in GiB for each GPU VM. |
+| `NEBIUS_INSTANCE_NAME` | string | - | required | Name prefix for GPU VMs; a random suffix makes each name unique. |
+| `K3S_MASTER_IP` | string | - | required | Public IP of the k3s server that GPU VMs join. |
+| `K3S_NODE_TOKEN` | string | - | required | k3s node token GPU VMs use to join the cluster. |
+| `SSH_PUBLIC_KEY` | string | - | required | SSH public key authorized on each GPU VM. |
+| `GPU_NODE_LABEL` | string | - | required | Node label GPU VMs register with, e.g. placeframe.io/gpu=true. |
+| `MAX_GPU_NODES` | integer | - | required | Maximum number of GPU VMs the autoscaler runs at once. |
+| `POLL_INTERVAL_SECONDS` | integer | - | required | Seconds between reconcile passes. |
+| `IDLE_TIMEOUT_SECONDS` | integer | - | required | Seconds a GPU node may sit idle before its VM is deleted. |
+| `MAX_LIFETIME_SECONDS` | integer | - | required | Seconds after which a GPU VM is deleted regardless of load. |
+| `BOOT_TIMEOUT_SECONDS` | integer | 900 | optional | Seconds a GPU VM may run without joining the cluster before it is deleted. |
+| `NAMESPACE` | string | placeframe | optional | Namespace the reconstructor pods run in. |
+| `DRY_RUN` | boolean | false | optional | Log intended actions without creating or deleting anything. |
+
 ### reconstructor
 
 | Env var | Type | Default | Required | Description |
