@@ -23,10 +23,13 @@ import mmap
 import struct
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator, cast
+from typing import TYPE_CHECKING, Iterator, cast
 
 import numpy as np
 from numpy.typing import NDArray  # noqa: TID251 — tracked in PLE-233
+
+if TYPE_CHECKING:
+    from .insv_correction import StitchCorrection
 
 # ISO base media file format container boxes worth descending into while
 # looking for sv3d, which lives under the video sample entry.
@@ -189,17 +192,29 @@ def sample_frames(path: Path, count: int, width: int | None = None) -> Iterator[
         capture.release()
 
 
-def frames(path: Path, stride: int = 1, width: int | None = None) -> Iterator[tuple[int, NDArray[np.uint8]]]:
+def _refuse_correction(path: Path, correction: StitchCorrection | None) -> None:
+    if correction is not None:
+        raise ValueError(f"a stitch correction applies only to an Insta360 .insv; {path.name} is not one")
+
+
+def frames(
+    path: Path, stride: int = 1, width: int | None = None, correction: StitchCorrection | None = None
+) -> Iterator[tuple[int, NDArray[np.uint8]]]:
     """Yield (frame index, BGR frame) for every `stride`-th frame. Needs the `video` extra.
 
     `width` is a hint as in `sample_frames`: stitching an .insv at the size wanted is far
-    cheaper than stitching it at full resolution and scaling down.
+    cheaper than stitching it at full resolution and scaling down. `correction` stitches an .insv
+    with insv_correction's rolling-shutter and lens corrections.
     """
-    from . import insv
+    from . import insv, insv_correction
 
     if insv.is_insv(path):
-        yield from insv.equirect_frames(path, stride, width)
+        if correction is None:
+            yield from insv.equirect_frames(path, stride, width)
+        else:
+            yield from insv_correction.corrected_frames(path, correction, stride, width)
         return
+    _refuse_correction(path, correction)
     import cv2
 
     capture = cv2.VideoCapture(str(path))
@@ -219,17 +234,23 @@ def frames(path: Path, stride: int = 1, width: int | None = None) -> Iterator[tu
         capture.release()
 
 
-def frames_at(path: Path, indices: list[int], width: int | None = None) -> Iterator[tuple[int, NDArray[np.uint8]]]:
+def frames_at(
+    path: Path, indices: list[int], width: int | None = None, correction: StitchCorrection | None = None
+) -> Iterator[tuple[int, NDArray[np.uint8]]]:
     """Yield (frame index, BGR frame) at exactly these frames, in order. Needs the `video` extra.
 
     For going back to a few stretches of a video after a first pass -- the frames around a tag,
-    say -- without decoding the rest. `width` is a hint, as in `frames`.
+    say -- without decoding the rest. `width` is a hint and `correction` an option, as in `frames`.
     """
-    from . import insv
+    from . import insv, insv_correction
 
     if insv.is_insv(path):
-        yield from insv.equirect_frames_at(path, indices, width)
+        if correction is None:
+            yield from insv.equirect_frames_at(path, indices, width)
+        else:
+            yield from insv_correction.corrected_frames_at(path, indices, correction, width)
         return
+    _refuse_correction(path, correction)
     import cv2
 
     capture = cv2.VideoCapture(str(path))

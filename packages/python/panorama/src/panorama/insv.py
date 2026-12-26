@@ -88,6 +88,7 @@ GYRO_RADPS_PER_COUNT = np.radians(1 / 16.4)
 # lens 0's OpenCV axes (x right, y down, z out of the lens) in terms of the IMU's: x = IMU z, ...
 LENS0_FROM_IMU = np.array([[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
 CALIBRATION_FIELD = 54  # the Mei model, both lenses
+READOUT_FIELD = 25  # a double, taken to be the sensor readout in ms (see read_readout_s)
 VIDEO_SIZE_FIELD = 19  # {1: width, 2: height} of each lens video
 CROP_FIELD = 27  # {1: sensor w, 2: sensor h, 3: crop w, 4: crop h}
 FIT_FRAMES = 5  # frames the seam fit samples, spread over the video
@@ -218,6 +219,12 @@ def equirect_width_for(lens: Lens, scale: float) -> int:
     return round(float(px_per_rad) * 2 * np.pi / 64) * 64
 
 
+def read_calibration_string(path: Path) -> str:
+    """The factory calibration as the trailer's metadata record spells it."""
+    meta = _protobuf_fields(trailer_records(path)[METADATA_RECORD])
+    return _bytes_of(meta, CALIBRATION_FIELD).decode()
+
+
 def read_calibration(
     path: Path,
 ) -> tuple[tuple[Lens, Lens], int, float, tuple[tuple[float, float], tuple[float, float]]]:
@@ -246,6 +253,18 @@ def read_calibration(
         for cx, cy in sensor_centres
     ]
     return (lenses[0], lenses[1]), size, scale, (centres[0], centres[1])
+
+
+def read_readout_s(path: Path) -> float:
+    """How long the sensor takes to read a frame out, top row to bottom, in seconds.
+
+    The field is unlabelled. On an X4 it holds 30.76, and the shutter's shear measured against an
+    Insta360 Studio export gives 30.6 +- 1.5 ms, so it is taken to be this time in milliseconds."""
+    meta = _protobuf_fields(trailer_records(path)[METADATA_RECORD])
+    value = float(struct.unpack("<d", _bytes_of(meta, READOUT_FIELD))[0])
+    if not 1.0 < value < 100.0:
+        raise ValueError(f"{path.name}: {value} is not a plausible sensor readout time in ms")
+    return value / 1000
 
 
 def read_lens1_offset(path: Path) -> NDArray[np.float64]:
@@ -343,6 +362,15 @@ def _open(path: Path) -> tuple[InputContainer, list[VideoStream]]:
     for stream in streams:
         stream.thread_type = "AUTO"
     return container, streams
+
+
+def video_timing(path: Path) -> tuple[float, int]:
+    """(frames per second, frame count) from the container header."""
+    container, streams = _open(path)
+    try:
+        return float(streams[0].average_rate or 30), int(streams[0].frames)
+    finally:
+        container.close()
 
 
 def _video_frames(packet: Packet[Stream]) -> list[VideoFrame]:
@@ -554,10 +582,7 @@ def fit_turn(
 def _calibrate_cached(path_str: str, mtime: float) -> DualFisheye:  # noqa: ARG001 — mtime keys the cache
     path = Path(path_str)
     lenses, size, scale, centres = read_calibration(path)
-    container, streams = _open(path)
-    fps = float(streams[0].average_rate or 30)
-    frame_count = int(streams[0].frames)
-    container.close()
+    fps, frame_count = video_timing(path)
     theta = np.radians(np.linspace(0.0, THETA_MAX_DEG + 10, 4000))
     tables = ((theta, lenses[0].radius_px(theta, scale)), (theta, lenses[1].radius_px(theta, scale)))
 
