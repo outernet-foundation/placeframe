@@ -34,6 +34,10 @@ class Correspondences:
     points3d: Floats = field(default_factory=lambda: np.zeros((0, 3)))
     station: list[str] = field(default_factory=list[str])
     crop: list[str] = field(default_factory=list[str])
+    # Pixel of each correspondence's keypoint in its crop, for drawing matches.
+    crop_xy: Floats = field(default_factory=lambda: np.zeros((0, 2)))
+    # Raw LightGlue matches per crop ("station/name"), before lifting and de-duplication.
+    raw_matches: dict[str, int] = field(default_factory=dict[str, int])
 
     def __len__(self) -> int:
         return len(self.query_index)
@@ -46,6 +50,8 @@ class Correspondences:
             self.points3d[kept],
             [self.station[k] for k in kept],
             [self.crop[k] for k in kept],
+            self.crop_xy[kept] if len(self.crop_xy) else self.crop_xy,
+            self.raw_matches,
         )
 
 
@@ -58,19 +64,23 @@ def correspond(matcher: Matcher, query: Features, crops: list[CropFeatures]) -> 
     points3d: list[Floats] = []
     station: list[str] = []
     crop_name: list[str] = []
+    crop_xy: list[Floats] = []
+    raw_matches: dict[str, int] = {}
     for item in crops:
         iq, ic = matcher.match(query, item.features)
         if len(iq) < MIN_CROP_MATCHES:
             continue
+        raw_matches[f"{item.crop.station}/{item.crop.name}"] = len(iq)
         lifted, valid = lift(item.crop, item.features.keypoints[ic])
         if not valid.any():
             continue
         query_index.append(iq[valid])
         points3d.append(lifted[valid])
+        crop_xy.append(item.features.keypoints[ic][valid])
         station += [item.crop.station] * int(valid.sum())
         crop_name += [f"{item.crop.station}/{item.crop.name}"] * int(valid.sum())
     if not query_index:
-        return Correspondences()
+        return Correspondences(raw_matches=raw_matches)
     index = np.concatenate(query_index)
     xyz = np.vstack(points3d)
 
@@ -94,4 +104,6 @@ def correspond(matcher: Matcher, query: Features, crops: list[CropFeatures]) -> 
         xyz[kept],
         [station[k] for k in kept],
         [crop_name[k] for k in kept],
+        np.vstack(crop_xy)[kept],
+        raw_matches,
     )

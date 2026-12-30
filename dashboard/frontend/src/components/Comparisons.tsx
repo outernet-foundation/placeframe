@@ -68,6 +68,8 @@ export function alignmentText(c: ComparisonSummary): string {
   const a = c.alignment;
   if (a.kind === "same map") return "same map";
   if (a.kind === "stored") return `stored alignment${a.name ? ` “${a.name}”` : ""} (scale ${a.scale.toFixed(4)})`;
+  if (a.kind === "chained")
+    return `two stored alignments chained through map ${a.via_map?.slice(0, 8) ?? "?"} (scale ${a.scale.toFixed(4)})`;
   return `Sim(3) fitted to the paired poses: scale ${a.scale.toFixed(4)}, ${a.fit_inliers}/${a.fit_pairs} pairs, rms ${fmt(a.fit_rms_m, 3)} m`;
 }
 

@@ -314,10 +314,28 @@ def localize_images_command(
         float | None, typer.Option(help="Horizontal field of view, if no queries.json gives the focal length")
     ] = None,
     focal_px: Annotated[float | None, typer.Option(help="Focal length in pixels, overriding the rest")] = None,
+    detail: Annotated[
+        bool,
+        typer.Option(
+            "--detail/--no-detail",
+            help="Write per-image match details (details/<index>.json) and the crop images they draw on",
+        ),
+    ] = False,
+    grade: Annotated[
+        str,
+        typer.Option(
+            help="localization: pose every frame passing the looser gates, marking which grade each reached; "
+            "reference: pose only frames precise enough to serve as ground truth"
+        ),
+    ] = "localization",
 ) -> None:
     """Localize a folder of images against a BLK map, writing a dashboard localization run."""
     from . import rig_localize
 
-    result = rig_localize.localize_dir(map_dir, image_dir, run_dir, run_id, reconstruction_id, fov_deg, focal_px)
+    if grade not in rig_localize.GRADES:
+        raise typer.BadParameter(f"--grade must be one of {', '.join(rig_localize.GRADES)}")
+    result = rig_localize.localize_dir(
+        map_dir, image_dir, run_dir, run_id, reconstruction_id, fov_deg, focal_px, detail, grade
+    )
     ok = sum(1 for e in result["images"] if e["status"] == "ok")
     typer.echo(json.dumps({"run_id": run_id, "image_count": len(result["images"]), "valid_count": ok}))

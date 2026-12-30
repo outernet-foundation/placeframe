@@ -108,6 +108,37 @@ function formatDate(iso: string | null): string {
 }
 
 /** A job's current step, as a line to show while it runs. */
+// A BLK map's loop closures: one is shown as is; many (a dozen stations close ~200) as the count and the worst.
+function loopSummary(loops: { rotation_deg: number; translation_mm: number }[]): string | null {
+  if (loops.length === 0) return null;
+  const worstDeg = Math.max(...loops.map((l) => l.rotation_deg));
+  const worstMm = Math.max(...loops.map((l) => l.translation_mm));
+  return loops.length === 1
+    ? `loop ${worstDeg.toFixed(3)}° / ${worstMm.toFixed(0)} mm`
+    : `${loops.length} loops, worst ${worstDeg.toFixed(3)}° / ${worstMm.toFixed(0)} mm`;
+}
+
+// Which gates a BLK localization run posed frames through. undefined: the backend does not report
+// grades, so say nothing; null: a run from before grades, posed through the strict gates alone.
+function gradeBadge(grade: LocalizationSummary["grade"]): ReactNode {
+  if (grade === undefined) return null;
+  if (grade === "localization") {
+    return (
+      <span
+        className="badge"
+        title="Poses every frame passing the localization gates (>= 30 inliers, uncertainty <= 20 cm / 1 deg); each pose says whether it also reached reference grade (>= 60 inliers, <= 3 cm / 0.5 deg)"
+      >
+        localization grade
+      </span>
+    );
+  }
+  return (
+    <span className="badge" title="Poses only frames passing the reference (ground-truth) gates: >= 60 inliers, uncertainty <= 3 cm / 0.5 deg">
+      reference grade
+    </span>
+  );
+}
+
 // Variation of the IMU's scale along a walk, beyond its own noise, worth warning about. Sound 70 m
 // aisles read about 1% or less.
 const SCALE_VARIATION_WARNING = 0.03;
@@ -822,7 +853,7 @@ export function CapturesPage() {
           r.map_point_count != null ? `${r.map_point_count.toLocaleString()} pts (1 cm)` : null,
           r.registered_frame_count != null ? `${r.registered_frame_count} setups registered` : null,
           r.map_image_count != null ? `${r.map_image_count} crops` : null,
-          ...(r.blk?.loops ?? []).map((l) => `loop ${l.rotation_deg.toFixed(3)}° / ${l.translation_mm.toFixed(0)} mm`),
+          loopSummary(r.blk?.loops ?? []),
         ].filter(Boolean)
       : [
       r.map_point_count != null ? `${r.map_point_count.toLocaleString()} pts` : null,
@@ -1005,7 +1036,7 @@ export function CapturesPage() {
         {open && childCount > 0 && (
           <div className="node-children">
             {fusionChildren.map(fusionRunNode)}
-            {children.filter((run) => !isHidden(`run:${run.run_id}`)).map(runNode)}
+            {children.filter((run) => !isHidden(`run:${run.run_id}`)).map((run) => runNode(run, blk))}
           </div>
         )}
       </div>
@@ -1111,7 +1142,7 @@ export function CapturesPage() {
     );
   }
 
-  function runNode(run: LocalizationSummary): ReactNode {
+  function runNode(run: LocalizationSummary, blk = false): ReactNode {
     const done = run.status === "done";
     const showing = resultsOpen.has(run.run_id);
     const runComparisons = comparisons.filter((c) => c.run_id === run.run_id);
@@ -1128,12 +1159,16 @@ export function CapturesPage() {
               {done && (
                 <span className="node-count">
                   {run.valid_count}/{run.image_count} valid poses
+                  {run.grade === "localization" && run.reference_count != null &&
+                    ` (${run.reference_count} reference, ${run.valid_count - run.reference_count} localization grade)`}
                 </span>
               )}
+              {blk && gradeBadge(run.grade)}
             </div>
             <div className="node-meta">
               <span className="mono">{run.image_dir ?? "—"}</span>
               {run.use_chunking != null && <> · {run.use_chunking ? "chunking" : "no chunking"}</>}
+              <> · FoV {run.fov_deg != null ? `${+run.fov_deg.toFixed(1)}°` : "not recorded"}</>
               <span className="mono"> · {run.run_id.slice(0, 8)}</span>
             </div>
             {run.status === "running" && progressBar(run.progress?.completed, run.progress?.total, "images")}
@@ -1289,7 +1324,7 @@ export function CapturesPage() {
           <div className="panel-header">
             <h2>Localization runs without a reconstruction</h2>
           </div>
-          <div className="tree">{tree.orphanRuns.filter((run) => !isHidden(`run:${run.run_id}`)).map(runNode)}</div>
+          <div className="tree">{tree.orphanRuns.filter((run) => !isHidden(`run:${run.run_id}`)).map((run) => runNode(run))}</div>
         </>
       )}
 

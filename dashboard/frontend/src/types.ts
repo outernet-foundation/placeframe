@@ -86,8 +86,9 @@ export interface ComparisonSummary {
   reference_image_dir: string | null;
   image_dir: string | null;
   alignment: {
-    kind: "same map" | "stored" | "fitted";
+    kind: "same map" | "stored" | "chained" | "fitted";
     alignment_id?: string | null;
+    via_map?: string;
     name?: string | null;
     scale: number;
     fit_inliers?: number;
@@ -218,6 +219,9 @@ export interface LocalizationImage {
   metrics?: LocalizationMetrics | null;
   has_detail?: boolean;
   thumbnail_base64: string;
+  // BLK runs graded since Dec 2026: which gates a posed image passed.
+  grade?: "reference" | "localization" | null;
+  rig?: { reference_failures?: string[] } | null;
 }
 
 // One registered frame of a reconstruction (an equirect, or one stereo pair), from
@@ -327,11 +331,18 @@ export interface LocalizationSummary {
   created_at: string | null;
   image_dir: string | null;
   use_chunking: boolean | null;
+  fov_deg: number | null;
   status: LocalizationRunStatus;
   error: string | null;
   progress: { completed: number; total: number } | null;
   image_count: number;
   valid_count: number;
+  // BLK runs: the grade asked for ("localization" poses frames passing the looser gates, marking each
+  // pose's grade; "reference" poses only ground-truth-grade frames). Null on runs from before grades,
+  // whose BLK poses all passed the strict (reference) gates.
+  grade?: "reference" | "localization" | null;
+  // Of valid_count, the poses that reached reference grade; null when the run records no grades.
+  reference_count?: number | null;
 }
 
 // Offline fusion (howard-test offline-fusion): a localization recording replayed against a map.

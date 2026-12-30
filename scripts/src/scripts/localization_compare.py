@@ -7,6 +7,7 @@ in order of preference, from:
   2. a stored alignment linking the two maps (data/alignments/*.json): a "sim3" record
      (p_target = scale * R @ p_source + t, in either direction), or an align-page placement that
      names both maps (each map lands at yaw(scale * p) + translation in a shared frame);
+  2b. two stored alignments chained through a common map (e.g. both registered to one BLK scan);
   3. a robust Sim(3) fitted to the paired camera centres (trimmed Umeyama).
 
 Only 1 and 2 leave a map's own scale or placement error visible; a fit absorbs both, so it
@@ -89,6 +90,26 @@ def stored_alignment(alignments: list[dict[str, Any]], run_map: str, reference_m
     return None
 
 
+def chained_alignment(alignments: list[dict[str, Any]], run_map: str, reference_map: str) -> Similarity | None:
+    """run_map -> shared map -> reference_map, through two stored alignments to a common map
+    (e.g. two maps each registered to the same BLK scan)."""
+    linked: set[str] = set()
+    for a in alignments:
+        if a.get("kind") == "sim3":
+            linked.update(str(a.get(k)) for k in ("source_id", "target_id"))
+        else:
+            linked.update(str(m.get("reconstruction_id")) for m in a.get("maps", []))
+    for shared in sorted(linked - {run_map, reference_map, "None"}):
+        first = stored_alignment(alignments, run_map, shared)
+        second = stored_alignment(alignments, reference_map, shared)
+        if first is None or second is None:
+            continue
+        combined = first.then(second.inverse())
+        combined.source = {"kind": "chained", "via_map": shared, "steps": [first.source, second.source]}
+        return combined
+    return None
+
+
 def fit_similarity(run: Floats, reference: Floats) -> tuple[Similarity, NDArray[np.bool_], float]:
     """Trimmed Umeyama: refit on points within 3x the median residual (and 2 cm), three rounds."""
     keep = np.ones(len(run), bool)
@@ -110,8 +131,11 @@ def fit_similarity(run: Floats, reference: Floats) -> tuple[Similarity, NDArray[
     return sim, keep, float(np.sqrt(np.mean(residual[keep] ** 2)))
 
 
-def _pose(entry: dict[str, Any]) -> tuple[Floats, Floats] | None:
+def _pose(entry: dict[str, Any], reference_grade_only: bool = False) -> tuple[Floats, Floats] | None:
     if entry.get("status") != "ok" or not entry.get("position") or not entry.get("quaternion_xyzw"):
+        return None
+    # Only BLK runs grade their poses; an entry without a grade passed whatever its run required.
+    if reference_grade_only and entry.get("grade") == "localization":
         return None
     p = entry["position"]
     return np.array([p["x"], p["y"], p["z"]], float), Rotation.from_quat(entry["quaternion_xyzw"]).as_matrix()
@@ -134,14 +158,20 @@ def _stats(t: Floats, r: Floats) -> dict[str, Any]:
 
 
 def compare(
-    reference: dict[str, Any], run: dict[str, Any], alignments: list[dict[str, Any]], force_fit: bool = False
+    reference: dict[str, Any],
+    run: dict[str, Any],
+    alignments: list[dict[str, Any]],
+    force_fit: bool = False,
+    reference_grade_only: bool = False,
 ) -> dict[str, Any]:
+    """Per-image errors of run against reference. reference_grade_only drops the reference's
+    localization-grade poses, so only poses precise enough to be ground truth are scored against."""
     ref_by_name = {e["filename"]: e for e in reference["images"]}
     run_by_name = {e["filename"]: e for e in run["images"]}
     names = sorted(set(ref_by_name) & set(run_by_name))
     if not names:
         raise ValueError("The two runs share no image filenames; a comparison needs the same image set")
-    both = [(n, _pose(ref_by_name[n]), _pose(run_by_name[n])) for n in names]
+    both = [(n, _pose(ref_by_name[n], reference_grade_only), _pose(run_by_name[n])) for n in names]
     posed = [(n, a, b) for n, a, b in both if a is not None and b is not None]
 
     ref_map, run_map = reference.get("reconstruction_id"), run.get("reconstruction_id")
@@ -152,6 +182,8 @@ def compare(
             alignment = Similarity(1.0, np.eye(3), np.zeros(3), {"kind": "same map"})
         else:
             alignment = stored_alignment(alignments, str(run_map), str(ref_map))
+            if alignment is None:
+                alignment = chained_alignment(alignments, str(run_map), str(ref_map))
     if alignment is None:
         if len(posed) < 3:
             raise ValueError(

@@ -9,11 +9,24 @@ views are posed together as one central rig, and each view's pose is the rig's c
 rotation: a single 80 deg view rarely has enough matches against differently lit crops, twelve
 together usually do. Without rig information each image is posed on its own (PnP + refinement).
 
-A pose is accepted only with >= 60 inliers, a median reprojection error <= 2 px and a split-half
-repeatability within 3 cm and 0.5 deg (the pose re-solved from two random halves of its inliers),
-and only when no other pose more than 3 cm / 0.5 deg away fits nearly as well (>= 90% of the inliers;
-every single-view start is refined to find one). Matches in a narrow sector far away let a sideways
-shift and a small turn trade off, giving two basins the split-half check cannot tell apart.
+Every frame is judged against two sets of gates (GATES):
+
+- reference grade: >= 60 inliers, a median reprojection error <= 2 px, a split-half uncertainty
+  within 3 cm and 0.5 deg, and no rival pose more than 3 cm / 0.5 deg away. Fit to serve as ground
+  truth for scoring other maps.
+- localization grade: >= 30 inliers, <= 3 px, uncertainty within 20 cm and 1 deg, no rival more
+  than 20 cm / 1 deg away. A correct pose, but not a precise enough one to be ground truth. A
+  single narrow phone view seldom pins its distance along the view to centimetres, however right it is.
+
+With grade="localization" (the default) a frame passing either set is posed, and its entry says
+which grade it reached; with grade="reference" only reference-grade frames are posed.
+
+The split-half uncertainty: the pose is re-solved from two random halves of its inliers and half
+the gap between the two solutions is taken; the median over SPLITS such splits is reported, as a
+total and split along / across the first view's optical axis. A rival is another refined start
+with >= 90% of the inliers (every single-view start is refined to find one): matches in a narrow
+sector far away let a sideways shift and a small turn trade off, giving two basins the split-half
+check cannot tell apart.
 
 The run directory gets results.json in the layout `howard-test localize` writes (poses in
 Placeframe map convention: OpenCV axes, y down; position = camera centre, quaternion_xyzw =
@@ -25,8 +38,9 @@ from __future__ import annotations
 import base64
 import io
 import json
+import time
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -40,19 +54,42 @@ from scipy.spatial.transform import Rotation
 
 from . import crops as crop_module
 from .blk_map import MAP_FROM_BLK
-from .correspond import correspond, extract_crops
+from .correspond import Correspondences, CropFeatures, correspond, extract_crops
 from .features import make_matcher
 
 Floats = NDArray[np.float64]
 
-MIN_INLIERS = 60
-MAX_REPROJECTION_PX = 2.0
-MAX_SIGMA_M = 0.03
-MAX_SIGMA_DEG = 0.5
+
+@dataclass(frozen=True)
+class Gates:
+    min_inliers: int
+    max_reprojection_px: float
+    max_sigma_m: float  # split-half position uncertainty, and how far a rival pose may sit
+    max_sigma_deg: float  # the same for rotation
+
+
+GATES = {
+    "reference": Gates(min_inliers=60, max_reprojection_px=2.0, max_sigma_m=0.03, max_sigma_deg=0.5),
+    "localization": Gates(min_inliers=30, max_reprojection_px=3.0, max_sigma_m=0.20, max_sigma_deg=1.0),
+}
+GRADES = ("reference", "localization")  # strictest first
+SPLITS = 15  # random half-splits behind the uncertainty estimate
+MIN_SPLITS = 8  # fewer solvable splits than this and the uncertainty is unknown (inf)
 RIVAL_SUPPORT = 0.9
 THRESHOLD_PX = 3.0
 THUMBNAIL_SIZE = (200, 150)
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
+# Per-view detail (--detail): the crops with the most correspondences, as the dashboard's "pairs".
+DETAIL_PAIRS = 12
+DETAILS_DIRNAME = "details"  # the dashboard's LOCALIZATION_DETAILS_DIRNAME
+# Crop images the details refer to, written once into the map so the dashboard can draw matches on them.
+CROP_IMAGES_DIRNAME = "crop_images"
+MATCH_OUTLIER, MATCH_INLIER = 1, 2  # the dashboard's per-match status codes
+
+
+def crop_image_name(pair_name: str) -> str:
+    """File name of a crop ("station/name") under <map>/crop_images."""
+    return pair_name.replace("/", "__") + ".jpg"
 
 
 @dataclass
@@ -108,8 +145,12 @@ def _focal(meta: dict[str, Any], width: int, fov_deg: float | None, focal_px: fl
 
 
 class RigSolver:
-    def __init__(self, focal: float, width: int, height: int) -> None:
-        self.focal, self.cx, self.cy = focal, (width - 1) / 2, (height - 1) / 2
+    def __init__(self, focal: float, width: int, height: int, cx: float | None = None, cy: float | None = None) -> None:
+        # Principal point: the image centre unless stated (queries.json "cx"/"cy", e.g. a ZED's
+        # rectified cameras, whose principal point sits ~10 px off centre).
+        self.focal = focal
+        self.cx = (width - 1) / 2 if cx is None else cx
+        self.cy = (height - 1) / 2 if cy is None else cy
         self.camera = pycolmap.Camera(
             model="PINHOLE", width=width, height=height, params=[focal, focal, self.cx, self.cy]
         )
@@ -213,6 +254,176 @@ def _angle_deg(a: Floats, b: Floats) -> float:
     return float(np.degrees(np.arccos(np.clip((np.trace(a.T @ b) - 1) / 2, -1, 1))))
 
 
+@dataclass
+class Uncertainty:
+    position_m: float = float("inf")  # median over splits of half the gap between the halves' centres
+    rotation_deg: float = float("inf")
+    along_m: float = float("inf")  # the position gap's part along the first view's optical axis
+    across_m: float = float("inf")  # and across it
+    splits: int = 0  # splits whose both halves solved
+
+
+def _uncertainty(
+    solver: RigSolver, p2: Floats, p3: Floats, cam_idx: NDArray[np.intp], cam_rot: Floats, full: Solution
+) -> Uncertainty:
+    """Split-half uncertainty, as the median over SPLITS random splits of the inliers.
+
+    One split is a single draw: for a pose with true uncertainty s it can read anywhere from about
+    0.5 s to 2.8 s, so a gate on it passes or fails sound poses on the luck of the shuffle.
+    """
+    kept = np.flatnonzero(full.inliers)
+    axis = full.world_from_rig @ cam_rot[0].T[:, 2]  # first view's optical axis, world frame
+    rng = np.random.default_rng(0)
+    pos: list[float] = []
+    rot: list[float] = []
+    along: list[float] = []
+    across: list[float] = []
+    for _ in range(SPLITS):
+        half = rng.permutation(len(kept)) < len(kept) // 2
+        a = solver.solve(p2[kept[half]], p3[kept[half]], cam_idx[kept[half]], cam_rot)
+        b = solver.solve(p2[kept[~half]], p3[kept[~half]], cam_idx[kept[~half]], cam_rot)
+        if a is None or b is None:
+            continue
+        d = (a.centre - b.centre) / 2
+        pos.append(float(np.linalg.norm(d)))
+        rot.append(_angle_deg(a.world_from_rig, b.world_from_rig) / 2)
+        along.append(abs(float(d @ axis)))
+        across.append(float(np.linalg.norm(d - (d @ axis) * axis)))
+    if len(pos) < MIN_SPLITS:
+        return Uncertainty(splits=len(pos))
+    return Uncertainty(
+        float(np.median(pos)), float(np.median(rot)), float(np.median(along)), float(np.median(across)), len(pos)
+    )
+
+
+def _gate_failures(full: Solution | None, unc: Uncertainty, gates: Gates) -> list[str]:
+    """Why a pose falls short of one grade's gates; empty when it passes."""
+    if full is None:
+        return ["pose estimation failed"]
+    reasons: list[str] = []
+    inliers = int(full.inliers.sum())
+    if inliers < gates.min_inliers:
+        reasons.append(f"{inliers} inliers (< {gates.min_inliers})")
+    if full.reprojection_px > gates.max_reprojection_px:
+        reasons.append(f"median reprojection {full.reprojection_px:.2f} px (> {gates.max_reprojection_px:g})")
+    if unc.position_m > gates.max_sigma_m:
+        reasons.append(f"position uncertainty {unc.position_m:.3f} m (> {gates.max_sigma_m:g})")
+    if unc.rotation_deg > gates.max_sigma_deg:
+        reasons.append(f"rotation uncertainty {unc.rotation_deg:.2f} deg (> {gates.max_sigma_deg:g})")
+    if full.rival_m > gates.max_sigma_m or full.rival_deg > gates.max_sigma_deg:
+        reasons.append(
+            f"ambiguous: another pose {full.rival_m * 100:.0f} cm / {full.rival_deg:.2f} deg away fits nearly as well"
+        )
+    return reasons
+
+
+def _camera_from_map(world_from_cam_blk: Floats, centre_blk: Floats) -> dict[str, Any]:
+    """A pose as the dashboard's camera_from_map_transform (map convention, world-to-camera)."""
+    world_from_cam = MAP_FROM_BLK @ world_from_cam_blk
+    camera_from_world = world_from_cam.T
+    t = -camera_from_world @ (MAP_FROM_BLK @ centre_blk)
+    q = Rotation.from_matrix(camera_from_world).as_quat()
+    return {
+        "translation": {"x": float(t[0]), "y": float(t[1]), "z": float(t[2])},
+        "rotation": {"x": float(q[0]), "y": float(q[1]), "z": float(q[2]), "w": float(q[3])},
+    }
+
+
+@dataclass
+class _ViewResult:
+    """One view's share of its frame's solve, for its detail file."""
+
+    corr: Correspondences
+    num_keypoints: int
+    inliers: NDArray[np.bool_]  # per correspondence
+    residual_px: Floats  # per correspondence; -1 where there is no pose
+    world_from_cam: Floats | None  # BLK frame
+    centre: Floats | None
+
+
+def _view_detail(
+    view: _ViewResult,
+    solver: RigSolver,
+    reconstruction_id: str,
+    crops_by_name: dict[str, CropFeatures],
+    crop_dir: Path,
+    entry: dict[str, Any],
+    timings_ms: dict[str, float],
+) -> dict[str, Any]:
+    """The dashboard's per-image detail (LocalizationDetail), with each matched BLK crop as a "pair"."""
+    corr = view.corr
+    names = np.array(corr.crop, dtype=object)
+    counts = {n: int((names == n).sum()) for n in corr.raw_matches}
+    inliers = {n: int(view.inliers[names == n].sum()) for n in corr.raw_matches}
+    ranked = sorted(corr.raw_matches, key=lambda n: (-inliers[n], -counts[n], -corr.raw_matches[n]))[:DETAIL_PAIRS]
+    pairs: list[dict[str, Any]] = []
+    for rank, name in enumerate(ranked):
+        item = crops_by_name[name]
+        crop = item.crop
+        path = crop_dir / crop_image_name(name)
+        if not path.exists():
+            crop_dir.mkdir(parents=True, exist_ok=True)
+            Image.fromarray(crop.color).save(path, quality=90)
+        m = names == name
+        res = view.residual_px[m]
+        inl = view.inliers[m]
+        distance = view_angle = None
+        if view.centre is not None and view.world_from_cam is not None:
+            distance = float(np.linalg.norm(view.centre - crop.centre))
+            cosine = float(np.dot(view.world_from_cam[:, 2], crop.rotation[:, 2]))
+            view_angle = float(np.degrees(np.arccos(np.clip(cosine, -1, 1))))
+        pairs.append({
+            "rank": rank,
+            "image_id": rank,
+            "name": name,
+            "width": crop.size,
+            "height": crop.size,
+            # Every crop is matched (no retrieval); the score is this crop's share of the view's raw matches.
+            "retrieval_score": corr.raw_matches[name] / max(1, sum(corr.raw_matches.values())),
+            "num_keypoints": len(item.features.keypoints),
+            "num_matches": corr.raw_matches[name],
+            "num_correspondences": int(m.sum()),
+            "num_inliers": int(inl.sum()),
+            "inlier_ratio": float(inl.mean()) if m.any() else 0.0,
+            "reprojection_error_median": float(np.median(res[inl])) if inl.any() else None,
+            "distance_m": distance,
+            "view_angle_deg": view_angle,
+            "query_xy": corr.points2d[m].tolist(),
+            "database_xy": corr.crop_xy[m].tolist(),
+            "status": [MATCH_INLIER if i else MATCH_OUTLIER for i in inl],
+            "reprojection_error_px": res.tolist(),
+        })
+    metrics = entry["metrics"]
+    return {
+        "reconstruction_id": reconstruction_id,
+        "camera": {
+            "width": solver.camera.width,
+            "height": solver.camera.height,
+            "orientation": "TOP_LEFT",
+            "fx": solver.focal,
+            "fy": solver.focal,
+            "cx": solver.cx,
+            "cy": solver.cy,
+        },
+        "retrieval_top_k": len(crops_by_name),  # every crop of the map is matched
+        "ransac_threshold": THRESHOLD_PX,
+        "num_query_keypoints": view.num_keypoints,
+        "timings_ms": timings_ms,
+        "pairs": pairs,
+        # The rig's pooled pose carried to this view, kept when the gates rejected it.
+        "camera_from_map_transform": _camera_from_map(view.world_from_cam, view.centre)
+        if view.world_from_cam is not None and view.centre is not None
+        else None,
+        "metrics": None
+        if metrics is None
+        else {**metrics, "measurement_covariance": None, "pnp_covariance": None, "pipeline_version": "blk_eval"},
+        # BLK runs have no calibrated confidence; "passed" means every rig gate passed.
+        "gate": {"loose_min": 0.0, "tight_min": 0.0, "passed": entry["status"] == "ok"},
+        "failure_reason": entry["error"],
+        "rig": entry.get("rig"),
+    }
+
+
 def localize_dir(
     map_dir: Path,
     image_dir: Path,
@@ -221,7 +432,11 @@ def localize_dir(
     reconstruction_id: str,
     fov_deg: float | None = None,
     focal_px: float | None = None,
+    detail: bool = False,
+    grade: str = "localization",
 ) -> dict[str, Any]:
+    if grade not in GRADES:
+        raise ValueError(f"grade must be one of {GRADES}, not {grade!r}")
     queries, meta = _queries(image_dir)
     if not queries:
         raise ValueError(f"No images in {image_dir}")
@@ -231,9 +446,12 @@ def localize_dir(
 
     with Image.open(queries[0].path) as first:
         width, height = first.size
-    solver = RigSolver(_focal(meta, width, fov_deg, focal_px), width, height)
+    solver = RigSolver(_focal(meta, width, fov_deg, focal_px), width, height, meta.get("cx"), meta.get("cy"))
     matcher = make_matcher("aliked")
     crop_features = extract_crops(matcher, crop_module.load_crops(map_dir / "crops"))
+    crops_by_name = {f"{c.crop.station}/{c.crop.name}": c for c in crop_features}
+    if detail:
+        (run_dir / DETAILS_DIRNAME).mkdir(exist_ok=True)
 
     frames: dict[str, list[int]] = defaultdict(list)
     for i, q in enumerate(queries):
@@ -241,14 +459,20 @@ def localize_dir(
     entries: list[dict[str, Any] | None] = [None] * len(queries)
     done = 0
     for frame, members in frames.items():
+        started = time.perf_counter()
         p2s, p3s, idx, stations = [], [], [], []
         per_view: dict[int, int] = {}
         thumbs: dict[int, str] = {}
+        corrs: dict[int, Correspondences] = {}
+        keypoint_counts: dict[int, int] = {}
         for v, i in enumerate(members):
             with Image.open(queries[i].path) as image:
                 rgb = image.convert("RGB")
             thumbs[i] = _thumbnail(rgb)
-            corr = correspond(matcher, matcher.extract(np.asarray(rgb)), crop_features)
+            features = matcher.extract(np.asarray(rgb))
+            corr = correspond(matcher, features, crop_features)
+            corrs[i] = corr
+            keypoint_counts[i] = len(features.keypoints)
             per_view[i] = len(corr)
             p2s.append(corr.points2d)
             p3s.append(corr.points3d)
@@ -257,37 +481,24 @@ def localize_dir(
         p2, p3, cam_idx = np.concatenate(p2s), np.concatenate(p3s), np.array(idx, dtype=np.intp)
         cam_rot = np.stack([queries[i].rig_from_cam.T for i in members])  # cam_from_rig
         full = solver.solve(p2, p3, cam_idx, cam_rot)
-        reasons: list[str] = []
-        sigma_m = sigma_deg = float("inf")
-        if full is None:
-            reasons.append("pose estimation failed")
-        else:
-            kept = np.flatnonzero(full.inliers)
-            half = np.random.default_rng(0).permutation(len(kept)) < len(kept) // 2
-            a = solver.solve(p2[kept[half]], p3[kept[half]], cam_idx[kept[half]], cam_rot)
-            b = solver.solve(p2[kept[~half]], p3[kept[~half]], cam_idx[kept[~half]], cam_rot)
-            if a is not None and b is not None:
-                sigma_m = float(np.linalg.norm(a.centre - b.centre)) / 2
-                sigma_deg = _angle_deg(a.world_from_rig, b.world_from_rig) / 2
-            if full.inliers.sum() < MIN_INLIERS:
-                reasons.append(f"{int(full.inliers.sum())} inliers (< {MIN_INLIERS})")
-            if full.reprojection_px > MAX_REPROJECTION_PX:
-                reasons.append(f"median reprojection {full.reprojection_px:.2f} px")
-            if sigma_m > MAX_SIGMA_M:
-                reasons.append(f"split-half position sigma {sigma_m:.3f} m")
-            if sigma_deg > MAX_SIGMA_DEG:
-                reasons.append(f"split-half rotation sigma {sigma_deg:.2f} deg")
-            if full.rival_m > MAX_SIGMA_M or full.rival_deg > MAX_SIGMA_DEG:
-                reasons.append(
-                    f"ambiguous: another pose {full.rival_m * 100:.0f} cm / {full.rival_deg:.2f} deg away fits nearly as well"
-                )
+        unc = _uncertainty(solver, p2, p3, cam_idx, cam_rot, full) if full is not None else Uncertainty()
+        failures = {g: _gate_failures(full, unc, GATES[g]) for g in GRADES}
+        accepted = [g for g in GRADES[: GRADES.index(grade) + 1] if not failures[g]]
+        reached = accepted[0] if accepted else None
+        # A posed frame keeps why it missed reference grade; a rejected one, why it missed the run's grade.
+        reasons = [] if reached else failures[grade]
         rig: dict[str, Any] = {
             "frame": frame,
             "views": len(members),
             "correspondences": len(p2),
             "num_inliers": int(full.inliers.sum()) if full else 0,
-            "sigma_position_m": sigma_m,
-            "sigma_rotation_deg": sigma_deg,
+            "grade": reached,
+            "reference_failures": failures["reference"],
+            "sigma_position_m": unc.position_m,
+            "sigma_rotation_deg": unc.rotation_deg,
+            "sigma_along_view_m": unc.along_m,
+            "sigma_across_view_m": unc.across_m,
+            "sigma_splits": unc.splits,
             "reprojection_median_px": full.reprojection_px if full else None,
             "rival_m": full.rival_m if full else None,
             "rival_deg": full.rival_deg if full else None,
@@ -305,13 +516,14 @@ def localize_dir(
                 "index": i,
                 "filename": q.path.name,
                 "path": str(q.path),
-                "status": "failed" if reasons else "ok",
+                "status": "ok" if reached else "failed",
+                "grade": reached,
                 "error": "; ".join(reasons) or None,
                 "position": None,
                 "quaternion_xyzw": None,
                 "rpy_deg": None,
                 "metrics": None,
-                "has_detail": False,
+                "has_detail": detail,
                 "thumbnail_base64": thumbs[i],
                 "rig": rig,
             }
@@ -341,7 +553,7 @@ def localize_dir(
                     "confidence_loose": 0.0,
                     "confidence_is_calibrated": False,
                 }
-            if full is not None and not reasons:
+            if full is not None and reached:
                 world_from_cam = MAP_FROM_BLK @ full.world_from_rig @ q.rig_from_cam
                 quat = Rotation.from_matrix(world_from_cam).as_quat()
                 centre = MAP_FROM_BLK @ full.centre
@@ -350,10 +562,48 @@ def localize_dir(
                 entry["quaternion_xyzw"] = [float(c) for c in quat]
                 entry["rpy_deg"] = {"roll": float(roll), "pitch": float(pitch), "yaw": float(yaw)}
             entries[i] = entry
+        if detail:
+            frame_ms = (time.perf_counter() - started) * 1000
+            x = (
+                np.concatenate([Rotation.from_matrix(full.world_from_rig.T).as_rotvec(), full.centre])
+                if full is not None
+                else None
+            )
+            for v, i in enumerate(members):
+                sel = cam_idx == v
+                res = (
+                    np.linalg.norm(solver.residuals(x, p2[sel], p3[sel], cam_rot, cam_idx[sel]), axis=1)
+                    if x is not None
+                    else -np.ones(int(sel.sum()))
+                )
+                view = _ViewResult(
+                    corrs[i],
+                    keypoint_counts[i],
+                    full.inliers[sel] if full is not None else np.zeros(int(sel.sum()), bool),
+                    res,
+                    full.world_from_rig @ queries[i].rig_from_cam if full is not None else None,
+                    full.centre if full is not None else None,
+                )
+                view_entry = entries[i]
+                assert view_entry is not None
+                timings = {"frame (all views)": frame_ms, "total": frame_ms / len(members)}
+                (run_dir / DETAILS_DIRNAME / f"{i}.json").write_text(
+                    json.dumps(
+                        _view_detail(
+                            view,
+                            solver,
+                            reconstruction_id,
+                            crops_by_name,
+                            map_dir / CROP_IMAGES_DIRNAME,
+                            view_entry,
+                            timings,
+                        )
+                    )
+                )
         done += len(members)
         progress_path.write_text(json.dumps({"completed": done, "total": len(queries)}))
         print(
-            f"frame {frame}: {'ok' if not reasons else 'failed (' + '; '.join(reasons) + ')'}, "
+            f"frame {frame}: {reached + ' grade' if reached else 'failed (' + '; '.join(reasons) + ')'}, "
             f"{rig['num_inliers']} inliers of {len(p2)}",
             flush=True,
         )
@@ -371,6 +621,12 @@ def localize_dir(
         )
         or datetime.now(timezone.utc).isoformat(),
         "use_chunking": None,
+        "fov_deg": float(np.degrees(2 * np.arctan(width / 2 / solver.focal))),
+        "focal_length_px": solver.focal,
+        "detail": detail,
+        "grade": grade,
+        "gates": {g: asdict(GATES[g]) for g in GRADES[: GRADES.index(grade) + 1]},
+        "uncertainty_splits": SPLITS,
         "method": "blk360 crops (ALIKED + LightGlue), central rig per frame"
         if meta
         else "blk360 crops (ALIKED + LightGlue), per image",

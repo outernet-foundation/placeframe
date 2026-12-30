@@ -3504,6 +3504,11 @@ def localize(
         "use_chunking": use_chunking,
         "retrieval_top_k": retrieval_top_k,
         "ransac_threshold": ransac_threshold,
+        # The query camera stated on the command line (None: the localizer picked its own).
+        "fov_deg": (
+            None if query_camera is None else float(np.degrees(2 * np.arctan(query_camera.width / 2 / query_camera.fx)))
+        ),
+        "focal_length_px": None if query_camera is None else query_camera.fx,
         "detail": detail,
         "images": entries,
     }
@@ -5363,6 +5368,13 @@ def compare_localizations(
     fit: Annotated[
         bool, typer.Option("--fit", help="Fit a Sim(3) to the paired camera centres even when the maps are linked")
     ] = False,
+    reference_grade_only: Annotated[
+        bool,
+        typer.Option(
+            "--reference-grade-only",
+            help="Score only against the reference run's reference-grade poses (BLK runs grade each pose)",
+        ),
+    ] = False,
     json_output: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     """Per-image position and rotation errors of one localization run against another.
@@ -5382,7 +5394,11 @@ def compare_localizations(
     reference, run = load(reference_run_id), load(run_id)
     try:
         result = localization_compare.compare(
-            reference, run, localization_compare.read_alignments(ALIGNMENTS_DIR), force_fit=fit
+            reference,
+            run,
+            localization_compare.read_alignments(ALIGNMENTS_DIR),
+            force_fit=fit,
+            reference_grade_only=reference_grade_only,
         )
     except ValueError as error:
         typer.echo(str(error), err=True)
@@ -5397,6 +5413,7 @@ def compare_localizations(
         "reconstruction_id": run.get("reconstruction_id"),
         "reference_image_dir": reference.get("image_dir"),
         "image_dir": run.get("image_dir"),
+        "reference_grade_only": reference_grade_only,
         **result,
     }
     COMPARISONS_DIR.mkdir(parents=True, exist_ok=True)

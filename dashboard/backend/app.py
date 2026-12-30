@@ -885,11 +885,20 @@ def _list_localizations() -> list[dict[str, Any]]:
             "created_at": source.get("created_at"),
             "image_dir": source.get("image_dir"),
             "use_chunking": source.get("use_chunking"),
+            "fov_deg": source.get("fov_deg") or request.get("fov_deg"),
             "status": status,
             "error": error,
             "progress": progress,
             "image_count": len(images) if data is not None else (progress or {}).get("total", 0),
             "valid_count": sum(1 for img in images if img.get("status") == "ok"),
+            # BLK runs: the grade asked for, and how many poses reached reference grade (null when the
+            # run records no per-pose grades, e.g. runs from before grades existed).
+            "grade": source.get("grade") or request.get("grade"),
+            "reference_count": (
+                sum(1 for img in images if img.get("status") == "ok" and img.get("grade") == "reference")
+                if any("grade" in img for img in images)
+                else None
+            ),
         })
     runs.sort(key=lambda r: r["created_at"] or "", reverse=True)
     return runs
@@ -1166,6 +1175,9 @@ class LocalizeRequest:
     # Record per-query diagnostics so the Details view has something to show. Off by default:
     # it adds roughly 50-200 KB per image on disk.
     detail: bool = False
+    # BLK maps only: "localization" (the CLI's default) poses frames passing the looser gates and
+    # marks each pose's grade; "reference" poses only frames precise enough to be ground truth.
+    grade: str | None = None
 
 
 @dataclass
@@ -1258,6 +1270,8 @@ def _write_localize_request(run_id: str, data: LocalizeRequest) -> None:
             "reconstruction_id": data.reconstruction_id,
             "image_dir": data.image_dir,
             "use_chunking": data.use_chunking,
+            "fov_deg": data.fov_deg,
+            "grade": data.grade,
             "created_at": datetime.now(timezone.utc).isoformat(),
         })
     )
@@ -1620,8 +1634,14 @@ async def get_localization_pair_image(run_id: str, index: int, rank: int) -> Fil
         raise NotFoundException(f"Image {index} of run {run_id} has no pair at rank {rank}")
 
     reconstruction_id = detail.get("reconstruction_id") or _localization_image_entry(run_id, index)["reconstruction_id"]
-    cache_dir = MAP_IMAGES_DIR / str(reconstruction_id)
     name = pairs[rank]["name"]
+    if BLK.is_map(str(reconstruction_id)):
+        # A BLK run's "pairs" are laser-scan crops; blk_eval's localizer saved each one it refers to.
+        crop = BLK.map_dir(str(reconstruction_id)) / "crop_images" / (name.replace("/", "__") + ".jpg")
+        if not crop.is_file():
+            raise NotFoundException(f"BLK crop image {name} is missing")
+        return File(path=crop, media_type="image/jpeg", filename=crop.name)
+    cache_dir = MAP_IMAGES_DIR / str(reconstruction_id)
     cached = cache_dir / _map_image_cache_name(name)
 
     if not cached.exists():
@@ -1796,6 +1816,10 @@ async def _run_blk_localize_job(job: Job, data: LocalizeRequest, run_id: str) ->
     ]
     if data.fov_deg is not None:
         args += ["--fov-deg", str(data.fov_deg)]
+    if data.detail:
+        args.append("--detail")
+    if data.grade is not None:
+        args += ["--grade", data.grade]
     try:
         async with _BLK_GPU:
             job.result = await asyncio.to_thread(partial(_run_json_streaming, args, on_progress=lambda _p: None))
@@ -1812,13 +1836,21 @@ class ComparisonRequest:
     run_id: str
     # Fit a Sim(3) to the paired poses even when a stored alignment links the two maps.
     fit: bool = False
+    # Score only against the reference run's reference-grade poses (BLK runs grade each pose).
+    reference_grade_only: bool = False
 
 
 @post("/api/comparisons")
 async def create_comparison(data: ComparisonRequest) -> dict[str, Any]:
     if data.reference_run_id == data.run_id:
         raise ValidationException("Pick two different runs")
-    args = ["compare-localizations", data.reference_run_id, data.run_id, *(["--fit"] if data.fit else [])]
+    args = [
+        "compare-localizations",
+        data.reference_run_id,
+        data.run_id,
+        *(["--fit"] if data.fit else []),
+        *(["--reference-grade-only"] if data.reference_grade_only else []),
+    ]
     return await _run_howard_test_json_async(*args)
 
 

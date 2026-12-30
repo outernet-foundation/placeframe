@@ -68,7 +68,9 @@ export function RunResults({ runId }: { runId: string }) {
                 <img src={img.thumbnail_base64} alt={img.filename} style={{ width: 96, borderRadius: 4 }} />
               </td>
               <td className="mono">{img.filename}</td>
-              <td>{img.status}</td>
+              <td title={img.grade === "localization" ? `Missed reference grade: ${(img.rig?.reference_failures ?? []).join("; ")}` : undefined}>
+                {img.status === "ok" && img.grade ? `ok (${img.grade})` : img.status}
+              </td>
               <td>{img.metrics ? `${img.metrics.num_inliers}/${img.metrics.num_correspondences}` : "—"}</td>
               <td>{img.metrics ? `${(img.metrics.inlier_ratio * 100).toFixed(1)}%` : "—"}</td>
               <td>{img.metrics ? img.metrics.reprojection_error_median.toFixed(2) : "—"}</td>
