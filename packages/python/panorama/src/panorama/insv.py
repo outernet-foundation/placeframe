@@ -652,11 +652,16 @@ def build_stitch_maps(calibration: DualFisheye, width: int) -> StitchMaps:
             (centre[1] + r * np.sin(phi)).astype(np.float32),
         ))
         thetas.append(np.degrees(theta))
-    # cross-fade over BLEND_DEG either side of where the two lenses are equally far off axis
-    weight0 = np.clip(0.5 + (thetas[1] - thetas[0]) / (2 * BLEND_DEG), 0.0, 1.0)
-    weight0[thetas[0] > THETA_MAX_DEG] = 0.0
-    weight0[thetas[1] > THETA_MAX_DEG] = 1.0
-    return StitchMaps(width, (maps[0], maps[1]), weight0.astype(np.float32))
+    return StitchMaps(width, (maps[0], maps[1]), lens0_share(thetas[0], thetas[1]))
+
+
+def lens0_share(theta0_deg: Floats, theta1_deg: Floats) -> Map:
+    """How much of a pixel comes from lens 0, given how far off each lens's axis it looks: a cross-fade
+    over BLEND_DEG either side of where the two are equal."""
+    weight0 = np.clip(0.5 + (theta1_deg - theta0_deg) / (2 * BLEND_DEG), 0.0, 1.0)
+    weight0[theta0_deg > THETA_MAX_DEG] = 0.0
+    weight0[theta1_deg > THETA_MAX_DEG] = 1.0
+    return weight0.astype(np.float32)
 
 
 def stitch(calibration: DualFisheye, lens0: Image, lens1: Image, width: int) -> Image:

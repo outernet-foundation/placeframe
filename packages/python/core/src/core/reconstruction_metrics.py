@@ -101,7 +101,26 @@ class ReconstructionMetrics(BaseModel):
     )
     imu_scale_drift_p_value: Optional[float] = Field(
         default=None,
-        description="Chi-square p-value that one scale explains every 30 s window of the walk; small means the scale drifts along it. None with fewer than two windows.",
+        description="Chi-square p-value that one scale explains every ~15 s window of steady walking; small means the scale drifts along it. None with fewer than two windows.",
+    )
+    imu_scale_variation: Optional[float] = Field(
+        default=None,
+        description="How much the IMU's scale varies between ~15 s windows of steady walking beyond what their own errors explain: a standard deviation as a fraction of the scale (0.027 = 2.7%), before any refinement. The map holds one scale, so this is roughly how far its local size may be off. None with fewer than two windows. Maps built before 2026-12-29 hold the largest departure of any 30 s window instead, noise included.",
+    )
+    path_jump_frames: Optional[list[int]] = Field(
+        default=None,
+        description="Frame ids (ms) at which the finished map's path jumps: the step from the frame before is over 2.5 times the walk's brisk pace, which a sound map of a steady walk stays well under. Any entry means part of the map is probably in the wrong place. Empty when none was found; None on maps built before the check.",
+    )
+    retrieval_pairs_dropped_by_path: Optional[int] = Field(
+        default=None,
+        description="Verified retrieval pairs dropped because their frames were farther apart on the rough path than retrieval_max_path_distance_m; None when the limit was off.",
+    )
+    retrieval_pairs_kept_by_path: Optional[int] = Field(
+        default=None, description="Verified retrieval pairs the rough path placed within the limit."
+    )
+    retrieval_pairs_not_judged_by_path: Optional[int] = Field(
+        default=None,
+        description="Verified retrieval pairs kept because the rough path could not place both frames: a break in the chain between them, or a stretch the IMU could not scale.",
     )
     phase_timings: Optional[list[PhaseTiming]] = Field(
         default=None,

@@ -7,14 +7,20 @@ and panorama.imu_scale fits them against the finished map. When the fit passes i
 is scaled to metres and turned so gravity is +y, about its origin -- so the first registered frame
 stays the origin, as the map-frame contract requires.
 
-When the fit fails only because the scale drifts along the walk -- the sync, gravity and the
-scale's precision all sound, but no single scale explains every window -- the map's keyframes are
-refined against the IMU instead (`_refine`): panorama.imu_refine solves them jointly with the
-accelerometer, so the scale is set locally, and COLMAP's pose-prior bundle adjustment then carries
-the refined positions into the map with its points. That runs on a copy, which replaces the map
-only if the images agree with it (`_judge`); otherwise the map is left exactly as it was. Only a
-drift failure is refined: on a synthetic walk whose map did not drift, refinement made its scale
-worse (0.2% to ~2% per window, the IMU's own noise), so a map that passes is not touched.
+Detectable drift alone does not refuse the scale. A good map with a good IMU fails the drift test
+over a percent or two, and refusing left such a map with no scale at all. When the fit is sound and
+its windows vary by no more than imu_scale.MAX_SCALE_VARIATION beyond their own errors, the one best
+scale is applied and the variation is recorded (`imu_scale_variation`), to be corrected later
+against a better ruler than the IMU where there is one.
+
+With ReconstructionOptions.imu_refine_scale_drift (off by default: it can take hours), a map that
+fails only the drift test has its keyframes refined against the IMU instead (`_refine`):
+panorama.imu_refine solves them jointly with the accelerometer, so the scale is set locally, and
+COLMAP's pose-prior bundle adjustment then carries the refined positions into the map with its
+points. That runs on a copy, which replaces the map only if the images agree with it (`_judge`);
+otherwise the one scale is applied. Only a drift failure is refined: on a synthetic walk whose map
+did not drift, refinement made its scale worse (0.2% to ~2% per window, the IMU's own noise), so a
+map that passes is not touched.
 
 Either way the full report is written beside the model (imu_scale.json) and the headline numbers
 land in the metrics, so a map that was not scaled says why. A failed fit or refinement never fails
@@ -84,10 +90,16 @@ def scale_from_imu(
     capture_path: Path,
     output_path: Path,
     metrics: MetricsBuilder,
+    capture_from_rig: NDArray[np.float64] | None = None,
+    *,
+    refine_drift: bool = False,
 ) -> Reconstruction:
     """Fit and, if the fit is sound, apply the IMU's scale and gravity; returns the map to keep.
 
     `registered` is (rig id, frame id, rig_from_world) per registered frame, as the map now stands.
+    `capture_from_rig` takes its rig axes to the stored frames' (its layout's first view), needed for
+    a capture whose frames were levelled as they were stitched, whose rotations are then turned back
+    to the camera body's before the gyro is synced to them.
     Only a single-rig capture is fitted: one sphere, one IMU. A plain fit scales `reconstruction`
     in place and returns it; a refinement returns a new map and leaves `reconstruction` as it was.
     """
@@ -101,7 +113,7 @@ def scale_from_imu(
 
     try:
         motion = read_motion(motion_path)
-        keys = _keyframes(motion, registered)
+        keys = _keyframes(motion, registered, capture_from_rig)
         report, sim3 = imu_scale.fit(keys, motion.imu)
     except Exception as error:  # noqa: BLE001 — any failure leaves the map unscaled, never fails the job
         reason = f"the fit could not run: {error}"
@@ -112,27 +124,30 @@ def scale_from_imu(
         return reconstruction
 
     reason = imu_scale.rejection(report)
+    # Drift is about the map's shape: refining is for a map that every check on the IMU itself passes.
+    sound = imu_scale.rejection({**report, "drift_p_value": math.nan}) is None
+    drifts = sound and report["drift_p_value"] < imu_scale.MIN_DRIFT_P_VALUE
+    variation = report["scale_variation"]
     kept = reconstruction
+    refined: Reconstruction | None = None
     refinement: dict[str, Any] | None = None
-    if reason is None:
-        reconstruction.transform(_sim3d(float(sim3["scale"]), np.asarray(sim3["R"], dtype=np.float64)))
-    elif imu_scale.rejection({**report, "drift_p_value": math.nan}) is None:
-        # Everything but the drift test passed: one scale cannot fit, but the IMU is sound.
-        refined, refinement = _refine(reconstruction, rig_id, motion, report, sim3)
-        if refined is not None:
-            kept = refined
-            reason = None
-        else:
-            reason = f"{reason}; visual-inertial refinement not accepted: {refinement['rejected_because']}"
+    if drifts and refine_drift:
+        refined, refinement = _refine(reconstruction, rig_id, motion, report, sim3, capture_from_rig)
+    if refined is not None:
+        kept, reason = refined, None
     applied = reason is None
+    if applied and refined is None:
+        reconstruction.transform(_sim3d(float(sim3["scale"]), np.asarray(sim3["R"], dtype=np.float64)))
     print(
         f"IMU scale: {report['scale']:.4f} +- {report['scale_sigma']:.4f} m per map unit, "
-        + (("refined against the IMU" if refinement else "applied") if applied else f"not applied: {reason}")
+        + (("refined against the IMU" if refined is not None else "applied") if applied else f"not applied: {reason}")
+        + (f"; it varies by {100 * variation:.1f}% along the walk" if variation is not None else "")
     )
 
     m = metrics.metrics
     m.imu_scale_applied = applied
     m.imu_scale_rejected_because = reason
+    m.imu_scale_variation = variation
     m.imu_scale_m_per_unit = float(report["scale"])
     m.imu_scale_sigma_m_per_unit = float(report["scale_sigma"])
     m.imu_sync_residual_deg = float(report["sync"]["residual_deg_median"])
@@ -150,7 +165,12 @@ def scale_from_imu(
 
 
 def _refine(
-    reconstruction: Reconstruction, rig_id: str, motion: Motion, report: dict[str, Any], sim3: dict[str, Any]
+    reconstruction: Reconstruction,
+    rig_id: str,
+    motion: Motion,
+    report: dict[str, Any],
+    sim3: dict[str, Any],
+    capture_from_rig: NDArray[np.float64] | None,
 ) -> tuple[Reconstruction | None, dict[str, Any]]:
     """The map refined against the IMU, or None with the reason it was not accepted."""
     started = time.monotonic()
@@ -169,14 +189,15 @@ def _refine(
         deviation: NDArray[np.float64] = np.zeros(0)
         for _round in range(REFINE_ROUNDS):
             registered = _registered(work, rig_id)
-            keys = _keyframes(motion, registered)
+            keys = _keyframes(motion, registered, capture_from_rig)
             frame_ids = [frame_id for _, frame_id, _ in sorted(registered, key=lambda entry: entry[1])]
             observers = _observing_keyframes(work, frame_ids)
             graph = imu_refine.refine(keys, motion.imu, sync, accel_bias, _covisible(observers))
-            _warp(work, frame_ids, keys, graph, observers)
+            body_turns = _body_turns(motion, np.array(frame_ids, dtype=np.int64), capture_from_rig)
+            _warp(work, frame_ids, keys, graph, observers, body_turns)
             sigma = np.maximum(graph.position_sigma_m, PRIOR_FLOOR_M)
             ba = _bundle_adjust(work, frame_ids, graph.position, sigma)
-            adjusted = _keyframes(motion, _registered(work, rig_id)).position
+            adjusted = _keyframes(motion, _registered(work, rig_id), capture_from_rig).position
             deviation = np.linalg.norm(adjusted - graph.position, axis=1) / sigma
             out["rounds"].append({
                 "graph": graph.report,
@@ -186,7 +207,7 @@ def _refine(
             sync = imu_scale.Sync(sync.offset_s, sync.cam_from_imu, graph.gyro_bias, sync.residual_deg)
             accel_bias = graph.accel_bias
         _recentre(work, rig_id)
-        validation, _ = imu_scale.fit(_keyframes(motion, _registered(work, rig_id)), motion.imu)
+        validation, _ = imu_scale.fit(_keyframes(motion, _registered(work, rig_id), capture_from_rig), motion.imu)
         reprojection_after = float(work.compute_mean_reprojection_error())
         out |= {
             "reprojection_error_px": {"before": reprojection_before, "after": reprojection_after},
@@ -292,12 +313,14 @@ def _warp(
     keys: imu_scale.Keyframes,
     graph: imu_refine.Refined,
     observers: dict[int, list[int]],
+    body_turns: Rotation | None,
 ) -> None:
     """Move every keyframe to the graph's pose, and every point with the keyframes that see it.
 
     A point follows each observing keyframe's own Sim(3) -- its turn, its move and its local scale
     -- averaged over them, so the bundle adjustment starts near the refined map rather than having
-    to haul 300k points metres along a drifted walk.
+    to haul 300k points metres along a drifted walk. The keyframes are the camera body's; `body_turns`
+    takes them back to the levelled frames the map holds.
     """
     turn = graph.world_from_cam * keys.world_from_cam.inv()  # world_new <- world_old, per keyframe
     point_ids = list(observers)
@@ -319,7 +342,8 @@ def _warp(
         index = by_frame.get(_frame_of(reconstruction, frame))
         if index is None:
             continue
-        cam_from_world = graph.world_from_cam[index].inv()
+        world_from_cam = graph.world_from_cam[index]
+        cam_from_world = (world_from_cam if body_turns is None else world_from_cam * body_turns[index]).inv()
         frame.rig_from_world = Rigid3d(
             Rotation3d(cam_from_world.as_quat()), -cam_from_world.apply(graph.position[index])
         )
@@ -362,13 +386,29 @@ def _recentre(reconstruction: Reconstruction, rig_id: str) -> None:
 # --- shared ------------------------------------------------------------------------------------------
 
 
-def _keyframes(motion: Motion, registered: list[Keyframe]) -> imu_scale.Keyframes:
+def _body_turns(
+    motion: Motion, frame_ids: NDArray[np.int64], capture_from_rig: NDArray[np.float64] | None
+) -> Rotation | None:
+    if motion.frame_turns is None:
+        return None
+    if capture_from_rig is None:
+        raise ValueError("the frames were levelled and the rig's direction in them is not known")
+    return imu_scale.body_turns(motion, frame_ids, capture_from_rig)
+
+
+def _keyframes(
+    motion: Motion, registered: list[Keyframe], capture_from_rig: NDArray[np.float64] | None
+) -> imu_scale.Keyframes:
     frame_ids = np.array([frame_id for _, frame_id, _ in registered], dtype=np.int64)
     world_from_rig = np.stack([pose.rotation.matrix().T for _, _, pose in registered])
     positions = np.stack([
         -matrix @ pose.translation for matrix, (_, _, pose) in zip(world_from_rig, registered, strict=True)
     ])
-    return imu_scale.keyframes(motion, frame_ids, positions, Rotation.from_matrix(world_from_rig))
+    rotations = Rotation.from_matrix(world_from_rig)
+    body_turns = _body_turns(motion, frame_ids, capture_from_rig)
+    if body_turns is not None:
+        rotations = rotations * body_turns.inv()
+    return imu_scale.keyframes(motion, frame_ids, positions, rotations)
 
 
 def _registered(reconstruction: Reconstruction, rig_id: str) -> list[Keyframe]:

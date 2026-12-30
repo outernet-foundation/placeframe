@@ -4360,7 +4360,7 @@ components:
     PhaseTiming:
       example:
         phase: phase
-        duration_seconds: 8.762042012749001
+        duration_seconds: 1.284659006116532
       properties:
         phase:
           description: "ReconstructionStatus value of the phase, e.g. 'extracting_features'."
@@ -4446,31 +4446,33 @@ components:
     ReconstructionCreateWithOptions:
       example:
         options:
-          ransac_max_error: 7.061401241503109
-          pair_vio_em_max_rotation_disagreement_deg: 1.4894159098541704
-          ransac_min_inlier_ratio: 9.301444243932576
+          ransac_max_error: 9.301444243932576
+          pair_vio_em_max_rotation_disagreement_deg: 6.84685269835264
           held_out_frame_timestamps:
-          - 4
-          - 4
-          bundle_adjustment_global_function_tolerance: 1.2315135367772556
-          pair_vio_em_max_translation_direction_deg: 6.84685269835264
+          - 5
+          - 5
+          bundle_adjustment_global_function_tolerance: 1.0246457001441578
+          pair_vio_em_max_translation_direction_deg: 7.457744773683766
+          retrieval_max_path_distance_m: 7.061401241503109
           retrieval_min_score: 2.3021358869347655
-          pose_prior_position_sigma_m: 1.0246457001441578
-          spherical_view_fov_deg: 9.965781217890562
-          deterministic_seed: 6
           retrieval_neighbors: 5
-          pair_vio_em_min_baseline_m: 7.457744773683766
           spherical_layout: tetrahedron
-          spherical_view_size: 9
-          max_keypoints_per_image: 1
-          mapper_filter_max_reprojection_error: 4.145608029883936
-          keyframe_min_distance_m: 1.4658129805029452
-          triangulation_minimum_angle: 2.027123023002322
-          bundle_adjustment_global_frames_ratio: 7.386281948385884
-          two_view_min_num_inliers: 3
-          sequential_window_m: 5.962133916683182
+          max_keypoints_per_image: 4
+          mapper_filter_max_reprojection_error: 7.386281948385884
+          triangulation_minimum_angle: 4.145608029883936
+          bundle_adjustment_global_frames_ratio: 1.2315135367772556
+          two_view_min_num_inliers: 2
           spherical_sequential_views: all
-          cross_rig_pair_distance_m: 5.025004791520295
+          cross_rig_pair_distance_m: 9.965781217890562
+          ransac_min_inlier_ratio: 3.616076749251911
+          pose_prior_position_sigma_m: 1.4894159098541704
+          spherical_view_fov_deg: 9.369310271410669
+          deterministic_seed: 6
+          pair_vio_em_min_baseline_m: 1.1730742509559433
+          spherical_view_size: 6
+          imu_refine_scale_drift: false
+          keyframe_min_distance_m: 1.4658129805029452
+          sequential_window_m: 5.962133916683182
         create:
           capture_session_id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
           id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
@@ -4486,20 +4488,25 @@ components:
       type: object
     ReconstructionMetrics:
       example:
+        retrieval_pairs_dropped_by_path: 6
         imu_scale_drift_p_value: 6.683562403749608
         phase_timings:
         - phase: phase
-          duration_seconds: 8.762042012749001
+          duration_seconds: 1.284659006116532
         - phase: phase
-          duration_seconds: 8.762042012749001
+          duration_seconds: 1.284659006116532
         all_verified_match_inliers_median: 7.061401241503109
         reprojection_pixel_error_50th_percentile: 0.8008281904610115
         stereo_verified_match_rate: 3.616076749251911
         all_verified_match_inliers_mean: 2.3021358869347655
         prior_drift_residual_rms_m: 7.457744773683766
+        path_jump_frames:
+        - 9
+        - 9
         imu_scale_applied: true
         gravity_sample_count: 6
         imu_sync_residual_deg: 9.965781217890562
+        retrieval_pairs_not_judged_by_path: 6
         imu_scale_rejected_because: imu_scale_rejected_because
         stereo_verified_match_inliers_median: 4.145608029883936
         all_verified_matches: 5
@@ -4507,6 +4514,7 @@ components:
         imu_free_gravity_mps2: 9.369310271410669
         map_viewpoint_diversity: 1.4894159098541704
         pipeline_version: pipeline_version
+        retrieval_pairs_kept_by_path: 3
         map_image_count: 7
         track_length_50th_percentile: 1.4658129805029452
         all_verified_match_rate: 5.637376656633329
@@ -4514,6 +4522,7 @@ components:
         reprojection_pixel_error_90th_percentile: 6.027456183070403
         stereo_verified_matches: 9
         map_point_count: 1
+        imu_scale_variation: 8.762042012749001
         gravity_aligned_in_map_frame: true
         stereo_verified_match_inliers_mean: 2.027123023002322
         map_avg_track_length: 1.0246457001441578
@@ -4655,12 +4664,48 @@ components:
           nullable: true
           type: number
         imu_scale_drift_p_value:
-          description: Chi-square p-value that one scale explains every 30 s window
-            of the walk; small means the scale drifts along it. None with fewer than
-            two windows.
+          description: Chi-square p-value that one scale explains every ~15 s window
+            of steady walking; small means the scale drifts along it. None with fewer
+            than two windows.
           format: double
           nullable: true
           type: number
+        imu_scale_variation:
+          description: "How much the IMU's scale varies between ~15 s windows of steady\
+            \ walking beyond what their own errors explain: a standard deviation as\
+            \ a fraction of the scale (0.027 = 2.7%), before any refinement. The map\
+            \ holds one scale, so this is roughly how far its local size may be off.\
+            \ None with fewer than two windows. Maps built before 2026-12-29 hold\
+            \ the largest departure of any 30 s window instead, noise included."
+          format: double
+          nullable: true
+          type: number
+        path_jump_frames:
+          description: "Frame ids (ms) at which the finished map's path jumps: the\
+            \ step from the frame before is over 2.5 times the walk's brisk pace,\
+            \ which a sound map of a steady walk stays well under. Any entry means\
+            \ part of the map is probably in the wrong place. Empty when none was\
+            \ found; None on maps built before the check."
+          items:
+            type: integer
+          nullable: true
+          type: array
+        retrieval_pairs_dropped_by_path:
+          description: Verified retrieval pairs dropped because their frames were
+            farther apart on the rough path than retrieval_max_path_distance_m; None
+            when the limit was off.
+          nullable: true
+          type: integer
+        retrieval_pairs_kept_by_path:
+          description: Verified retrieval pairs the rough path placed within the limit.
+          nullable: true
+          type: integer
+        retrieval_pairs_not_judged_by_path:
+          description: "Verified retrieval pairs kept because the rough path could\
+            \ not place both frames: a break in the chain between them, or a stretch\
+            \ the IMU could not scale."
+          nullable: true
+          type: integer
         phase_timings:
           description: "Per-phase wall-clock durations in execution order, captured\
             \ at each set_phase boundary."
@@ -4676,31 +4721,33 @@ components:
       type: object
     ReconstructionOptions:
       example:
-        ransac_max_error: 7.061401241503109
-        pair_vio_em_max_rotation_disagreement_deg: 1.4894159098541704
-        ransac_min_inlier_ratio: 9.301444243932576
+        ransac_max_error: 9.301444243932576
+        pair_vio_em_max_rotation_disagreement_deg: 6.84685269835264
         held_out_frame_timestamps:
-        - 4
-        - 4
-        bundle_adjustment_global_function_tolerance: 1.2315135367772556
-        pair_vio_em_max_translation_direction_deg: 6.84685269835264
+        - 5
+        - 5
+        bundle_adjustment_global_function_tolerance: 1.0246457001441578
+        pair_vio_em_max_translation_direction_deg: 7.457744773683766
+        retrieval_max_path_distance_m: 7.061401241503109
         retrieval_min_score: 2.3021358869347655
-        pose_prior_position_sigma_m: 1.0246457001441578
-        spherical_view_fov_deg: 9.965781217890562
-        deterministic_seed: 6
         retrieval_neighbors: 5
-        pair_vio_em_min_baseline_m: 7.457744773683766
         spherical_layout: tetrahedron
-        spherical_view_size: 9
-        max_keypoints_per_image: 1
-        mapper_filter_max_reprojection_error: 4.145608029883936
-        keyframe_min_distance_m: 1.4658129805029452
-        triangulation_minimum_angle: 2.027123023002322
-        bundle_adjustment_global_frames_ratio: 7.386281948385884
-        two_view_min_num_inliers: 3
-        sequential_window_m: 5.962133916683182
+        max_keypoints_per_image: 4
+        mapper_filter_max_reprojection_error: 7.386281948385884
+        triangulation_minimum_angle: 4.145608029883936
+        bundle_adjustment_global_frames_ratio: 1.2315135367772556
+        two_view_min_num_inliers: 2
         spherical_sequential_views: all
-        cross_rig_pair_distance_m: 5.025004791520295
+        cross_rig_pair_distance_m: 9.965781217890562
+        ransac_min_inlier_ratio: 3.616076749251911
+        pose_prior_position_sigma_m: 1.4894159098541704
+        spherical_view_fov_deg: 9.369310271410669
+        deterministic_seed: 6
+        pair_vio_em_min_baseline_m: 1.1730742509559433
+        spherical_view_size: 6
+        imu_refine_scale_drift: false
+        keyframe_min_distance_m: 1.4658129805029452
+        sequential_window_m: 5.962133916683182
       properties:
         deterministic_seed:
           description: PRNG seed and single-threaded gate for reproducible reconstructions;
@@ -4736,6 +4783,22 @@ components:
           default: 0.35
           description: Minimum cosine similarity for retrieval candidates; drops visually-weak
             matches before BA.
+          format: double
+          type: number
+        retrieval_max_path_distance_m:
+          default: 0.0
+          description: "Drop verified retrieval pairs whose two frames lie more than\
+            \ this many metres apart, in a straight line, on a rough path chained\
+            \ from consecutive frames' matches alone and scaled by the capture's own\
+            \ IMU. 0 disables it. For places that repeat, such as warehouse aisles,\
+            \ where retrieval joins look-alike places and enough of those pairs fold\
+            \ the map onto itself. It has to be shorter than the distance at which\
+            \ the place repeats and comfortably longer than the rough path's own drift\
+            \ (a few metres over a few hundred): 8 to 12 suits rack sections 24 m\
+            \ long, while 3 cuts the true links between passes. Needs a spherical\
+            \ capture that carries its IMU (an .insv import); any other is refused.\
+            \ Sequential pairs are never dropped, nor pairs the rough path cannot\
+            \ place."
           format: double
           type: number
         ransac_max_error:
@@ -4841,6 +4904,17 @@ components:
             \ and never be paired. Proximity is a signal retrieval does not have."
           format: double
           type: number
+        imu_refine_scale_drift:
+          default: false
+          description: "When a spherical capture's own IMU says the map's scale varies\
+            \ along the walk, refine the keyframes against the IMU (panorama.imu_refine)\
+            \ instead of only scaling the whole map by its one best factor. Off, the\
+            \ one factor is applied and the variation is recorded in imu_scale_variation,\
+            \ for a later step to correct against something better than the IMU: known\
+            \ rack spacing, a scan, a floor plan. On suits a site with large drift\
+            \ and no such reference; it has no progress reporting and can take hours\
+            \ on a walk that sees the same places from most of its frames."
+          type: boolean
         spherical_layout:
           default: tetrahedron
           description: "How a spherical (equirectangular) capture is cut into the\

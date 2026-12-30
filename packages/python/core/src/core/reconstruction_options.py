@@ -26,6 +26,10 @@ class ReconstructionOptions(BaseModel):
         default=0.35,
         description="Minimum cosine similarity for retrieval candidates; drops visually-weak matches before BA.",
     )
+    retrieval_max_path_distance_m: float = Field(
+        default=0.0,
+        description="Drop verified retrieval pairs whose two frames lie more than this many metres apart, in a straight line, on a rough path chained from consecutive frames' matches alone and scaled by the capture's own IMU. 0 disables it. For places that repeat, such as warehouse aisles, where retrieval joins look-alike places and enough of those pairs fold the map onto itself. It has to be shorter than the distance at which the place repeats and comfortably longer than the rough path's own drift (a few metres over a few hundred): 8 to 12 suits rack sections 24 m long, while 3 cuts the true links between passes. Needs a spherical capture that carries its IMU (an .insv import); any other is refused. Sequential pairs are never dropped, nor pairs the rough path cannot place.",
+    )
     ransac_max_error: float = Field(
         default=2.0,
         description="Two-view RANSAC inlier threshold in pixels; lower is stricter.",
@@ -81,6 +85,10 @@ class ReconstructionOptions(BaseModel):
     cross_rig_pair_distance_m: float = Field(
         default=0.0,
         description="Pair frames of *different* rigs whose position priors put them within this many metres, in addition to the sequential and retrieval sources. 0 disables it. Only meaningful when the rigs' priors are already in one frame -- separate captures arrive in unrelated frames, so this does nothing until something has placed them relative to each other. It exists because retrieval is the only source that crosses rigs, and it is chosen by descriptor similarity: two captures that genuinely overlap can still lose to hundreds of higher-scoring within-capture neighbours and never be paired. Proximity is a signal retrieval does not have.",
+    )
+    imu_refine_scale_drift: bool = Field(
+        default=False,
+        description="When a spherical capture's own IMU says the map's scale varies along the walk, refine the keyframes against the IMU (panorama.imu_refine) instead of only scaling the whole map by its one best factor. Off, the one factor is applied and the variation is recorded in imu_scale_variation, for a later step to correct against something better than the IMU: known rack spacing, a scan, a floor plan. On suits a site with large drift and no such reference; it has no progress reporting and can take hours on a walk that sees the same places from most of its frames.",
     )
     spherical_layout: Literal["tetrahedron", "cube", "hexring", "dodecahedron"] = Field(
         default="tetrahedron",

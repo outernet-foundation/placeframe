@@ -151,6 +151,7 @@ namespace PlaceframeApiClient.Model
         /// <param name="sequentialWindowM">VIO-path-distance window (meters) used to enumerate same-rig sequential pairs. For each keyframe, every later keyframe whose cumulative segment-by-segment path length along the VIO trajectory is within this many metres is paired with it. Path distance — not straight-line distance — so doubling back along the trajectory (e.g. corridor return pass) walks away from earlier frames rather than landing on them. Scales the temporal match-graph backbone to actual device motion: stationary stretches shrink to almost no extra pairs, fast-motion stretches grow to cover the swept arc. (default to 3.0D).</param>
         /// <param name="retrievalNeighbors">Top-K most-similar images (DIR cosine) paired with each image for loop closures; 0 disables retrieval. (default to 20).</param>
         /// <param name="retrievalMinScore">Minimum cosine similarity for retrieval candidates; drops visually-weak matches before BA. (default to 0.35D).</param>
+        /// <param name="retrievalMaxPathDistanceM">Drop verified retrieval pairs whose two frames lie more than this many metres apart, in a straight line, on a rough path chained from consecutive frames&#39; matches alone and scaled by the capture&#39;s own IMU. 0 disables it. For places that repeat, such as warehouse aisles, where retrieval joins look-alike places and enough of those pairs fold the map onto itself. It has to be shorter than the distance at which the place repeats and comfortably longer than the rough path&#39;s own drift (a few metres over a few hundred): 8 to 12 suits rack sections 24 m long, while 3 cuts the true links between passes. Needs a spherical capture that carries its IMU (an .insv import); any other is refused. Sequential pairs are never dropped, nor pairs the rough path cannot place. (default to 0.0D).</param>
         /// <param name="ransacMaxError">Two-view RANSAC inlier threshold in pixels; lower is stricter. (default to 2.0D).</param>
         /// <param name="ransacMinInlierRatio">Two-view RANSAC minimum inlier ratio to accept a pair&#39;s geometry. (default to 0.25D).</param>
         /// <param name="twoViewMinNumInliers">Absolute minimum inlier count for a verified two-view geometry, applied alongside ransac_min_inlier_ratio. Raised above pycolmap&#39;s SIFT-era default of 15 to reject small false-positive clusters on repetitive structure. (default to 30).</param>
@@ -165,6 +166,7 @@ namespace PlaceframeApiClient.Model
         /// <param name="maxKeypointsPerImage">Maximum ALIKED keypoints retained per image. (default to 2500).</param>
         /// <param name="heldOutFrameTimestamps">Frame timestamps (ms) to exclude from this reconstruction so they can later be localized as held-out queries..</param>
         /// <param name="crossRigPairDistanceM">Pair frames of *different* rigs whose position priors put them within this many metres, in addition to the sequential and retrieval sources. 0 disables it. Only meaningful when the rigs&#39; priors are already in one frame - - separate captures arrive in unrelated frames, so this does nothing until something has placed them relative to each other. It exists because retrieval is the only source that crosses rigs, and it is chosen by descriptor similarity: two captures that genuinely overlap can still lose to hundreds of higher-scoring within-capture neighbours and never be paired. Proximity is a signal retrieval does not have. (default to 0.0D).</param>
+        /// <param name="imuRefineScaleDrift">When a spherical capture&#39;s own IMU says the map&#39;s scale varies along the walk, refine the keyframes against the IMU (panorama.imu_refine) instead of only scaling the whole map by its one best factor. Off, the one factor is applied and the variation is recorded in imu_scale_variation, for a later step to correct against something better than the IMU: known rack spacing, a scan, a floor plan. On suits a site with large drift and no such reference; it has no progress reporting and can take hours on a walk that sees the same places from most of its frames. (default to false).</param>
         /// <param name="sphericalLayout">How a spherical (equirectangular) capture is cut into the views a reconstructor can model. COLMAP&#39;s fisheye models only represent rays under 90 degrees off axis, so the sphere cannot be one camera. &#39;tetrahedron&#39; is four views whose axes are 109.5 degrees apart, covering the sphere at spherical_view_fov_deg &gt;&#x3D; 141. &#39;hexring&#39; is six views 60 degrees apart in yaw, tilted alternately 15 degrees up and down: it also covers the sphere at 150, but it is meant for narrower views, where keeping every view near horizontal matches a query shot level far better than a 150-degree view does, and what coverage it loses is mostly sky. &#39;cube&#39; is the six cube-face directions. &#39;dodecahedron&#39; is twelve views along a dodecahedron&#39;s face normals, each with five neighbours 63.4 degrees away, covering the sphere at 75 degrees: at that width a view matched at 1024 pixels resolves 13.7 pixels per degree, the angular resolution of a Zed frame, where the wider layouts manage 7 to 9. Six of its views sit near level (60 degrees apart, tilted alternately 10.8 degrees) and six steep ones at 52.6 degrees take the facades and sky; none points straight up or down. Ignored for every other kind of capture. (default to SphericalLayoutEnum.Tetrahedron).</param>
         /// <param name="sphericalViewFovDeg">Field of view of each view rendered from a spherical capture, in degrees. Must stay under 180 (COLMAP&#39;s fisheye models cannot represent a ray 90 degrees off axis) and at or above 141 for the tetrahedron layout to cover the whole sphere; the default leaves 4.5 degrees of overlap at the worst-covered direction. (default to 150.0D).</param>
         /// <param name="sphericalViewSize">Width and height in pixels of each view rendered from a spherical capture. The default samples a 150-degree view at about 10.7 pixels per degree, half the angular resolution of a 7680-wide equirectangular frame. (default to 1600).</param>
@@ -297,6 +299,31 @@ namespace PlaceframeApiClient.Model
         public bool ShouldSerializeRetrievalMinScore()
         {
             return _flagRetrievalMinScore;
+        }
+        /// <summary>
+        /// Drop verified retrieval pairs whose two frames lie more than this many metres apart, in a straight line, on a rough path chained from consecutive frames&#39; matches alone and scaled by the capture&#39;s own IMU. 0 disables it. For places that repeat, such as warehouse aisles, where retrieval joins look-alike places and enough of those pairs fold the map onto itself. It has to be shorter than the distance at which the place repeats and comfortably longer than the rough path&#39;s own drift (a few metres over a few hundred): 8 to 12 suits rack sections 24 m long, while 3 cuts the true links between passes. Needs a spherical capture that carries its IMU (an .insv import); any other is refused. Sequential pairs are never dropped, nor pairs the rough path cannot place.
+        /// </summary>
+        /// <value>Drop verified retrieval pairs whose two frames lie more than this many metres apart, in a straight line, on a rough path chained from consecutive frames&#39; matches alone and scaled by the capture&#39;s own IMU. 0 disables it. For places that repeat, such as warehouse aisles, where retrieval joins look-alike places and enough of those pairs fold the map onto itself. It has to be shorter than the distance at which the place repeats and comfortably longer than the rough path&#39;s own drift (a few metres over a few hundred): 8 to 12 suits rack sections 24 m long, while 3 cuts the true links between passes. Needs a spherical capture that carries its IMU (an .insv import); any other is refused. Sequential pairs are never dropped, nor pairs the rough path cannot place.</value>
+        [DataMember(Name = "retrieval_max_path_distance_m", EmitDefaultValue = false)]
+        public double RetrievalMaxPathDistanceM
+        {
+            get{ return _RetrievalMaxPathDistanceM;}
+            set
+            {
+                _RetrievalMaxPathDistanceM = value;
+                _flagRetrievalMaxPathDistanceM = true;
+            }
+        }
+        private double _RetrievalMaxPathDistanceM = 0.0D;
+        private bool _flagRetrievalMaxPathDistanceM;
+
+        /// <summary>
+        /// Returns false as RetrievalMaxPathDistanceM should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeRetrievalMaxPathDistanceM()
+        {
+            return _flagRetrievalMaxPathDistanceM;
         }
         /// <summary>
         /// Two-view RANSAC inlier threshold in pixels; lower is stricter.
@@ -649,6 +676,31 @@ namespace PlaceframeApiClient.Model
             return _flagCrossRigPairDistanceM;
         }
         /// <summary>
+        /// When a spherical capture&#39;s own IMU says the map&#39;s scale varies along the walk, refine the keyframes against the IMU (panorama.imu_refine) instead of only scaling the whole map by its one best factor. Off, the one factor is applied and the variation is recorded in imu_scale_variation, for a later step to correct against something better than the IMU: known rack spacing, a scan, a floor plan. On suits a site with large drift and no such reference; it has no progress reporting and can take hours on a walk that sees the same places from most of its frames.
+        /// </summary>
+        /// <value>When a spherical capture&#39;s own IMU says the map&#39;s scale varies along the walk, refine the keyframes against the IMU (panorama.imu_refine) instead of only scaling the whole map by its one best factor. Off, the one factor is applied and the variation is recorded in imu_scale_variation, for a later step to correct against something better than the IMU: known rack spacing, a scan, a floor plan. On suits a site with large drift and no such reference; it has no progress reporting and can take hours on a walk that sees the same places from most of its frames.</value>
+        [DataMember(Name = "imu_refine_scale_drift", EmitDefaultValue = true)]
+        public bool ImuRefineScaleDrift
+        {
+            get{ return _ImuRefineScaleDrift;}
+            set
+            {
+                _ImuRefineScaleDrift = value;
+                _flagImuRefineScaleDrift = true;
+            }
+        }
+        private bool _ImuRefineScaleDrift = false;
+        private bool _flagImuRefineScaleDrift;
+
+        /// <summary>
+        /// Returns false as ImuRefineScaleDrift should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeImuRefineScaleDrift()
+        {
+            return _flagImuRefineScaleDrift;
+        }
+        /// <summary>
         /// Field of view of each view rendered from a spherical capture, in degrees. Must stay under 180 (COLMAP&#39;s fisheye models cannot represent a ray 90 degrees off axis) and at or above 141 for the tetrahedron layout to cover the whole sphere; the default leaves 4.5 degrees of overlap at the worst-covered direction.
         /// </summary>
         /// <value>Field of view of each view rendered from a spherical capture, in degrees. Must stay under 180 (COLMAP&#39;s fisheye models cannot represent a ray 90 degrees off axis) and at or above 141 for the tetrahedron layout to cover the whole sphere; the default leaves 4.5 degrees of overlap at the worst-covered direction.</value>
@@ -711,6 +763,7 @@ namespace PlaceframeApiClient.Model
             sb.Append("  SequentialWindowM: ").Append(SequentialWindowM).Append("\n");
             sb.Append("  RetrievalNeighbors: ").Append(RetrievalNeighbors).Append("\n");
             sb.Append("  RetrievalMinScore: ").Append(RetrievalMinScore).Append("\n");
+            sb.Append("  RetrievalMaxPathDistanceM: ").Append(RetrievalMaxPathDistanceM).Append("\n");
             sb.Append("  RansacMaxError: ").Append(RansacMaxError).Append("\n");
             sb.Append("  RansacMinInlierRatio: ").Append(RansacMinInlierRatio).Append("\n");
             sb.Append("  TwoViewMinNumInliers: ").Append(TwoViewMinNumInliers).Append("\n");
@@ -725,6 +778,7 @@ namespace PlaceframeApiClient.Model
             sb.Append("  MaxKeypointsPerImage: ").Append(MaxKeypointsPerImage).Append("\n");
             sb.Append("  HeldOutFrameTimestamps: ").Append(HeldOutFrameTimestamps).Append("\n");
             sb.Append("  CrossRigPairDistanceM: ").Append(CrossRigPairDistanceM).Append("\n");
+            sb.Append("  ImuRefineScaleDrift: ").Append(ImuRefineScaleDrift).Append("\n");
             sb.Append("  SphericalLayout: ").Append(SphericalLayout).Append("\n");
             sb.Append("  SphericalViewFovDeg: ").Append(SphericalViewFovDeg).Append("\n");
             sb.Append("  SphericalViewSize: ").Append(SphericalViewSize).Append("\n");

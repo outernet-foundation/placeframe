@@ -53,11 +53,16 @@ class ReconstructionMetrics(BaseModel):
     imu_scale_sigma_m_per_unit: Optional[Union[StrictFloat, StrictInt]] = Field(default=None, description="Standard error of imu_scale_m_per_unit from the least-squares fit.")
     imu_sync_residual_deg: Optional[Union[StrictFloat, StrictInt]] = Field(default=None, description="Median angle between the gyro's turn and the map's turn over each keyframe interval after syncing; ~0.1 deg when the map follows the camera body.")
     imu_free_gravity_mps2: Optional[Union[StrictFloat, StrictInt]] = Field(default=None, description="Gravity's magnitude when the IMU fit leaves it free, in m/s^2; near 9.81 when the sync and the map are sound.")
-    imu_scale_drift_p_value: Optional[Union[StrictFloat, StrictInt]] = Field(default=None, description="Chi-square p-value that one scale explains every 30 s window of the walk; small means the scale drifts along it. None with fewer than two windows.")
+    imu_scale_drift_p_value: Optional[Union[StrictFloat, StrictInt]] = Field(default=None, description="Chi-square p-value that one scale explains every ~15 s window of steady walking; small means the scale drifts along it. None with fewer than two windows.")
+    imu_scale_variation: Optional[Union[StrictFloat, StrictInt]] = Field(default=None, description="How much the IMU's scale varies between ~15 s windows of steady walking beyond what their own errors explain: a standard deviation as a fraction of the scale (0.027 = 2.7%), before any refinement. The map holds one scale, so this is roughly how far its local size may be off. None with fewer than two windows. Maps built before 2026-12-29 hold the largest departure of any 30 s window instead, noise included.")
+    path_jump_frames: Optional[List[StrictInt]] = Field(default=None, description="Frame ids (ms) at which the finished map's path jumps: the step from the frame before is over 2.5 times the walk's brisk pace, which a sound map of a steady walk stays well under. Any entry means part of the map is probably in the wrong place. Empty when none was found; None on maps built before the check.")
+    retrieval_pairs_dropped_by_path: Optional[StrictInt] = Field(default=None, description="Verified retrieval pairs dropped because their frames were farther apart on the rough path than retrieval_max_path_distance_m; None when the limit was off.")
+    retrieval_pairs_kept_by_path: Optional[StrictInt] = Field(default=None, description="Verified retrieval pairs the rough path placed within the limit.")
+    retrieval_pairs_not_judged_by_path: Optional[StrictInt] = Field(default=None, description="Verified retrieval pairs kept because the rough path could not place both frames: a break in the chain between them, or a stretch the IMU could not scale.")
     phase_timings: Optional[List[PhaseTiming]] = Field(default=None, description="Per-phase wall-clock durations in execution order, captured at each set_phase boundary.")
     pipeline_version: Optional[StrictStr] = Field(default=None, description="RECONSTRUCTOR_SHA of the image that produced this reconstruction.")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["reprojection_pixel_error_50th_percentile", "reprojection_pixel_error_90th_percentile", "track_length_50th_percentile", "all_verified_matches", "all_verified_match_rate", "all_verified_match_inliers_mean", "all_verified_match_inliers_median", "stereo_verified_matches", "stereo_verified_match_rate", "stereo_verified_match_inliers_mean", "stereo_verified_match_inliers_median", "map_image_count", "map_point_count", "map_avg_track_length", "map_viewpoint_diversity", "gravity_aligned_in_map_frame", "gravity_sample_count", "prior_drift_residual_rms_m", "prior_drift_residual_max_m", "imu_scale_applied", "imu_scale_rejected_because", "imu_scale_m_per_unit", "imu_scale_sigma_m_per_unit", "imu_sync_residual_deg", "imu_free_gravity_mps2", "imu_scale_drift_p_value", "phase_timings", "pipeline_version"]
+    __properties: ClassVar[List[str]] = ["reprojection_pixel_error_50th_percentile", "reprojection_pixel_error_90th_percentile", "track_length_50th_percentile", "all_verified_matches", "all_verified_match_rate", "all_verified_match_inliers_mean", "all_verified_match_inliers_median", "stereo_verified_matches", "stereo_verified_match_rate", "stereo_verified_match_inliers_mean", "stereo_verified_match_inliers_median", "map_image_count", "map_point_count", "map_avg_track_length", "map_viewpoint_diversity", "gravity_aligned_in_map_frame", "gravity_sample_count", "prior_drift_residual_rms_m", "prior_drift_residual_max_m", "imu_scale_applied", "imu_scale_rejected_because", "imu_scale_m_per_unit", "imu_scale_sigma_m_per_unit", "imu_sync_residual_deg", "imu_free_gravity_mps2", "imu_scale_drift_p_value", "imu_scale_variation", "path_jump_frames", "retrieval_pairs_dropped_by_path", "retrieval_pairs_kept_by_path", "retrieval_pairs_not_judged_by_path", "phase_timings", "pipeline_version"]
 
     model_config = ConfigDict(
         validate_by_name=True,
@@ -242,6 +247,31 @@ class ReconstructionMetrics(BaseModel):
         if self.imu_scale_drift_p_value is None and "imu_scale_drift_p_value" in self.model_fields_set:
             _dict['imu_scale_drift_p_value'] = None
 
+        # set to None if imu_scale_variation (nullable) is None
+        # and model_fields_set contains the field
+        if self.imu_scale_variation is None and "imu_scale_variation" in self.model_fields_set:
+            _dict['imu_scale_variation'] = None
+
+        # set to None if path_jump_frames (nullable) is None
+        # and model_fields_set contains the field
+        if self.path_jump_frames is None and "path_jump_frames" in self.model_fields_set:
+            _dict['path_jump_frames'] = None
+
+        # set to None if retrieval_pairs_dropped_by_path (nullable) is None
+        # and model_fields_set contains the field
+        if self.retrieval_pairs_dropped_by_path is None and "retrieval_pairs_dropped_by_path" in self.model_fields_set:
+            _dict['retrieval_pairs_dropped_by_path'] = None
+
+        # set to None if retrieval_pairs_kept_by_path (nullable) is None
+        # and model_fields_set contains the field
+        if self.retrieval_pairs_kept_by_path is None and "retrieval_pairs_kept_by_path" in self.model_fields_set:
+            _dict['retrieval_pairs_kept_by_path'] = None
+
+        # set to None if retrieval_pairs_not_judged_by_path (nullable) is None
+        # and model_fields_set contains the field
+        if self.retrieval_pairs_not_judged_by_path is None and "retrieval_pairs_not_judged_by_path" in self.model_fields_set:
+            _dict['retrieval_pairs_not_judged_by_path'] = None
+
         # set to None if phase_timings (nullable) is None
         # and model_fields_set contains the field
         if self.phase_timings is None and "phase_timings" in self.model_fields_set:
@@ -290,6 +320,11 @@ class ReconstructionMetrics(BaseModel):
             "imu_sync_residual_deg": obj.get("imu_sync_residual_deg"),
             "imu_free_gravity_mps2": obj.get("imu_free_gravity_mps2"),
             "imu_scale_drift_p_value": obj.get("imu_scale_drift_p_value"),
+            "imu_scale_variation": obj.get("imu_scale_variation"),
+            "path_jump_frames": obj.get("path_jump_frames"),
+            "retrieval_pairs_dropped_by_path": obj.get("retrieval_pairs_dropped_by_path"),
+            "retrieval_pairs_kept_by_path": obj.get("retrieval_pairs_kept_by_path"),
+            "retrieval_pairs_not_judged_by_path": obj.get("retrieval_pairs_not_judged_by_path"),
             "phase_timings": [PhaseTiming.from_dict(_item) for _item in obj["phase_timings"]] if obj.get("phase_timings") is not None else None,
             "pipeline_version": obj.get("pipeline_version")
         })

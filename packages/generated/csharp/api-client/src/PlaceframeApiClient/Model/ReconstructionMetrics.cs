@@ -59,7 +59,12 @@ namespace PlaceframeApiClient.Model
         /// <param name="imuScaleSigmaMPerUnit">Standard error of imu_scale_m_per_unit from the least-squares fit..</param>
         /// <param name="imuSyncResidualDeg">Median angle between the gyro&#39;s turn and the map&#39;s turn over each keyframe interval after syncing; ~0.1 deg when the map follows the camera body..</param>
         /// <param name="imuFreeGravityMps2">Gravity&#39;s magnitude when the IMU fit leaves it free, in m/s^2; near 9.81 when the sync and the map are sound..</param>
-        /// <param name="imuScaleDriftPValue">Chi-square p-value that one scale explains every 30 s window of the walk; small means the scale drifts along it. None with fewer than two windows..</param>
+        /// <param name="imuScaleDriftPValue">Chi-square p-value that one scale explains every ~15 s window of steady walking; small means the scale drifts along it. None with fewer than two windows..</param>
+        /// <param name="imuScaleVariation">How much the IMU&#39;s scale varies between ~15 s windows of steady walking beyond what their own errors explain: a standard deviation as a fraction of the scale (0.027 &#x3D; 2.7%), before any refinement. The map holds one scale, so this is roughly how far its local size may be off. None with fewer than two windows. Maps built before 2026-12-29 hold the largest departure of any 30 s window instead, noise included..</param>
+        /// <param name="pathJumpFrames">Frame ids (ms) at which the finished map&#39;s path jumps: the step from the frame before is over 2.5 times the walk&#39;s brisk pace, which a sound map of a steady walk stays well under. Any entry means part of the map is probably in the wrong place. Empty when none was found; None on maps built before the check..</param>
+        /// <param name="retrievalPairsDroppedByPath">Verified retrieval pairs dropped because their frames were farther apart on the rough path than retrieval_max_path_distance_m; None when the limit was off..</param>
+        /// <param name="retrievalPairsKeptByPath">Verified retrieval pairs the rough path placed within the limit..</param>
+        /// <param name="retrievalPairsNotJudgedByPath">Verified retrieval pairs kept because the rough path could not place both frames: a break in the chain between them, or a stretch the IMU could not scale..</param>
         /// <param name="phaseTimings">Per-phase wall-clock durations in execution order, captured at each set_phase boundary..</param>
         /// <param name="pipelineVersion">RECONSTRUCTOR_SHA of the image that produced this reconstruction..</param>
         public ReconstructionMetrics()
@@ -692,9 +697,9 @@ namespace PlaceframeApiClient.Model
             return _flagImuFreeGravityMps2;
         }
         /// <summary>
-        /// Chi-square p-value that one scale explains every 30 s window of the walk; small means the scale drifts along it. None with fewer than two windows.
+        /// Chi-square p-value that one scale explains every ~15 s window of steady walking; small means the scale drifts along it. None with fewer than two windows.
         /// </summary>
-        /// <value>Chi-square p-value that one scale explains every 30 s window of the walk; small means the scale drifts along it. None with fewer than two windows.</value>
+        /// <value>Chi-square p-value that one scale explains every ~15 s window of steady walking; small means the scale drifts along it. None with fewer than two windows.</value>
         [DataMember(Name = "imu_scale_drift_p_value", EmitDefaultValue = true)]
         public double? ImuScaleDriftPValue
         {
@@ -715,6 +720,131 @@ namespace PlaceframeApiClient.Model
         public bool ShouldSerializeImuScaleDriftPValue()
         {
             return _flagImuScaleDriftPValue;
+        }
+        /// <summary>
+        /// How much the IMU&#39;s scale varies between ~15 s windows of steady walking beyond what their own errors explain: a standard deviation as a fraction of the scale (0.027 &#x3D; 2.7%), before any refinement. The map holds one scale, so this is roughly how far its local size may be off. None with fewer than two windows. Maps built before 2026-12-29 hold the largest departure of any 30 s window instead, noise included.
+        /// </summary>
+        /// <value>How much the IMU&#39;s scale varies between ~15 s windows of steady walking beyond what their own errors explain: a standard deviation as a fraction of the scale (0.027 &#x3D; 2.7%), before any refinement. The map holds one scale, so this is roughly how far its local size may be off. None with fewer than two windows. Maps built before 2026-12-29 hold the largest departure of any 30 s window instead, noise included.</value>
+        [DataMember(Name = "imu_scale_variation", EmitDefaultValue = true)]
+        public double? ImuScaleVariation
+        {
+            get{ return _ImuScaleVariation;}
+            set
+            {
+                _ImuScaleVariation = value;
+                _flagImuScaleVariation = true;
+            }
+        }
+        private double? _ImuScaleVariation;
+        private bool _flagImuScaleVariation;
+
+        /// <summary>
+        /// Returns false as ImuScaleVariation should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeImuScaleVariation()
+        {
+            return _flagImuScaleVariation;
+        }
+        /// <summary>
+        /// Frame ids (ms) at which the finished map&#39;s path jumps: the step from the frame before is over 2.5 times the walk&#39;s brisk pace, which a sound map of a steady walk stays well under. Any entry means part of the map is probably in the wrong place. Empty when none was found; None on maps built before the check.
+        /// </summary>
+        /// <value>Frame ids (ms) at which the finished map&#39;s path jumps: the step from the frame before is over 2.5 times the walk&#39;s brisk pace, which a sound map of a steady walk stays well under. Any entry means part of the map is probably in the wrong place. Empty when none was found; None on maps built before the check.</value>
+        [DataMember(Name = "path_jump_frames", EmitDefaultValue = true)]
+        public List<int> PathJumpFrames
+        {
+            get{ return _PathJumpFrames;}
+            set
+            {
+                _PathJumpFrames = value;
+                _flagPathJumpFrames = true;
+            }
+        }
+        private List<int> _PathJumpFrames;
+        private bool _flagPathJumpFrames;
+
+        /// <summary>
+        /// Returns false as PathJumpFrames should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializePathJumpFrames()
+        {
+            return _flagPathJumpFrames;
+        }
+        /// <summary>
+        /// Verified retrieval pairs dropped because their frames were farther apart on the rough path than retrieval_max_path_distance_m; None when the limit was off.
+        /// </summary>
+        /// <value>Verified retrieval pairs dropped because their frames were farther apart on the rough path than retrieval_max_path_distance_m; None when the limit was off.</value>
+        [DataMember(Name = "retrieval_pairs_dropped_by_path", EmitDefaultValue = true)]
+        public int? RetrievalPairsDroppedByPath
+        {
+            get{ return _RetrievalPairsDroppedByPath;}
+            set
+            {
+                _RetrievalPairsDroppedByPath = value;
+                _flagRetrievalPairsDroppedByPath = true;
+            }
+        }
+        private int? _RetrievalPairsDroppedByPath;
+        private bool _flagRetrievalPairsDroppedByPath;
+
+        /// <summary>
+        /// Returns false as RetrievalPairsDroppedByPath should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeRetrievalPairsDroppedByPath()
+        {
+            return _flagRetrievalPairsDroppedByPath;
+        }
+        /// <summary>
+        /// Verified retrieval pairs the rough path placed within the limit.
+        /// </summary>
+        /// <value>Verified retrieval pairs the rough path placed within the limit.</value>
+        [DataMember(Name = "retrieval_pairs_kept_by_path", EmitDefaultValue = true)]
+        public int? RetrievalPairsKeptByPath
+        {
+            get{ return _RetrievalPairsKeptByPath;}
+            set
+            {
+                _RetrievalPairsKeptByPath = value;
+                _flagRetrievalPairsKeptByPath = true;
+            }
+        }
+        private int? _RetrievalPairsKeptByPath;
+        private bool _flagRetrievalPairsKeptByPath;
+
+        /// <summary>
+        /// Returns false as RetrievalPairsKeptByPath should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeRetrievalPairsKeptByPath()
+        {
+            return _flagRetrievalPairsKeptByPath;
+        }
+        /// <summary>
+        /// Verified retrieval pairs kept because the rough path could not place both frames: a break in the chain between them, or a stretch the IMU could not scale.
+        /// </summary>
+        /// <value>Verified retrieval pairs kept because the rough path could not place both frames: a break in the chain between them, or a stretch the IMU could not scale.</value>
+        [DataMember(Name = "retrieval_pairs_not_judged_by_path", EmitDefaultValue = true)]
+        public int? RetrievalPairsNotJudgedByPath
+        {
+            get{ return _RetrievalPairsNotJudgedByPath;}
+            set
+            {
+                _RetrievalPairsNotJudgedByPath = value;
+                _flagRetrievalPairsNotJudgedByPath = true;
+            }
+        }
+        private int? _RetrievalPairsNotJudgedByPath;
+        private bool _flagRetrievalPairsNotJudgedByPath;
+
+        /// <summary>
+        /// Returns false as RetrievalPairsNotJudgedByPath should not be serialized given that it's read-only.
+        /// </summary>
+        /// <returns>false (boolean)</returns>
+        public bool ShouldSerializeRetrievalPairsNotJudgedByPath()
+        {
+            return _flagRetrievalPairsNotJudgedByPath;
         }
         /// <summary>
         /// Per-phase wall-clock durations in execution order, captured at each set_phase boundary.
@@ -800,6 +930,11 @@ namespace PlaceframeApiClient.Model
             sb.Append("  ImuSyncResidualDeg: ").Append(ImuSyncResidualDeg).Append("\n");
             sb.Append("  ImuFreeGravityMps2: ").Append(ImuFreeGravityMps2).Append("\n");
             sb.Append("  ImuScaleDriftPValue: ").Append(ImuScaleDriftPValue).Append("\n");
+            sb.Append("  ImuScaleVariation: ").Append(ImuScaleVariation).Append("\n");
+            sb.Append("  PathJumpFrames: ").Append(PathJumpFrames).Append("\n");
+            sb.Append("  RetrievalPairsDroppedByPath: ").Append(RetrievalPairsDroppedByPath).Append("\n");
+            sb.Append("  RetrievalPairsKeptByPath: ").Append(RetrievalPairsKeptByPath).Append("\n");
+            sb.Append("  RetrievalPairsNotJudgedByPath: ").Append(RetrievalPairsNotJudgedByPath).Append("\n");
             sb.Append("  PhaseTimings: ").Append(PhaseTimings).Append("\n");
             sb.Append("  PipelineVersion: ").Append(PipelineVersion).Append("\n");
             sb.Append("}\n");

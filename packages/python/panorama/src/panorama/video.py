@@ -198,23 +198,33 @@ def _refuse_correction(path: Path, correction: StitchCorrection | None) -> None:
 
 
 def frames(
-    path: Path, stride: int = 1, width: int | None = None, correction: StitchCorrection | None = None
+    path: Path,
+    stride: int = 1,
+    width: int | None = None,
+    correction: StitchCorrection | None = None,
+    turns: NDArray[np.float64] | None = None,
+    workers: int = 1,
 ) -> Iterator[tuple[int, NDArray[np.uint8]]]:
     """Yield (frame index, BGR frame) for every `stride`-th frame. Needs the `video` extra.
 
     `width` is a hint as in `sample_frames`: stitching an .insv at the size wanted is far
     cheaper than stitching it at full resolution and scaling down. `correction` stitches an .insv
-    with insv_correction's rolling-shutter and lens corrections.
+    with insv_correction's rolling-shutter and lens corrections, over `workers` processes, and with
+    `turns` (panorama.levelling, one per frame of the video) also levels it.
     """
     from . import insv, insv_correction
 
     if insv.is_insv(path):
         if correction is None:
+            if turns is not None:
+                raise ValueError("levelling an .insv needs its camera's stitch correction")
             yield from insv.equirect_frames(path, stride, width)
         else:
-            yield from insv_correction.corrected_frames(path, correction, stride, width)
+            yield from insv_correction.corrected_frames(path, correction, stride, width, turns, workers)
         return
     _refuse_correction(path, correction)
+    if turns is not None:
+        raise ValueError(f"only an Insta360 .insv can be levelled; {path.name} is not one")
     import cv2
 
     capture = cv2.VideoCapture(str(path))
@@ -235,22 +245,31 @@ def frames(
 
 
 def frames_at(
-    path: Path, indices: list[int], width: int | None = None, correction: StitchCorrection | None = None
+    path: Path,
+    indices: list[int],
+    width: int | None = None,
+    correction: StitchCorrection | None = None,
+    turns: NDArray[np.float64] | None = None,
+    workers: int = 1,
 ) -> Iterator[tuple[int, NDArray[np.uint8]]]:
     """Yield (frame index, BGR frame) at exactly these frames, in order. Needs the `video` extra.
 
     For going back to a few stretches of a video after a first pass -- the frames around a tag,
-    say -- without decoding the rest. `width` is a hint and `correction` an option, as in `frames`.
+    say -- without decoding the rest. `width` is a hint and the rest are options, as in `frames`.
     """
     from . import insv, insv_correction
 
     if insv.is_insv(path):
         if correction is None:
+            if turns is not None:
+                raise ValueError("levelling an .insv needs its camera's stitch correction")
             yield from insv.equirect_frames_at(path, indices, width)
         else:
-            yield from insv_correction.corrected_frames_at(path, indices, correction, width)
+            yield from insv_correction.corrected_frames_at(path, indices, correction, width, turns, workers)
         return
     _refuse_correction(path, correction)
+    if turns is not None:
+        raise ValueError(f"only an Insta360 .insv can be levelled; {path.name} is not one")
     import cv2
 
     capture = cv2.VideoCapture(str(path))

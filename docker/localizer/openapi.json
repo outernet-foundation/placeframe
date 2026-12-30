@@ -746,10 +746,39 @@
             "format": "double"
           },
           "imu_scale_drift_p_value": {
-            "description": "Chi-square p-value that one scale explains every 30 s window of the walk; small means the scale drifts along it. None with fewer than two windows.",
+            "description": "Chi-square p-value that one scale explains every ~15 s window of steady walking; small means the scale drifts along it. None with fewer than two windows.",
             "nullable": true,
             "type": "number",
             "format": "double"
+          },
+          "imu_scale_variation": {
+            "description": "How much the IMU's scale varies between ~15 s windows of steady walking beyond what their own errors explain: a standard deviation as a fraction of the scale (0.027 = 2.7%), before any refinement. The map holds one scale, so this is roughly how far its local size may be off. None with fewer than two windows. Maps built before 2026-12-29 hold the largest departure of any 30 s window instead, noise included.",
+            "nullable": true,
+            "type": "number",
+            "format": "double"
+          },
+          "path_jump_frames": {
+            "description": "Frame ids (ms) at which the finished map's path jumps: the step from the frame before is over 2.5 times the walk's brisk pace, which a sound map of a steady walk stays well under. Any entry means part of the map is probably in the wrong place. Empty when none was found; None on maps built before the check.",
+            "nullable": true,
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "retrieval_pairs_dropped_by_path": {
+            "description": "Verified retrieval pairs dropped because their frames were farther apart on the rough path than retrieval_max_path_distance_m; None when the limit was off.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "retrieval_pairs_kept_by_path": {
+            "description": "Verified retrieval pairs the rough path placed within the limit.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "retrieval_pairs_not_judged_by_path": {
+            "description": "Verified retrieval pairs kept because the rough path could not place both frames: a break in the chain between them, or a stretch the IMU could not scale.",
+            "nullable": true,
+            "type": "integer"
           },
           "phase_timings": {
             "description": "Per-phase wall-clock durations in execution order, captured at each set_phase boundary.",

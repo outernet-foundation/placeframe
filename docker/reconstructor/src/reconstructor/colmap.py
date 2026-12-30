@@ -33,6 +33,7 @@ from numpy import (
 )
 from numpy.linalg import det, norm, svd
 from numpy.typing import NDArray  # noqa: TID251 — tracked in PLE-233
+from panorama.projection import opencv_from_cam
 from pycolmap import Camera as ColmapCamera
 from pycolmap import (
     Database,
@@ -63,6 +64,7 @@ from .options_builder import OptionsBuilder, PairVioEssentialMatrixOptions
 from .pairs import Pair, PairSource
 from .progress_publisher import ReconstructionPublisher, SyncProgressFlusher
 from .rig import FramePose, Rig
+from .rough_path import limit_lookalikes, path_jumps
 from .settings import get_settings
 
 COLMAP_DB_FILE = "database.db"
@@ -249,6 +251,17 @@ def run_colmap_reconstruction(
 
     _apply_vio_em_check(colmap_db_path, colmap_image_ids, pairs, rigs, options.pair_vio_essential_matrix_options())
 
+    if options.retrieval_max_path_distance_m() > 0:
+        limit_lookalikes(
+            colmap_db_path,
+            colmap_image_ids,
+            pairs,
+            rigs,
+            images_path,
+            options.retrieval_max_path_distance_m(),
+            metrics,
+        )
+
     # Compute and store verified matches metrics
     metrics.build_verified_matches_metrics(colmap_db_path, [(pair.image_a, pair.image_b) for pair in pairs])
 
@@ -311,9 +324,9 @@ def run_colmap_reconstruction(
 
     # Metres and true gravity from the capture's own IMU, where it carries one (an .insv import).
     # About the origin, so the first registered frame stays there. Read back from the map rather
-    # than reusing `registered`, so the fit sees the poses as they now stand. A map whose scale
-    # drifts may come back refined against the IMU as a new reconstruction, so everything below
-    # works from the one returned, and `registered` is read again from it.
+    # than reusing `registered`, so the fit sees the poses as they now stand. With
+    # imu_refine_scale_drift, a map whose scale drifts may come back refined against the IMU as a
+    # new reconstruction, so everything below works from the one returned, and `registered` is read again from it.
     sfm_reconstruction = best_reconstruction
     best_reconstruction = scale_from_imu(
         best_reconstruction,
@@ -324,12 +337,19 @@ def run_colmap_reconstruction(
         images_path,
         output_path,
         metrics,
+        _capture_from_rig(rigs),
+        refine_drift=options.imu_refine_scale_drift(),
     )
     registered = sorted(_registered_frames(rigs, colmap_image_ids, best_reconstruction), key=lambda entry: entry[1])
     if best_reconstruction is not sfm_reconstruction:
         # The refinement's bundle adjustment moved every point, so the reprojection figures built
         # above describe a map that is no longer the one shipped.
         metrics.build_reconstruction_metrics(best_reconstruction)
+
+    jumps = path_jumps([(rig_id, frame_id, pose) for rig_id, frame_id, _, pose in registered])
+    metrics.metrics.path_jump_frames = jumps
+    if jumps:
+        print(f"[path jumps] WARNING: the map's path jumps at frames {jumps}; part of it is probably misplaced")
 
     # Rigid Umeyama best-fit of map centers to VIO position priors. Fit is not applied — the
     # residual is the prior-drift diagnostic surfaced for calibration-corpus filtering.
@@ -415,6 +435,12 @@ def run_colmap_reconstruction(
     )
 
     return best_reconstruction
+
+
+def _capture_from_rig(rigs: dict[str, Rig]) -> NDArray[float64] | None:
+    """A lone spherical rig's axes (its layout's first view) in the axes its frames are stored in."""
+    expansion = next(iter(rigs.values())).spherical_expansion if len(rigs) == 1 else None
+    return None if expansion is None else opencv_from_cam(expansion.reference)
 
 
 def _registered_frames(

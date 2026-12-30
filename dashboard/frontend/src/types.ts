@@ -45,6 +45,10 @@ export interface Reconstruction {
     m_per_unit: number | null;
     sigma_m_per_unit: number | null;
   } | null;
+  // Frame ids (ms) where the map's path jumps, so part of it is probably misplaced; null when not checked.
+  path_jump_frames?: number[] | null;
+  // How much the IMU's scale varies between ~15 s windows of walking beyond their own noise, as a fraction.
+  imu_scale_variation?: number | null;
   // "blk": a BLK360 reference map built on this machine from a BLK capture (stations + crops, no API map).
   kind?: "blk";
   blk?: {

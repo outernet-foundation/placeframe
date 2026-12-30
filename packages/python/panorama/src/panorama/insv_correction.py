@@ -14,6 +14,9 @@ in video widths, p across and q down), the corrected ray is a + e(a) with
 on lens 0's OpenCV axes, the gyro being the camera's rate at the middle row. Stitching needs the
 inverse, which a few fixed-point steps give, the terms being small and smooth.
 
+A frame can also be turned as it is stitched (panorama.levelling), its rays being looked up where the
+turn puts them on the camera, so that levelling costs no second resampling.
+
 Off unless a correction file is passed. The fixed terms belong to one camera, not to the model line,
 so the file names the factory calibration it was fitted with and any other camera's .insv is refused.
 """
@@ -22,8 +25,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import deque
 from collections.abc import Iterator
+from concurrent.futures import Future, ProcessPoolExecutor
 from dataclasses import dataclass
+from multiprocessing import get_context
 from pathlib import Path
 from typing import cast
 
@@ -34,6 +40,7 @@ from .insv import (
     DualFisheye,
     Image,
     build_stitch_maps,
+    lens0_share,
     lens_pairs,
     lens_pairs_in,
     read_calibration,
@@ -50,6 +57,8 @@ RADIAL_POWERS = (1, 3, 5)
 PLANE_POWERS = tuple((i, j) for i in range(4) for j in range(4 - i))
 TERMS_PER_LENS = len(RADIAL_POWERS) + 2 * len(PLANE_POWERS)
 FIXED_POINT_STEPS = 4
+WEIGHT_STEP = 4  # the lenses' blend, for a turned frame, likewise
+WORKER_CHUNK = 6  # frames a worker takes at once: each chunk costs a seek
 FIELD_STEP = 8  # the correction is smooth: evaluated on every 8th output pixel, then interpolated
 
 
@@ -170,17 +179,23 @@ class CorrectedStitcher:
         lon, lat = np.meshgrid((cols + 0.5) / big * 2 * np.pi - np.pi, np.pi / 2 - (rows + 0.5) / height * np.pi)
         self._wanted = np.stack([np.cos(lat) * np.sin(lon), -np.sin(lat), np.cos(lat) * np.cos(lon)], -1).reshape(-1, 3)
         self._coarse = (len(rows), len(cols), 2)
+        lon, lat = np.meshgrid(
+            (np.arange(big // WEIGHT_STEP) + 0.5) * WEIGHT_STEP / big * 2 * np.pi - np.pi,
+            np.pi / 2 - (np.arange(height // WEIGHT_STEP) + 0.5) * WEIGHT_STEP / height * np.pi,
+        )
+        self._weight_rays = np.stack([np.cos(lat) * np.sin(lon), -np.sin(lat), np.cos(lat) * np.cos(lon)], -1)
         # every output pixel's place on the coarse grid
         self._grid_x, self._grid_y = np.meshgrid(
             np.arange(big, dtype=np.float32) / FIELD_STEP, np.arange(height, dtype=np.float32) / FIELD_STEP
         )
 
-    def _pixels(self, lens_index: int, rate: Floats) -> NDArray[np.float32]:
+    def _pixels(self, lens_index: int, rate: Floats, turn: Floats | None) -> NDArray[np.float32]:
         """Where each output pixel samples the lens's video, as (x, y)."""
         import cv2
 
         cal = self.calibration
-        rays = factory_rays(lens_index, self._wanted, rate, cal, self.correction)
+        wanted = self._wanted if turn is None else self._wanted @ turn.T
+        rays = factory_rays(lens_index, wanted, rate, cal, self.correction)
         cam = rays if lens_index == 0 else rays @ cal.lens1_to_lens0
         radius = cal.lenses[lens_index].radius_px(np.arccos(np.clip(cam[:, 2], -1.0, 1.0)), cal.scale)
         planar = np.maximum(np.hypot(cam[:, 0], cam[:, 1]), 1e-12)
@@ -189,16 +204,32 @@ class CorrectedStitcher:
         full = cv2.remap(field, self._grid_x, self._grid_y, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
         return cast("NDArray[np.float32]", full)
 
-    def stitch(self, rate: Floats, lens0: Image, lens1: Image) -> Image:
-        """One equirectangular frame (BGR), taken while the camera turned at `rate` (rad/s, lens 0 axes)."""
+    def _weight(self, turn: Floats | None) -> NDArray[np.float32]:
+        """Lens 0's share of each output pixel."""
+        import cv2
+
+        if turn is None:
+            return self._weight0
+        height, width = self._weight0.shape[:2]
+        # how far off each lens's axis every coarse pixel looks: the axes are z, and z turned to lens 1
+        axes = np.stack([[0.0, 0.0, 1.0], self.calibration.lens1_to_lens0[:, 2]])
+        off_axis = np.degrees(np.arccos(np.clip(self._weight_rays @ (axes @ turn).T, -1.0, 1.0)))
+        weight = lens0_share(off_axis[..., 0], off_axis[..., 1])
+        return cast("NDArray[np.float32]", cv2.resize(weight, (width, height), interpolation=cv2.INTER_LINEAR))
+
+    def stitch(self, rate: Floats, lens0: Image, lens1: Image, turn: Floats | None = None) -> Image:
+        """One equirectangular frame (BGR), taken while the camera turned at `rate` (rad/s, lens 0 axes).
+
+        `turn` takes a ray of the wanted frame to the camera's axes (levelling); None is no turn."""
         import cv2
 
         def sample(lens_index: int, image: Image) -> Image:
             # a two-channel map holds both coordinates; the second map is then empty
-            pixels, no_map = self._pixels(lens_index, rate), np.empty(0, dtype=np.float32)
+            pixels, no_map = self._pixels(lens_index, rate, turn), np.empty(0, dtype=np.float32)
             return cast("Image", cv2.remap(image, pixels, no_map, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT))
 
-        blended = cv2.blendLinear(sample(0, lens0), sample(1, lens1), self._weight0, 1 - self._weight0)
+        weight = self._weight(turn)
+        blended = cv2.blendLinear(sample(0, lens0), sample(1, lens1), weight, 1 - weight)
         if self.oversample > 1:
             blended = cv2.resize(blended, (self.width, self.width // 2), interpolation=cv2.INTER_AREA)
         return cast("Image", blended)
@@ -218,18 +249,79 @@ def _stitcher(path: Path, width: int | None, correction: StitchCorrection) -> tu
 
 
 def corrected_frames(
-    path: Path, correction: StitchCorrection, stride: int = 1, width: int | None = None
+    path: Path,
+    correction: StitchCorrection,
+    stride: int = 1,
+    width: int | None = None,
+    turns: Floats | None = None,
+    workers: int = 1,
 ) -> Iterator[tuple[int, Image]]:
-    """insv.equirect_frames, corrected."""
+    """insv.equirect_frames, corrected; and turned, with one of `turns` per frame of the video."""
+    if workers > 1:
+        yield from corrected_frames_at(
+            path, list(range(0, video_timing(path)[1], stride)), correction, width, turns, workers
+        )
+        return
     stitcher, rates = _stitcher(path, width, correction)
     for index, a, b in lens_pairs(path, stride):
-        yield index, stitcher.stitch(rates[index], a, b)
+        yield index, stitcher.stitch(rates[index], a, b, None if turns is None else turns[index])
 
 
 def corrected_frames_at(
-    path: Path, indices: list[int], correction: StitchCorrection, width: int | None = None
+    path: Path,
+    indices: list[int],
+    correction: StitchCorrection,
+    width: int | None = None,
+    turns: Floats | None = None,
+    workers: int = 1,
 ) -> Iterator[tuple[int, Image]]:
-    """insv.equirect_frames_at, corrected."""
+    """insv.equirect_frames_at, corrected; and turned, with one of `turns` per frame of the video.
+
+    `workers` processes each decode and stitch their own frames; the frames come out in order, and
+    the same, whatever the number. Each holds about 3.5 GB at a 3840 px width."""
+    if workers <= 1 or len(indices) <= WORKER_CHUNK:
+        stitcher, rates = _stitcher(path, width, correction)
+        for index, a, b in lens_pairs_in(path, indices):
+            yield index, stitcher.stitch(rates[index], a, b, None if turns is None else turns[index])
+        return
+    ordered = sorted(set(indices))
+    chunks = [ordered[k : k + WORKER_CHUNK] for k in range(0, len(ordered), WORKER_CHUNK)]
+    # spawned, not forked: the importer calls this from a thread, beside decoders that hold locks
+    with ProcessPoolExecutor(
+        workers, mp_context=get_context("spawn"), initializer=_start_worker, initargs=(path, width, correction, turns)
+    ) as pool:
+        waiting: deque[Future[list[tuple[int, Image]]]] = deque()
+        remaining = iter(chunks)
+        try:
+            while True:
+                # only a few chunks ahead of the caller, so finished frames do not pile up in memory
+                while len(waiting) < workers + 2 and (chunk := next(remaining, None)) is not None:
+                    waiting.append(pool.submit(_stitch_chunk, chunk))
+                if not waiting:
+                    return
+                yield from waiting.popleft().result()
+        finally:
+            for future in waiting:
+                future.cancel()
+
+
+_worker: tuple[Path, CorrectedStitcher, Floats, Floats | None] | None = None
+
+
+def _start_worker(path: Path, width: int | None, correction: StitchCorrection, turns: Floats | None) -> None:
+    import cv2
+
+    global _worker
+    cv2.setNumThreads(2)
     stitcher, rates = _stitcher(path, width, correction)
-    for index, a, b in lens_pairs_in(path, indices):
-        yield index, stitcher.stitch(rates[index], a, b)
+    _worker = (path, stitcher, rates, turns)
+
+
+def _stitch_chunk(indices: list[int]) -> list[tuple[int, Image]]:
+    if _worker is None:
+        raise RuntimeError("the stitching worker was not started")
+    path, stitcher, rates, turns = _worker
+    return [
+        (index, stitcher.stitch(rates[index], a, b, None if turns is None else turns[index]))
+        for index, a, b in lens_pairs_in(path, indices)
+    ]

@@ -189,6 +189,14 @@ const KEYPOINT_CHOICES = [2500, 5000, 8000];
 const ROTATION_CHOICES = [25, 45, 90, 180];
 const TRANSLATION_CHOICES = [60, 90, 180];
 
+// Drops look-alike pairs farther apart than this on the path the video itself gives, for places that
+// repeat (retrieval_max_path_distance_m). Only a capture with its own IMU can use it.
+const LOOKALIKE_LIMITS: { value: string; label: string }[] = [
+  { value: "0", label: "Off" },
+  { value: "8", label: "8 m — repeating places (warehouse aisles)" },
+  { value: "12", label: "12 m" },
+];
+
 const degrees = (value: number): string => (value >= 180 ? "180° (off)" : `${value}°`);
 
 // A list of choices that still shows a value it does not offer, so nothing is silently replaced.
@@ -279,6 +287,7 @@ export function ReconstructDialog({ captureName, captureId, isSpherical: listedS
   const [spherical, setSpherical] = useState<boolean | null>(typeof listedSpherical === "boolean" ? listedSpherical : null);
   const [matching, setMatching] = useState<MatchingOptions>(spherical ? SPHERICAL_MATCHING : CAMERA_MATCHING);
   const [views, setViews] = useState<ViewOptions>(SPHERICAL_VIEWS);
+  const [lookalikeLimit, setLookalikeLimit] = useState("0");
   useEffect(() => {
     if (typeof listedSpherical === "boolean") return;
     let live = true;
@@ -304,6 +313,7 @@ export function ReconstructDialog({ captureName, captureId, isSpherical: listedS
               spherical_view_fov_deg: views.viewFovDeg,
               spherical_sequential_views: views.pairing,
               pose_prior_position_sigma_m: POSELESS_PRIOR_SIGMA_M,
+              ...(lookalikeLimit !== "0" ? { retrieval_max_path_distance_m: Number(lookalikeLimit) } : {}),
             }
           : {}),
         ...matchingOptions(matching),
@@ -337,6 +347,13 @@ export function ReconstructDialog({ captureName, captureId, isSpherical: listedS
         options={PAIRINGS}
         disabled={notSpherical}
         onChange={(pairing) => setViews({ ...views, pairing })}
+      />
+      <Choice
+        label="Look-alike distance limit (needs an .insv capture with its IMU)"
+        value={lookalikeLimit}
+        options={LOOKALIKE_LIMITS}
+        disabled={notSpherical}
+        onChange={setLookalikeLimit}
       />
       <MatchingFields matching={matching} onChange={setMatching} />
       <label>

@@ -11,7 +11,7 @@ import zipfile
 from asyncio import gather, run, sleep, to_thread
 from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from io import BytesIO, TextIOWrapper
 from json import dumps, loads
 from shutil import rmtree
@@ -35,9 +35,11 @@ from panorama.projection import pano_from_cam
 from panorama.projection import render as panorama_render
 from panorama.projection import view_map as panorama_view_map
 from panorama.projection import views_by_name as panorama_views_by_name
-from panorama import fiducials, imu_scale, insv, tag_bundle
+from panorama import accel_calibration, fiducials, imu_scale, insv, tag_bundle
+from panorama.accel_calibration import AccelCalibration
 from panorama.insv_correction import StitchCorrection, calibration_id
 from panorama.insv_selfcal import self_calibrate
+from panorama.levelling import frame_turns, tilt_deg
 from panorama.motion import MOTION_MEMBER, Motion, motion_bytes
 from panorama.video import frames as video_frames
 from panorama.video import frames_at as video_frames_at
@@ -558,6 +560,9 @@ def build_spherical_capture_tar(
     on_tag_frame: Callable[[int, int], None] | None = None,
     metres_per_map_unit: float | None = None,
     insv_correction: StitchCorrection | None = None,
+    accel: AccelCalibration | None = None,
+    level: bool = False,
+    workers: int = 1,
 ) -> tuple[bytes, int, str]:
     """Package a spherical video as a capture: one equirectangular frame per instant.
 
@@ -575,10 +580,16 @@ def build_spherical_capture_tar(
 
     An .insv also gets rig0/<insv.LENS_GEOMETRY_MEMBER>: where its lens 1 looks and sits relative to
     lens 0. The reconstructor models the offset only with `metres_per_map_unit`, the map's units.
-    `insv_correction` stitches its frames with the camera's rolling shutter and lens errors removed.
+    `insv_correction` stitches its frames with the camera's rolling shutter and lens errors removed,
+    over `workers` processes. `accel` corrects the IMU the capture carries. `level` turns each frame
+    upright as it is stitched and stores the turns with the IMU, for the reconstructor to undo when it
+    fits the scale; the lens geometry is then left out, being fixed to the camera and not the frame.
     """
     if insv_correction is not None and not insv.is_insv(video_path):
         raise ValueError(f"--insv-correction applies only to an Insta360 .insv; {video_path.name} is not one")
+    if level and insv_correction is None:
+        raise ValueError("--level needs --insv-correction: the frames are turned in its stitch")
+    turns = frame_turns(video_path, insv_correction.gyro_offset_s, accel) if level and insv_correction else None
     info = inspect_video(video_path)
     if not info.is_spherical:
         raise ValueError(
@@ -644,7 +655,7 @@ def build_spherical_capture_tar(
             add_bytes(f"rig0/camera0/{timestamp_ms}.jpg", encoded.getvalue())
 
         expected = -(-info.frame_count // stride)
-        for index, frame in video_frames(video_path, stride, width, insv_correction):
+        for index, frame in video_frames(video_path, stride, width, insv_correction, turns, workers):
             if on_frame is not None:
                 on_frame(len(timestamps), expected)
             timestamp_ms = round(index * 1000 / info.fps)
@@ -674,6 +685,7 @@ def build_spherical_capture_tar(
                 add_frame,
                 on_tag_frame,
                 insv_correction,
+                turns,
             )
             for index in added:
                 timestamp_ms = round(index * 1000 / info.fps)
@@ -701,21 +713,44 @@ def build_spherical_capture_tar(
         # from (panorama.imu_scale). A Studio export carries neither, and its stabilised frames
         # could not be synced to them anyway.
         if insv.is_insv(video_path):
-            add_bytes(f"rig0/{MOTION_MEMBER}", motion_bytes(insv.read_motion(video_path, timestamps_by_index)))
+            motion = _insv_motion(video_path, timestamps_by_index, accel, turns)
+            add_bytes(f"rig0/{MOTION_MEMBER}", motion_bytes(motion))
             # Its two lenses, which the reconstructor can model as separate centres (lens 1 sits
             # ~31 mm behind lens 0) once it knows the map's units.
-            add_bytes(
-                f"rig0/{insv.LENS_GEOMETRY_MEMBER}",
-                dumps(insv.lens_geometry(video_path, metres_per_map_unit)).encode(),
-            )
+            if turns is None:
+                add_bytes(
+                    f"rig0/{insv.LENS_GEOMETRY_MEMBER}",
+                    dumps(insv.lens_geometry(video_path, metres_per_map_unit)).encode(),
+                )
         add_bytes("manifest.json", dumps(manifest).encode())
 
     summary = (
         f"{len(timestamps)} frames at {width}x{height} (every {stride} of {info.frame_count}, {info.fps:g} fps)"
         + ("; rolling shutter and lens errors corrected" if insv_correction is not None else "")
+        + ("; accelerometer corrected" if accel is not None else "")
+        + (
+            f"; levelled (turned {float(np.median(tilt)):.0f} deg median, {float(tilt.max()):.0f} deg at most)"
+            if (tilt := None if turns is None else tilt_deg(turns[list(timestamps_by_index)])) is not None
+            else ""
+        )
         + tag_summary
     )
     return buffer.getvalue(), len(timestamps), summary
+
+
+def _insv_motion(
+    video: Path,
+    timestamps_by_index: dict[int, int],
+    accel: AccelCalibration | None,
+    turns: NDArray[np.float64] | None,
+) -> Motion:
+    """The .insv's motion as a capture carries it: `turns` has one entry per frame of the video."""
+    motion = insv.read_motion(video, timestamps_by_index)
+    return replace(
+        motion,
+        imu=motion.imu if accel is None else accel.apply(motion.imu),
+        frame_turns=None if turns is None else turns[sorted(timestamps_by_index)],
+    )
 
 
 def _grey_from_bgr(frame: NDArray[np.uint8]) -> NDArray[np.uint8]:
@@ -734,6 +769,7 @@ def _sample_around_tags(
     add_frame: Callable[[int, NDArray[np.uint8]], None],
     on_tag_frame: Callable[[int, int], None] | None,
     insv_correction: StitchCorrection | None = None,
+    turns: NDArray[np.float64] | None = None,
 ) -> tuple[list[int], list[fiducials.TagSighting], dict[str, Any] | None]:
     """Add frames around the sampled frames a tag was seen in, and measure every frame near a tag.
 
@@ -749,7 +785,7 @@ def _sample_around_tags(
     added_set = set(added)
     # No width hint: an .insv is stitched at its native width, other videos come at their own, so
     # the tags are measured on every pixel the camera has; the stored copy is scaled to the capture's.
-    for done, (index, frame) in enumerate(video_frames_at(video_path, near, correction=insv_correction)):
+    for done, (index, frame) in enumerate(video_frames_at(video_path, near, correction=insv_correction, turns=turns)):
         timestamp_ms = round(index * 1000 / fps)
         grey = _grey_from_bgr(frame)
         if detector is None:
@@ -972,6 +1008,10 @@ def _reconstruction_to_dict(reconstruction: ReconstructionReadWithQueue) -> dict
             if metrics.get("imu_scale_applied") is not None
             else None
         ),
+        # Frame ids where the map's path jumps (the reconstructor's rough_path.path_jumps): [] when
+        # none was found, None on a map built before the check.
+        "path_jump_frames": metrics.get("path_jump_frames"),
+        "imu_scale_variation": metrics.get("imu_scale_variation"),
         "cached_tar_path": str(tar_path) if tar_path.exists() else None,
         "cached_png_path": str(png_path) if png_path.exists() else None,
     }
@@ -1544,6 +1584,13 @@ def imu_scale_command(
     window_s: Annotated[
         float, typer.Option("--window-s", help="Length of the windows the scale is refitted over, for the drift test")
     ] = imu_scale.DRIFT_WINDOW_S,
+    accel_calibration_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--accel-calibration",
+            help="Correct the accelerometer with this camera's calibrate-accelerometer file first",
+        ),
+    ] = None,
     json_output: Annotated[bool, typer.Option("--json", help="Emit JSON instead of text")] = False,
 ) -> None:
     """Scale a spherical map to metres from its .insv's IMU, and import it as a new reconstruction.
@@ -1553,7 +1600,7 @@ def imu_scale_command(
     so gravity is +y; it lands under the same capture, with the fit's report recorded in its
     manifest and written to data/imu_scale/<copy id>.json. The map itself is untouched.
     """
-    reconstruction, report = run(_imu_scale(reconstruction_id, video, window_s))
+    reconstruction, report = run(_imu_scale(reconstruction_id, video, window_s, accel_calibration_file))
     if json_output:
         typer.echo(dumps({**_reconstruction_to_dict(reconstruction), "imu_scale": report}))
         return
@@ -1645,7 +1692,9 @@ def calibrate_insv(
     typer.echo(f"Wrote {output}", err=json_output)
 
 
-def _fit_imu_scale(tar_path: Path, video: Path, window_s: float) -> tuple[dict[str, Any], dict[str, Any]]:
+def _fit_imu_scale(
+    tar_path: Path, video: Path, window_s: float, accel: AccelCalibration | None = None
+) -> tuple[dict[str, Any], dict[str, Any]]:
     """imu_scale's fit of a cached map against the .insv itself, for a capture imported before
     captures carried their motion."""
     with tarfile.open(tar_path) as tar:
@@ -1665,12 +1714,13 @@ def _fit_imu_scale(tar_path: Path, video: Path, window_s: float) -> tuple[dict[s
         poses["positions"].astype(np.float64),
         Rotation.from_quat(poses["orientations"].astype(np.float64)),
     )
-    report, sim3 = imu_scale.fit(keys, motion.imu, window_s)
+    imu = motion.imu if accel is None else accel.apply(motion.imu)
+    report, sim3 = imu_scale.fit(keys, imu, window_s)
     return {"video": str(video), **report, "rejected_because": imu_scale.rejection(report)}, sim3
 
 
 async def _imu_scale(
-    reconstruction_id: UUID, video: Path | None, window_s: float
+    reconstruction_id: UUID, video: Path | None, window_s: float, accel_calibration_file: Path | None = None
 ) -> tuple[ReconstructionReadWithQueue, dict[str, Any]]:
     async with authenticated_api_client() as api:
         try:
@@ -1703,8 +1753,14 @@ async def _imu_scale(
             f"{video.name} is not an Insta360 .insv; only an .insv carries the IMU, and an Insta360 Studio export "
             "is stabilised, so its map's rotations no longer follow the camera"
         )
+    accel: AccelCalibration | None = None
+    if accel_calibration_file is not None:
+        try:
+            accel = _load_accel_calibration(accel_calibration_file, video)
+        except (OSError, ValueError) as error:
+            _fail_message(str(error))
     emit_progress("fitting_imu")
-    report, sim3 = await to_thread(_fit_imu_scale, tar_path, video, window_s)
+    report, sim3 = await to_thread(_fit_imu_scale, tar_path, video, window_s, accel)
     transform: Sim3 = (
         float(sim3["scale"]),
         np.asarray(sim3["R"], dtype=np.float64),
@@ -4114,6 +4170,9 @@ async def _import_spherical(
     tag_dense_stride: int | None = None,
     metres_per_map_unit: float | None = None,
     insv_correction: StitchCorrection | None = None,
+    accel: AccelCalibration | None = None,
+    level: bool = False,
+    workers: int = 1,
 ) -> dict[str, Any]:
     """Build a capture from a spherical video and upload it, stopping there.
 
@@ -4132,6 +4191,9 @@ async def _import_spherical(
         lambda current, total: emit_progress("sampling_tags", current, total),
         metres_per_map_unit,
         insv_correction,
+        accel,
+        level,
+        workers,
     )
     typer.echo(f"{video_path.name}: {summary}; capture is {_format_size(len(tar_bytes))}", err=True)
     use_direct = direct_store_wanted(direct, len(tar_bytes))
@@ -4156,6 +4218,52 @@ def _load_insv_correction(path: Path, video: Path) -> StitchCorrection:
     if calibration_id(video) != correction.calibration_id:
         raise ValueError(f"{path.name} was fitted for a different camera from {video.name}'s")
     return correction
+
+
+def _load_accel_calibration(path: Path, video: Path) -> AccelCalibration:
+    if not insv.is_insv(video):
+        raise ValueError(f"{video.name} is not an Insta360 .insv")
+    calibration = AccelCalibration.load(path)
+    if calibration_id(video) != calibration.calibration_id:
+        raise ValueError(f"{path.name} was measured on a different camera from {video.name}'s")
+    return calibration
+
+
+@app.command(name="calibrate-accelerometer")
+def calibrate_accelerometer(
+    video: Annotated[
+        Path,
+        typer.Argument(help="An .insv in which the camera rests still, about 10 s, on each of its six sides"),
+    ],
+    output: Annotated[Path, typer.Option("--output", help="Where to write it, for --accel-calibration")],
+    json_output: Annotated[bool, typer.Option("--json", help="Emit JSON instead of text")] = False,
+) -> None:
+    """Measure a camera's accelerometer gain and bias per axis against gravity.
+
+    The six sides can come in any order, and the moves between them are skipped. Nothing is written
+    unless the camera rested on all six.
+    """
+    video = video.expanduser()
+    if not insv.is_insv(video):
+        _fail_message(f"{video.name} is not an Insta360 .insv")
+    try:
+        calibration, report = accel_calibration.calibrate(insv.read_imu(video), calibration_id(video))
+    except ValueError as error:
+        _fail_message(f"No calibration written: {error}")
+    record = {"source": f"calibrate-accelerometer: {video.name}", **calibration.record(), "report": report}
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(dumps(record, indent=1))
+    if json_output:
+        typer.echo(dumps(record))
+        return
+    for rest in cast("list[dict[str, Any]]", report["rests"]):
+        corrected = rest["corrected_length_mps2"]
+        typer.echo(
+            f"  {rest['start_s']:6.1f}-{rest['end_s']:5.1f} s  {rest['side'] or 'between two sides, unused'}: read "
+            f"{rest['length_mps2']:.3f} m/s^2" + ("" if corrected is None else f", corrected {corrected:.3f}")
+        )
+    typer.echo(f"  gain {calibration.gain.round(4).tolist()}  bias {calibration.bias.round(4).tolist()} m/s^2")
+    typer.echo(f"Wrote {output}")
 
 
 @app.command(name="import-spherical")
@@ -4225,6 +4333,26 @@ def import_spherical(
             "gyro) and lens errors. Refused for another camera's .insv. Omitted, neither is corrected",
         ),
     ] = None,
+    accel_calibration_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--accel-calibration",
+            help="Correct the .insv's accelerometer with this camera's calibrate-accelerometer file, before it "
+            "levels the frames and sets the map's scale",
+        ),
+    ] = None,
+    level: Annotated[
+        bool,
+        typer.Option(
+            "--level/--no-level",
+            help="Turn each .insv frame upright with its own IMU as it is stitched, so that stretches filmed with "
+            "the camera on its side match the rest. Needs --insv-correction",
+        ),
+    ] = False,
+    workers: Annotated[
+        int,
+        typer.Option("--workers", min=1, help="Processes stitching an .insv with --insv-correction, ~3.5 GB each"),
+    ] = 4,
     json_output: Annotated[bool, typer.Option("--json", help="Emit JSON instead of text")] = False,
 ) -> None:
     """Import a spherical video as a capture, without reconstructing it."""
@@ -4236,6 +4364,14 @@ def import_spherical(
             correction = _load_insv_correction(insv_correction, video)
         except (OSError, ValueError) as error:
             raise typer.BadParameter(str(error), param_hint="--insv-correction") from error
+    elif level:
+        raise typer.BadParameter("needs --insv-correction: the frames are turned in its stitch", param_hint="--level")
+    accel: AccelCalibration | None = None
+    if accel_calibration_file is not None:
+        try:
+            accel = _load_accel_calibration(accel_calibration_file, video)
+        except (OSError, ValueError) as error:
+            raise typer.BadParameter(str(error), param_hint="--accel-calibration") from error
     resolved_max_width = (
         max_width if max_width is not None else useful_pano_width(SPHERICAL_VIEW_SIZE, SPHERICAL_VIEW_FOV_DEG)
     )
@@ -4245,7 +4381,18 @@ def import_spherical(
     dense = (tag_dense_stride or default_tag_dense_stride(stride)) if tags else None
     result = run(
         _import_spherical(
-            video, name, stride, resolved_max_width, direct, insv_width, dense, metres_per_map_unit, correction
+            video,
+            name,
+            stride,
+            resolved_max_width,
+            direct,
+            insv_width,
+            dense,
+            metres_per_map_unit,
+            correction,
+            accel,
+            level,
+            workers,
         )
     )
     if json_output:

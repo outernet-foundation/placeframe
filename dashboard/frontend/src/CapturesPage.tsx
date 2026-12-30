@@ -108,6 +108,10 @@ function formatDate(iso: string | null): string {
 }
 
 /** A job's current step, as a line to show while it runs. */
+// Variation of the IMU's scale along a walk, beyond its own noise, worth warning about. Sound 70 m
+// aisles read about 1% or less.
+const SCALE_VARIATION_WARNING = 0.03;
+
 function describeProgress(progress: JobProgress | null): string | null {
   if (!progress) return null;
   const label: Record<string, string> = {
@@ -957,6 +961,26 @@ export function CapturesPage() {
                     }
                   >
                     {r.imu_scale.applied ? "metres (IMU)" : "IMU scale rejected"}
+                  </span>{" "}
+                </>
+              )}
+              {r.imu_scale_variation != null && r.imu_scale_variation > SCALE_VARIATION_WARNING && (
+                <>
+                  <span
+                    className="badge badge-warn"
+                    title="By the camera's IMU, parts of this map differ in size by about this much. The map uses one scale throughout; correct it against known distances if positions must be exact"
+                  >
+                    scale varies {(100 * r.imu_scale_variation).toFixed(1)}%
+                  </span>{" "}
+                </>
+              )}
+              {r.path_jump_frames && r.path_jump_frames.length > 0 && (
+                <>
+                  <span
+                    className="badge badge-warn"
+                    title={`The camera path jumps at ${r.path_jump_frames.map((ms) => `${(ms / 1000).toFixed(0)} s`).join(", ")}: part of this map is probably in the wrong place`}
+                  >
+                    {r.path_jump_frames.length} path jump{r.path_jump_frames.length > 1 ? "s" : ""}
                   </span>{" "}
                 </>
               )}

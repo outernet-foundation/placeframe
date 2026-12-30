@@ -572,10 +572,39 @@
             "format": "double"
           },
           "imu_scale_drift_p_value": {
-            "description": "Chi-square p-value that one scale explains every 30 s window of the walk; small means the scale drifts along it. None with fewer than two windows.",
+            "description": "Chi-square p-value that one scale explains every ~15 s window of steady walking; small means the scale drifts along it. None with fewer than two windows.",
             "nullable": true,
             "type": "number",
             "format": "double"
+          },
+          "imu_scale_variation": {
+            "description": "How much the IMU's scale varies between ~15 s windows of steady walking beyond what their own errors explain: a standard deviation as a fraction of the scale (0.027 = 2.7%), before any refinement. The map holds one scale, so this is roughly how far its local size may be off. None with fewer than two windows. Maps built before 2026-12-29 hold the largest departure of any 30 s window instead, noise included.",
+            "nullable": true,
+            "type": "number",
+            "format": "double"
+          },
+          "path_jump_frames": {
+            "description": "Frame ids (ms) at which the finished map's path jumps: the step from the frame before is over 2.5 times the walk's brisk pace, which a sound map of a steady walk stays well under. Any entry means part of the map is probably in the wrong place. Empty when none was found; None on maps built before the check.",
+            "nullable": true,
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "retrieval_pairs_dropped_by_path": {
+            "description": "Verified retrieval pairs dropped because their frames were farther apart on the rough path than retrieval_max_path_distance_m; None when the limit was off.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "retrieval_pairs_kept_by_path": {
+            "description": "Verified retrieval pairs the rough path placed within the limit.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "retrieval_pairs_not_judged_by_path": {
+            "description": "Verified retrieval pairs kept because the rough path could not place both frames: a break in the chain between them, or a stretch the IMU could not scale.",
+            "nullable": true,
+            "type": "integer"
           },
           "phase_timings": {
             "description": "Per-phase wall-clock durations in execution order, captured at each set_phase boundary.",
@@ -624,6 +653,12 @@
             "format": "double",
             "description": "Minimum cosine similarity for retrieval candidates; drops visually-weak matches before BA.",
             "default": 0.35
+          },
+          "retrieval_max_path_distance_m": {
+            "type": "number",
+            "format": "double",
+            "description": "Drop verified retrieval pairs whose two frames lie more than this many metres apart, in a straight line, on a rough path chained from consecutive frames' matches alone and scaled by the capture's own IMU. 0 disables it. For places that repeat, such as warehouse aisles, where retrieval joins look-alike places and enough of those pairs fold the map onto itself. It has to be shorter than the distance at which the place repeats and comfortably longer than the rough path's own drift (a few metres over a few hundred): 8 to 12 suits rack sections 24 m long, while 3 cuts the true links between passes. Needs a spherical capture that carries its IMU (an .insv import); any other is refused. Sequential pairs are never dropped, nor pairs the rough path cannot place.",
+            "default": 0.0
           },
           "ransac_max_error": {
             "type": "number",
@@ -708,6 +743,11 @@
             "format": "double",
             "description": "Pair frames of *different* rigs whose position priors put them within this many metres, in addition to the sequential and retrieval sources. 0 disables it. Only meaningful when the rigs' priors are already in one frame -- separate captures arrive in unrelated frames, so this does nothing until something has placed them relative to each other. It exists because retrieval is the only source that crosses rigs, and it is chosen by descriptor similarity: two captures that genuinely overlap can still lose to hundreds of higher-scoring within-capture neighbours and never be paired. Proximity is a signal retrieval does not have.",
             "default": 0.0
+          },
+          "imu_refine_scale_drift": {
+            "type": "boolean",
+            "description": "When a spherical capture's own IMU says the map's scale varies along the walk, refine the keyframes against the IMU (panorama.imu_refine) instead of only scaling the whole map by its one best factor. Off, the one factor is applied and the variation is recorded in imu_scale_variation, for a later step to correct against something better than the IMU: known rack spacing, a scan, a floor plan. On suits a site with large drift and no such reference; it has no progress reporting and can take hours on a walk that sees the same places from most of its frames.",
+            "default": false
           },
           "spherical_layout": {
             "type": "string",

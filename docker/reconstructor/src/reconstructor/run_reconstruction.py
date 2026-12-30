@@ -5,6 +5,7 @@ from collections.abc import Callable
 from io import BytesIO
 from os import environ
 from pathlib import Path
+from shutil import rmtree
 from typing import Any
 from uuid import UUID
 
@@ -40,6 +41,7 @@ from .options_builder import OptionsBuilder
 from .pairs import generate_image_pairs, write_pairs, write_pairs_with_source
 from .progress_publisher import ReconstructionPublisher
 from .rig import Rig
+from .rough_path import check_can_limit
 from .dual_fisheye import DUAL_FISHEYE_MEMBER, DualFisheye
 from .spherical import inside_image_circle, inside_own_lens, render_spherical_views, spherical_frame_count
 from .settings import get_settings
@@ -103,7 +105,10 @@ def run_reconstruction(
     )
     bytes = s3_client.get_object(Bucket=settings.captures_bucket, Key=f"{capture_id}.tar")["Body"].read()
     print(f"Downloaded capture session archive, size: {len(bytes)} bytes")
-    # Download and validate capture session manifest
+    # Download and validate capture session manifest. The folder is emptied first: a capture's optional
+    # members (its IMU, its lens geometry) are looked for by name, so one left by the job before would
+    # be taken for this capture's own.
+    rmtree(CAPTURE_SESSION_DIRECTORY, ignore_errors=True)
     with tarfile.open(fileobj=BytesIO(bytes), mode="r:*") as tar:
         tar.extractall(path=CAPTURE_SESSION_DIRECTORY)
 
@@ -130,6 +135,9 @@ def run_reconstruction(
         )
         for rig in capture_session_manifest.rigs
     }
+
+    if reconstruction_options.retrieval_max_path_distance_m > 0:
+        check_can_limit(rigs, CAPTURE_SESSION_DIRECTORY)
 
     is_multi_camera_capture = any(rig.is_multi_camera for rig in rigs.values())
     has_rendered_views = any(rig.spherical_expansion is not None for rig in rigs.values())

@@ -348,6 +348,11 @@
   color: #b8c0cc;
 }
 
+.badge-warn {
+  background: #5a2a1a;
+  color: #ffb38a;
+}
+
 .status {
   font-size: 11px;
   padding: 1px 7px;

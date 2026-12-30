@@ -52,6 +52,12 @@ class OptionsBuilder:
     def retrieval_min_score(self):
         return self.options.retrieval_min_score
 
+    def retrieval_max_path_distance_m(self):
+        return self.options.retrieval_max_path_distance_m
+
+    def imu_refine_scale_drift(self):
+        return self.options.imu_refine_scale_drift
+
     def cross_rig_pair_distance_m(self):
         return self.options.cross_rig_pair_distance_m
 

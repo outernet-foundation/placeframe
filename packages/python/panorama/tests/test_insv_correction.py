@@ -97,6 +97,24 @@ def test_a_correction_of_nothing_is_the_plain_stitch() -> None:
     assert np.percentile(np.abs(ours.astype(int) - plain.astype(int)), 99) <= 2
 
 
+def test_a_turned_stitch_looks_where_the_turn_points() -> None:
+    """A half turn about the vertical swaps the frame's halves; blend and all, it is the plain frame rolled."""
+    lens0, lens1 = _lens_images()
+    width = 4 * CALIBRATION.equirect_width  # nearer a real frame's, for the blend's coarse grid
+    stitcher = CorrectedStitcher(CALIBRATION, NOTHING, width)
+    plain = stitcher.stitch(STILL, lens0, lens1)
+    same = stitcher.stitch(STILL, lens0, lens1, np.eye(3))
+    assert np.percentile(np.abs(same.astype(int) - plain.astype(int)), 99) <= 2
+    turned = stitcher.stitch(STILL, lens0, lens1, np.diag([-1.0, 1.0, -1.0]))
+    rolled = np.roll(plain, width // 2, axis=1)
+    assert np.percentile(np.abs(turned.astype(int) - rolled.astype(int)), 99) <= 4
+
+
+def test_levelling_needs_a_correction_and_an_insv(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="can be levelled"):
+        next(video.frames(tmp_path / "walk.mp4", turns=np.eye(3)[None]))
+
+
 def test_a_narrower_stitch_is_averaged_down_not_subsampled() -> None:
     """One-pixel stripes on the lens must come out grey, not as a coarse alias."""
     stripes = np.zeros((SIZE, SIZE, 3), dtype=np.uint8)

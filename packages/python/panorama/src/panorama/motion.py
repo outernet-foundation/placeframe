@@ -36,14 +36,24 @@ class Motion:
     imu: Imu
     frame_timestamps_ms: NDArray[np.int64]  # (m,) as frames.csv names the frames
     frame_t_s: Floats  # (m,) when each was taken, on the IMU's clock (before any sync offset)
+    # (m, 3, 3) for frames levelled as they were stitched (panorama.levelling): the rotation taking a
+    # ray of the stored frame to the camera's own axes. None when frames are as the camera held them.
+    frame_turns: Floats | None = None
 
     def frame_times(self, timestamps_ms: NDArray[np.int64]) -> Floats:
         """The IMU-clock time of each frame named, by its frames.csv timestamp."""
+        return self.frame_t_s[self._rows(timestamps_ms)]
+
+    def turns(self, timestamps_ms: NDArray[np.int64]) -> Floats | None:
+        """frame_turns of each frame named, or None when the frames were not levelled."""
+        return None if self.frame_turns is None else self.frame_turns[self._rows(timestamps_ms)]
+
+    def _rows(self, timestamps_ms: NDArray[np.int64]) -> list[int]:
         index = {int(t): i for i, t in enumerate(self.frame_timestamps_ms)}
         missing = [int(t) for t in timestamps_ms if int(t) not in index]
         if missing:
             raise ValueError(f"No frame time recorded for frames {missing[:5]}")
-        return self.frame_t_s[[index[int(t)] for t in timestamps_ms]]
+        return [index[int(t)] for t in timestamps_ms]
 
 
 def motion_bytes(motion: Motion) -> bytes:
@@ -55,6 +65,8 @@ def motion_bytes(motion: Motion) -> bytes:
         gyro=motion.imu.gyro.astype(np.float32),
         frame_timestamps_ms=motion.frame_timestamps_ms,
         frame_t_s=motion.frame_t_s,
+        # an empty array stands for none, which npz cannot hold
+        frame_turns=np.zeros((0, 3, 3)) if motion.frame_turns is None else motion.frame_turns,
     )
     return buffer.getvalue()
 
@@ -69,4 +81,6 @@ def read_motion(source: Path | bytes) -> Motion:
             ),
             data["frame_timestamps_ms"].astype(np.int64),
             data["frame_t_s"].astype(np.float64),
+            # absent from captures imported before frames could be levelled
+            data["frame_turns"].astype(np.float64) if "frame_turns" in data and len(data["frame_turns"]) else None,
         )
