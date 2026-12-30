@@ -278,6 +278,7 @@ export function ViewerPage() {
             <select value={cameraMode} onChange={(e) => handleCameraModeChange(e.target.value as CameraMode)}>
               <option value="frustum">Map cam: Frustum</option>
               <option value="arrows">Map cam: Arrows</option>
+              <option value="point">Map cam: Point</option>
               <option value="off">Map cam: Off</option>
             </select>
           )}

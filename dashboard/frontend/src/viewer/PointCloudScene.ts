@@ -31,7 +31,7 @@ function dimColor(color: THREE.Color): THREE.Color {
   return color.clone().lerp(new THREE.Color(SCENE_BACKGROUND_COLOR), DIM_BLEND_TOWARD_BACKGROUND);
 }
 
-export type CameraMode = "frustum" | "arrows" | "off";
+export type CameraMode = "frustum" | "arrows" | "point" | "off";
 export type LocCameraMode = "frustum" | "axes" | "off";
 export type PointSize = number | "off"; // 1-10, or "off"
 
@@ -307,6 +307,43 @@ function buildCameraArrows(
   return new THREE.LineSegments(geometry, material);
 }
 
+// Diameter of a camera dot on screen, in CSS pixels.
+const CAMERA_POINT_PIXELS = 7;
+
+// The barest camera marker: a round dot at each camera center, for reading the path without the
+// orientation. A constant size on screen, so dots stay visible zoomed out, don't cover the map
+// zoomed in, and look the same under both projections. Coloured like the frustums, but none
+// dimmed: a dot is too small to need it.
+function buildCameraPoints(
+  posePositions: Float32Array,
+  poseCount: number,
+  center: THREE.Vector3,
+  color: number,
+  rigIndices: Float64Array | null,
+): THREE.Points {
+  const vertices = new Float32Array(poseCount * 3);
+  const colors = new Float32Array(poseCount * 3);
+  const rgb = new THREE.Color();
+  for (let i = 0; i < poseCount; i++) {
+    vertices[i * 3] = posePositions[i * 3] - center.x;
+    vertices[i * 3 + 1] = posePositions[i * 3 + 1] - center.y;
+    vertices[i * 3 + 2] = posePositions[i * 3 + 2] - center.z;
+    rgb.set(rigIndices ? captureColor(rigIndices, i) : color).toArray(colors, i * 3);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  const material = new THREE.PointsMaterial({ vertexColors: true, size: CAMERA_POINT_PIXELS, sizeAttenuation: false });
+  // Points are drawn as squares; cut each one to a disc.
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <clipping_planes_fragment>",
+      "if (length(gl_PointCoord - 0.5) > 0.5) discard;\n#include <clipping_planes_fragment>",
+    );
+  };
+  return new THREE.Points(geometry, material);
+}
+
 // A polyline through pose positions in array order, which the reconstructor writes sorted by rig
 // and then by frame id — the order the frames were captured.
 //
@@ -494,6 +531,7 @@ interface CloudLayer {
   points: THREE.Points;
   frustums: THREE.LineSegments | null;
   arrows: THREE.LineSegments | null;
+  cameraPoints: THREE.Points | null;
   trajectory: THREE.LineSegments | null;
   labels: THREE.Group | null;
   showPoints: boolean;
@@ -668,7 +706,7 @@ export class PointCloudScene {
       const points = new THREE.Points(geometry, material);
       this.scene.add(points);
 
-      const layer: CloudLayer = { id: c.id, points, frustums: null, arrows: null, trajectory: null, labels: null, showPoints: true, showCameras: true };
+      const layer: CloudLayer = { id: c.id, points, frustums: null, arrows: null, cameraPoints: null, trajectory: null, labels: null, showPoints: true, showCameras: true };
       const poseCount = c.poseCount ?? 0;
       if (poseCount > 0 && c.posePositions && c.poseOrientations) {
         const markerSize = Math.max(cloudRadius * 0.05, 0.005);
@@ -687,9 +725,16 @@ export class PointCloudScene {
           solid === null ? rigIndices : null,
         );
         layer.arrows = buildCameraArrows(c.posePositions, c.poseOrientations, poseCount, center, markerSize);
+        layer.cameraPoints = buildCameraPoints(
+          c.posePositions,
+          poseCount,
+          center,
+          solid ?? CAMERA_POSE_COLOR,
+          solid === null ? rigIndices : null,
+        );
         layer.trajectory = buildTrajectory(c.posePositions, poseCount, center, rigIndices, solid);
         layer.labels = buildPoseLabels(c.posePositions, poseCount, center, markerSize);
-        this.scene.add(layer.frustums, layer.arrows, layer.trajectory, layer.labels);
+        this.scene.add(layer.frustums, layer.arrows, layer.cameraPoints, layer.trajectory, layer.labels);
       }
       this.layers.push(layer);
     });
@@ -727,7 +772,7 @@ export class PointCloudScene {
     this.scene.remove(layer.points);
     layer.points.geometry.dispose();
     (layer.points.material as THREE.Material).dispose();
-    for (const object of [layer.frustums, layer.arrows, layer.trajectory, layer.labels]) {
+    for (const object of [layer.frustums, layer.arrows, layer.cameraPoints, layer.trajectory, layer.labels]) {
       if (object) this.scene.remove(object);
     }
   }
@@ -759,6 +804,7 @@ export class PointCloudScene {
       const on = layer.showCameras;
       if (layer.frustums) layer.frustums.visible = on && mode === "frustum";
       if (layer.arrows) layer.arrows.visible = on && mode === "arrows";
+      if (layer.cameraPoints) layer.cameraPoints.visible = on && mode === "point";
       if (layer.trajectory) layer.trajectory.visible = on && mode !== "off";
       if (layer.labels) layer.labels.visible = on && mode !== "off";
     }
